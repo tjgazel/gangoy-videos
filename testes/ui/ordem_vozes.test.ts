@@ -1,6 +1,6 @@
 // vozes-femininas · 3.4 · Lista de vozes por gênero e idioma (D6).
 import { describe, expect, it } from 'vitest'
-import { origem_da_voz, vozes_do_seletor } from '../../frontend/src/componentes/voz/ordem_vozes'
+import { etiqueta_idioma, origem_da_voz, vozes_do_seletor } from '../../frontend/src/componentes/voz/ordem_vozes'
 import type { Voz } from '../../frontend/src/api'
 
 const v = (id: string, genero: Voz['genero']): Voz => ({ id, nome: id, genero }) as Voz
@@ -15,8 +15,9 @@ const ids = (l: Voz[]) => l.map((x) => x.id)
 
 describe('vozes_do_seletor', () => {
   it('filtro_e_ordem: gênero filtra, mantém a selecionada e põe pt primeiro', () => {
+    // voz-provedores · 2.2: a selecionada de outro gênero vai para o fim (cenário "Filtro e ordem").
     expect(ids(vozes_do_seletor(BANCO, 'feminino', 'pm_alex'))).toEqual([
-      'pf_dora', 'pm_alex', 'pf_dora:60+if_sara:40', 'af_heart',
+      'pf_dora', 'pf_dora:60+if_sara:40', 'af_heart', 'pm_alex',
     ])
   })
 
@@ -56,20 +57,22 @@ describe('vozes_do_seletor com faixa', () => {
 
 describe('origem_da_voz com ajuste de tom', () => {
   it('o "+" do tom não faz a voz virar mistura', () => {
-    expect(origem_da_voz('pm_alex@tom+3').texto).toBe('Português')
-    expect(origem_da_voz('pf_dora@tom-2@vel0.92').texto).toBe('Português')
-    expect(origem_da_voz('pf_dora:60+if_sara:40@tom+3').texto).toBe('Mistura pt')
+    expect(origem_da_voz(v('pm_alex@tom+3', null)).texto).toBe('Ajuste')
+    expect(origem_da_voz(v('kokoro/pf_dora@tom-2@vel0.92', null)).texto).toBe('Ajuste')
+    expect(origem_da_voz(v('pf_dora:60+if_sara:40@tom+3', null)).texto).toBe('Mistura')
   })
 })
 
 describe('origem_da_voz', () => {
   it('etiquetas_por_origem', () => {
-    const ids_teste = ['pf_dora', 'pf_dora:60+if_sara:40', 'af_heart', 'jf_alpha', 'xx']
-    expect(ids_teste.map((id) => origem_da_voz(id).texto)).toEqual([
-      'Português', 'Mistura pt', 'Inglês EUA', 'Japonês', 'Outro idioma',
+    const ids_teste = ['pf_dora', 'kokoro/pf_dora:60+if_sara:40', 'af_heart', 'kokoro/jf_alpha', 'xx']
+    expect(ids_teste.map((id) => etiqueta_idioma(v(id, null)))).toEqual([
+      'Português', 'Português', 'Inglês EUA', 'Japonês', 'Outro idioma',
     ])
-    expect(ids_teste.map((id) => origem_da_voz(id).tipo)).toEqual([
-      'original', 'mistura', 'estrangeira', 'estrangeira', 'estrangeira',
+    expect(ids_teste.map((id) => origem_da_voz(v(id, null)).tipo)).toEqual([
+      'original', 'mistura', 'original', 'original', 'original',
     ])
+    expect(origem_da_voz(v('eleven/abc', null)).texto).toBe('Original')
+    expect(origem_da_voz({ ...v('eleven/abc', null), origem: 'clonada' }).texto).toBe('Clonada')
   })
 })

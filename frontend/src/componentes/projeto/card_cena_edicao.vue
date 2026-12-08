@@ -6,6 +6,7 @@ import { gerar_midia_cena, traduzir_campo, type Cena, type CenaEdicao, type Esta
 import { useFilaStore } from '../../stores/fila'
 import { useProjetoAtualStore } from '../../stores/projeto_atual'
 import AvancadoCena from './avancado_cena.vue'
+import AvisoPronuncia from './aviso_pronuncia.vue'
 import MidiaCena from './midia_cena.vue'
 
 type CamposCena = CenaEdicao & { prompt_movimento?: string | null; prompt_movimento_pt?: string | null }
@@ -212,6 +213,7 @@ defineExpose({ tem_alteracoes })
             Sem imagem
           </div>
           <v-chip class="mt-2" size="small" :color="COR_SELO[selo]" data-testid="estado-cena">{{ rotulo_selo }}</v-chip>
+          <aviso-pronuncia :cena="cena" />
         </v-col>
         <v-col cols="12">
           <v-textarea

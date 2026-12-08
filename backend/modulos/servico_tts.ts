@@ -16,11 +16,14 @@ import { criar_executar_ffmpeg, type ExecutarFfmpeg } from './executar_ffmpeg'
 import { probes_reais } from './ferramentas'
 import { VOZES_DERIVADAS, componentes_da_voz, type FaixaEtaria } from './vozes_derivadas'
 import type { OrigemVoz, ProvedorVoz, VozProvedor } from './provedores_voz'
+import type { ProvedorVoxcpm } from './provedor_voxcpm'
 
 export interface VozTts { id: string; nome: string; genero?: GeneroVoz | null }
 // A rota devolve sempre o gênero (derivado do id; null quando desconhecido).
 export type VozComGenero = VozTts & { genero: GeneroVoz | null; faixa_etaria: FaixaEtaria }
-export interface PedidoSintese { texto: string; voz: string; saida: string; pesos: string; velocidade?: number }
+// `gpu` (vozes-gratis 2.4): GPU escolhida pelo agendador; só o VoxCPM2 a usa (o Kokoro não a recebe).
+// `deslocamento_semente` (vozes-gratis 3.3): somado à semente salva da voz VoxCPM2 na nova tentativa.
+export interface PedidoSintese { texto: string; voz: string; saida: string; pesos: string; velocidade?: number; gpu?: string; deslocamento_semente?: number }
 export type ResultadoPonte = { ok: boolean; erro?: string; sugestao?: string }
 export interface SinteseResultado {
   ok: boolean
@@ -190,6 +193,16 @@ function falha(erro: string, sugestao: string): SinteseResultado {
 // ElevenLabs. Ausente = configuração do ambiente com o cliente HTTP real.
 export interface OpcoesEleven { chave: string | null; cliente?: ClienteHttp }
 
+// configuracao-provedores · 1.4 · D4 · Origem da chave/cliente quando `sintetizar` não recebe
+// `eleven`, consultada a cada síntese. O servidor liga o repositório de provedores; `null`
+// volta ao padrão (ambiente memoizado, cliente real). Testes restauram com `null`.
+export type OrigemEleven = () => Promise<OpcoesEleven>
+const origem_eleven_padrao: OrigemEleven = async () => ({ chave: config_padrao().elevenlabs_api_key })
+let origem_eleven: OrigemEleven = origem_eleven_padrao
+export function definir_origem_eleven(fn: OrigemEleven | null): void {
+  origem_eleven = fn ?? origem_eleven_padrao
+}
+
 const MODELO_ELEVEN = 'eleven_multilingual_v2'
 const ERRO_ELEVEN_SEM_FFMPEG = 'O ffmpeg não está instalado, e o ElevenLabs precisa dele para normalizar o áudio.'
 const SUGESTAO_ELEVEN_SEM_FFMPEG = 'Instale o ffmpeg no painel Sistema e tente de novo.'
@@ -235,13 +248,37 @@ async function sintetizar_pelo_eleven(
   }
 }
 
+// vozes-gratis · 2.4 · D2 · Provedor VoxCPM2 ligado pelo servidor (como a origem do ElevenLabs);
+// `null` = não ligado: a síntese `voxcpm/...` falha em pt-BR e nunca cai no Kokoro.
+let provedor_voxcpm: ProvedorVoxcpm | null = null
+export function definir_provedor_voxcpm(p: ProvedorVoxcpm | null): void {
+  provedor_voxcpm = p
+}
+export function provedor_voxcpm_atual(): ProvedorVoxcpm | null {
+  return provedor_voxcpm
+}
+const ERRO_VOXCPM_NAO_LIGADO = 'O VoxCPM2 não está instalado nesta máquina.'
+const SUGESTAO_VOXCPM_NAO_LIGADO = 'Instale o VoxCPM2 no painel Ferramentas e tente de novo.'
+// Sem GPU escolhida (prévia ou máquina sem GPU listada), a primeira.
+const GPU_PADRAO_VOXCPM = '0'
+
 // O Kokoro gera com a voz base e velocidade vel/p; havendo @tom/@vel, o ffmpeg muda a taxa (asetrate) e reamostra para 24 kHz.
 export async function sintetizar(pedido: PedidoSintese, funcao: FuncaoSintetizar = tts_real, signal?: AbortSignal, ffmpeg?: ExecutarFfmpeg | null, eleven?: OpcoesEleven): Promise<SinteseResultado> {
   // O provedor vem do id qualificado; id legado sem `/` continua Kokoro.
   const { provedor, id } = separar_provedor(pedido.voz)
   if (provedor === 'eleven') {
-    const opcoes = eleven ?? { chave: config_padrao().elevenlabs_api_key }
+    const opcoes = eleven ?? await origem_eleven()
     return sintetizar_pelo_eleven(pedido, id, ffmpeg === undefined ? ffmpeg_padrao() : ffmpeg, signal, opcoes)
+  }
+  if (provedor === 'voxcpm') {
+    if (!provedor_voxcpm) return falha(ERRO_VOXCPM_NAO_LIGADO, SUGESTAO_VOXCPM_NAO_LIGADO)
+    try {
+      const deslocamento = pedido.deslocamento_semente ? { deslocamento_semente: pedido.deslocamento_semente } : {}
+      return await provedor_voxcpm.sintetizar({ texto: pedido.texto, id, saida: pedido.saida, ...deslocamento }, pedido.gpu ?? GPU_PADRAO_VOXCPM, signal)
+    } catch (erro: unknown) {
+      if (erro instanceof ErroOperacional) return falha(erro.mensagem, erro.sugestao)
+      return falha(erro instanceof Error ? erro.message : ERRO_VOXCPM_NAO_LIGADO, SUGESTAO_VOXCPM_NAO_LIGADO)
+    }
   }
   let ajuste
   try { ajuste = separar_ajuste(id) }
@@ -260,7 +297,8 @@ export async function sintetizar(pedido: PedidoSintese, funcao: FuncaoSintetizar
   const velocidade = Number(((ajuste.vel ?? 1) / p).toFixed(6))
   let corpo: ResultadoPonte
   try {
-    corpo = await funcao({ ...pedido, voz: ajuste.base, saida: bruto, ...(ajustar ? { velocidade } : {}) }, signal)
+    const { gpu: _gpu, deslocamento_semente: _deslocamento, ...sem_gpu } = pedido
+    corpo = await funcao({ ...sem_gpu, voz: ajuste.base, saida: bruto, ...(ajustar ? { velocidade } : {}) }, signal)
   } catch (erro: unknown) {
     return falha(erro instanceof Error ? erro.message : ERRO_PADRAO, SUGESTAO_PADRAO)
   }

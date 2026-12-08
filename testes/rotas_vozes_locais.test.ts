@@ -1,0 +1,286 @@
+// vozes-gratis · 2.5 · Rotas de vozes próprias (spec voz-local-voxcpm: "Vozes próprias" e
+// "Autorização e exclusão", pela API). Motor, ffmpeg e ffprobe falsos: sem Python e sem rede.
+//  - GET /api/vozes-locais → { vozes }
+//  - POST /api/vozes-locais/desenhada → 201 { voz } | 400 pt-BR
+//  - POST /api/vozes-locais/clonada (corpo cru = áudio; campos na query) → 201 | 400 pt-BR;
+//    o upload temporário some no sucesso e no erro
+//  - POST /api/vozes-locais/previa → 200 { semente, wav_base64 } | 503 sem o motor pronto
+//  - DELETE /api/vozes-locais/:id → 204 | 404 | 409 { usos }
+// A prévia (e a de /api/vozes/previa para `voxcpm/`) roda na GPU de `escolher_gpu`, não na '0' fixa.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import type { PedidoMotor } from '../backend/modulos/motor_voxcpm'
+import type {
+  RespostaListaVozesLocais,
+  RespostaPreviaVozLocal,
+  RespostaVozLocal,
+} from '../compartilhado/contratos/vozes_locais'
+
+const WAV_FALSO = Buffer.from('RIFF-wav-falso-do-motor')
+
+// Duas GPUs: a "0" (ComfyUI) com mais VRAM livre; a voz deve ir para a "1" mesmo assim.
+const fonte_duas_gpus: FonteRecursos = {
+  listar_gpus: () => [
+    { nome: 'GPU 0', vram_total_gb: 24, vram_livre_gb: 20 },
+    { nome: 'GPU 1', vram_total_gb: 16, vram_livre_gb: 10 },
+  ],
+  informar_cpu: () => ({ nome: 'CPU falsa', nucleos: 8 }) as never,
+  informar_ram: () => ({ total_gb: 32, livre_gb: 16 }) as never,
+  informar_driver: () => null,
+}
+
+const chamadas_motor: { pedido: PedidoMotor; gpu: string }[] = []
+let duracao_fake: number | null = 10
+let encerrou_motor = 0
+
+const motor_falso = {
+  async sintetizar(pedido: PedidoMotor, gpu: string) {
+    chamadas_motor.push({ pedido, gpu })
+    writeFileSync(pedido.saida, WAV_FALSO)
+    return { saida: pedido.saida, duracao_s: 1 }
+  },
+  encerrar() { encerrou_motor++ },
+}
+// ffmpeg falso: copia a entrada (`-i <x>`) para a saída (último argumento).
+const ffmpeg_falso = async (args: string[]): Promise<void> => {
+  copyFileSync(args[args.indexOf('-i') + 1], args[args.length - 1])
+}
+
+let dirA: string
+let wsA: string
+let dirB: string
+let wsB: string
+let instA: InstanciaServidor | null = null
+let instB: InstanciaServidor | null = null
+let baseA = ''
+let baseB = ''
+
+beforeAll(async () => {
+  dirA = mkdtempSync(path.join(tmpdir(), 'gangoy-vl-rotasA-app-'))
+  wsA = mkdtempSync(path.join(tmpdir(), 'gangoy-vl-rotasA-ws-'))
+  instA = criar_servidor({
+    caminho_banco: path.join(dirA, 'teste.sqlite'),
+    porta: 0,
+    fonte_recursos: fonte_duas_gpus,
+    deps_voz_local: { motor: motor_falso, pronto: () => true, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso },
+  })
+  await instA.iniciar()
+  baseA = `http://127.0.0.1:${instA.porta}`
+
+  dirB = mkdtempSync(path.join(tmpdir(), 'gangoy-vl-rotasB-app-'))
+  wsB = mkdtempSync(path.join(tmpdir(), 'gangoy-vl-rotasB-ws-'))
+  instB = criar_servidor({
+    caminho_banco: path.join(dirB, 'teste.sqlite'),
+    porta: 0,
+    fonte_recursos: fonte_duas_gpus,
+    deps_voz_local: { motor: motor_falso, pronto: () => false, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso },
+  })
+  await instB.iniciar()
+  baseB = `http://127.0.0.1:${instB.porta}`
+
+  for (const [base, ws] of [[baseA, wsA], [baseB, wsB]] as const) {
+    const r = await fetch(`${base}/api/workspace`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caminho: ws }),
+    })
+    expect(r.status, 'confirmar workspace').toBe(200)
+  }
+})
+
+afterAll(async () => {
+  await instA?.parar()
+  await instB?.parar()
+  for (const d of [dirA, wsA, dirB, wsB]) if (d) rmSync(d, { recursive: true, force: true })
+})
+
+const json = (corpo: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(corpo),
+})
+
+function clonar(base: string, query: Record<string, string>, audio = Buffer.from('audio-enviado')) {
+  return fetch(`${base}/api/vozes-locais/clonada?${new URLSearchParams(query)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: audio,
+  })
+}
+
+const uploads_restantes = (ws: string): string[] => {
+  const pasta = path.join(ws, '.tmp', 'vozes')
+  return existsSync(pasta) ? readdirSync(pasta) : []
+}
+
+describe('rotas de vozes próprias', () => {
+  it('POST desenhada: 201 e aparece no GET e no catálogo como voxcpm/<id>', async () => {
+    const r = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({
+      nome: 'Narradora grave', descricao: 'voz feminina grave e calma', semente: 42, genero: 'feminino', faixa_etaria: 'adulto',
+    }))
+    expect(r.status).toBe(201)
+    const { voz } = (await r.json()) as RespostaVozLocal
+    expect(voz.voz_id).toBe(`voxcpm/${voz.id}`)
+    expect(voz.tipo).toBe('desenhada')
+    expect(voz.semente).toBe(42)
+
+    const lista = (await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais
+    expect(lista.vozes.map((v) => v.id)).toContain(voz.id)
+
+    const cat = (await (await fetch(`${baseA}/api/vozes`)).json()) as { vozes: { id: string; origem?: string }[] }
+    expect(cat.vozes.find((v) => v.id === `voxcpm/${voz.id}`)?.origem).toBe('design')
+  })
+
+  it('POST desenhada sem descrição: 400 em pt-BR', async () => {
+    const r = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Sem descrição', semente: 1 }))
+    expect(r.status).toBe(400)
+    expect(((await r.json()) as { erro: string }).erro).toBe('Descreva a voz desenhada.')
+  })
+
+  it('POST clonada sem autorização: 400 pt-BR, nada salvo e o upload apagado', async () => {
+    const antes = ((await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais).vozes.length
+    const r = await clonar(baseA, { nome: 'Clone sem ok' })
+    expect(r.status).toBe(400)
+    expect(((await r.json()) as { erro: string }).erro).toContain('Tenho autorização para usar esta voz')
+    const depois = ((await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais).vozes.length
+    expect(depois).toBe(antes)
+    expect(uploads_restantes(wsA)).toEqual([])
+  })
+
+  it.each([2, 45])('POST clonada com %i s: 400 dizendo o limite de 5 a 30 segundos', async (s) => {
+    duracao_fake = s
+    const r = await clonar(baseA, { nome: 'Clone curto', autorizacao: 'true' })
+    duracao_fake = 10
+    expect(r.status).toBe(400)
+    expect(((await r.json()) as { erro: string }).erro).toContain('de 5 a 30 segundos')
+    expect(uploads_restantes(wsA)).toEqual([])
+  })
+
+  it('POST clonada com autorização: 201, referência no workspace e upload apagado', async () => {
+    const r = await clonar(baseA, {
+      nome: 'Minha voz', autorizacao: 'true', transcricao: 'Olá, esta é a minha voz.', genero: 'masculino', faixa_etaria: 'adulto', extensao: 'mp3',
+    })
+    expect(r.status).toBe(201)
+    const { voz } = (await r.json()) as RespostaVozLocal
+    expect(voz.tipo).toBe('clonada')
+    expect(voz.transcricao_referencia).toBe('Olá, esta é a minha voz.')
+    expect(existsSync(path.join(wsA, 'vozes', `${voz.id}.wav`))).toBe(true)
+    expect(uploads_restantes(wsA)).toEqual([])
+  })
+
+  it('POST clonada sem áudio: 400 em pt-BR', async () => {
+    const r = await clonar(baseA, { nome: 'Vazia', autorizacao: 'true' }, Buffer.alloc(0))
+    expect(r.status).toBe(400)
+    expect(((await r.json()) as { erro: string }).erro).toMatch(/áudio/)
+  })
+
+  it('POST prévia: devolve o WAV e a semente, na GPU escolhida (não a "0")', async () => {
+    chamadas_motor.length = 0
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz jovem e animada', semente: 7 }))
+    expect(r.status).toBe(200)
+    const corpo = (await r.json()) as RespostaPreviaVozLocal
+    expect(corpo.semente).toBe(7)
+    expect(Buffer.from(corpo.wav_base64, 'base64').equals(WAV_FALSO)).toBe(true)
+    expect(chamadas_motor).toHaveLength(1)
+    expect(chamadas_motor[0].gpu).toBe('1')
+    expect(chamadas_motor[0].pedido.descricao).toBe('voz jovem e animada')
+    expect(chamadas_motor[0].pedido.semente).toBe(7)
+    expect(uploads_restantes(wsA)).toEqual([])
+  })
+
+  it('POST prévia sem semente: sorteia um inteiro e o devolve', async () => {
+    chamadas_motor.length = 0
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz idosa', texto: 'Era uma vez.' }))
+    expect(r.status).toBe(200)
+    const corpo = (await r.json()) as RespostaPreviaVozLocal
+    expect(Number.isSafeInteger(corpo.semente)).toBe(true)
+    expect(corpo.semente).toBeGreaterThanOrEqual(0)
+    expect(chamadas_motor[0].pedido.semente).toBe(corpo.semente)
+    expect(chamadas_motor[0].pedido.texto).toBe('Era uma vez.')
+  })
+
+  it('POST prévia sem descrição: 400 em pt-BR', async () => {
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ semente: 3 }))
+    expect(r.status).toBe(400)
+    expect(((await r.json()) as { erro: string }).erro).toMatch(/Descreva a voz/)
+  })
+
+  it('POST prévia com o motor não pronto: 503 em pt-BR', async () => {
+    const r = await fetch(`${baseB}/api/vozes-locais/previa`, json({ descricao: 'qualquer voz' }))
+    expect(r.status).toBe(503)
+    expect(((await r.json()) as { erro: string }).erro).toContain('VoxCPM2 não está instalado')
+  })
+
+  it('/api/vozes/previa com voz voxcpm/ usa a GPU escolhida (não a "0")', async () => {
+    const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Para prévia', descricao: 'voz suave', semente: 5 }))
+    const { voz } = (await criada.json()) as RespostaVozLocal
+    chamadas_motor.length = 0
+    const r = await fetch(`${baseA}/api/vozes/previa`, json({ voz: voz.voz_id }))
+    expect(r.status).toBe(200)
+    expect(chamadas_motor).toHaveLength(1)
+    expect(chamadas_motor[0].gpu).toBe('1')
+  })
+
+  // vozes-gratis · 4.4 · Com a GPU da voz em "0", as duas prévias rodam na GPU 0.
+  it('GPU da voz "0": a prévia de desenho e a /api/vozes/previa voxcpm/ rodam na GPU 0', async () => {
+    const definir = (gpu: string) => fetch(`${baseA}/api/recursos/gpu-voz`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gpu }),
+    })
+    expect((await definir('0')).status).toBe(200)
+    try {
+      const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'GPU zero', descricao: 'voz grave', semente: 11 }))
+      const { voz } = (await criada.json()) as RespostaVozLocal
+      chamadas_motor.length = 0
+      expect((await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz grave', semente: 11 }))).status).toBe(200)
+      expect((await fetch(`${baseA}/api/vozes/previa`, json({ voz: voz.voz_id }))).status).toBe(200)
+      expect(chamadas_motor.map((c) => c.gpu)).toEqual(['0', '0'])
+    } finally {
+      expect((await definir('auto')).status).toBe(200)
+    }
+  })
+
+  it('DELETE: 204 na voz livre e 404 na inexistente', async () => {
+    const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Descartável', descricao: 'voz qualquer', semente: 9 }))
+    const { voz } = (await criada.json()) as RespostaVozLocal
+    const r = await fetch(`${baseA}/api/vozes-locais/${voz.id}`, { method: 'DELETE' })
+    expect(r.status).toBe(204)
+    const r2 = await fetch(`${baseA}/api/vozes-locais/${voz.id}`, { method: 'DELETE' })
+    expect(r2.status).toBe(404)
+    expect(((await r2.json()) as { erro: string }).erro).toBe('Voz não encontrada.')
+  })
+
+  it('DELETE de voz em uso: 409 em pt-BR citando o projeto, com a lista de usos', async () => {
+    const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Em uso', descricao: 'voz do narrador', semente: 11 }))
+    const { voz } = (await criada.json()) as RespostaVozLocal
+    const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Narrado', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5 }))
+    expect(p.status).toBe(201)
+    const { projeto } = (await p.json()) as { projeto: { id: string } }
+    instA!.banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run(voz.voz_id, projeto.id)
+    const r = await fetch(`${baseA}/api/vozes-locais/${voz.id}`, { method: 'DELETE' })
+    expect(r.status).toBe(409)
+    const corpo = (await r.json()) as { erro: string; usos: string[] }
+    expect(corpo.erro).toContain('está em uso')
+    expect(corpo.usos).toEqual(['narrador do projeto "Projeto Narrado"'])
+  })
+
+  it('parar() encerra o motor', async () => {
+    const antes = encerrou_motor
+    const dir = mkdtempSync(path.join(tmpdir(), 'gangoy-vl-rotasC-app-'))
+    const inst = criar_servidor({
+      caminho_banco: path.join(dir, 'teste.sqlite'),
+      porta: 0,
+      fonte_recursos: fonte_duas_gpus,
+      deps_voz_local: { motor: motor_falso, pronto: () => true, ffprobe: async () => 10, ffmpeg: ffmpeg_falso },
+    })
+    await inst.iniciar()
+    await inst.parar()
+    rmSync(dir, { recursive: true, force: true })
+    expect(encerrou_motor).toBe(antes + 1)
+  })
+})

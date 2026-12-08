@@ -10,7 +10,7 @@ import type { Projeto } from './projetos'
 import type { Personagem } from './personagens'
 import { listar_personagens, inserir_personagem_do_modelo, completar_semente, so_personagens, type TipoFicha } from './personagens'
 import { listar_vozes, type FuncaoListarVozes } from './servico_tts'
-import { escolher_voz } from './voz'
+import { escolher_voz, separar_provedor } from './voz'
 import type { FaixaEtaria } from './vozes_derivadas'
 import { obter_projeto } from './projetos'
 import { obter_config } from '../banco'
@@ -156,6 +156,12 @@ export interface Cena {
   prompt_movimento: string | null
   prompt_movimento_pt: string | null
   traducao_desatualizada: { visual: boolean; movimento: boolean }
+  // vozes-gratis · 3.3 · Migration 037 · checagem de pronúncia gravada pelo job de voz; null até checar.
+  // Opcionais: a cena recém-gerada ainda não os tem; `listar_cenas` sempre os preenche.
+  pronuncia_estado?: 'ok' | 'revisar' | 'nao_verificada' | null
+  pronuncia_semelhanca?: number | null
+  pronuncia_trecho?: { esperado: string; ouvido: string } | null
+  pronuncia_em?: number | null
 }
 
 export interface ResultadoEnredo {
@@ -207,7 +213,22 @@ export function listar_cenas(banco: DatabaseSync, projeto_id: string): Cena[] {
         (l.sinc_movimento as string | null) ?? null,
       ),
     },
+    pronuncia_estado: (l.pronuncia_estado as Cena['pronuncia_estado'] | undefined) ?? null,
+    pronuncia_semelhanca: (l.pronuncia_semelhanca as number | null | undefined) ?? null,
+    pronuncia_trecho: ler_trecho_pronuncia(l.pronuncia_trecho),
+    pronuncia_em: (l.pronuncia_em as number | null | undefined) ?? null,
   }))
+}
+
+// `cenas.pronuncia_trecho` é o JSON {esperado, ouvido}; NULL ou JSON inválido viram null.
+function ler_trecho_pronuncia(valor: unknown): { esperado: string; ouvido: string } | null {
+  if (typeof valor !== 'string') return null
+  try {
+    const t = JSON.parse(valor) as { esperado?: unknown; ouvido?: unknown }
+    return typeof t?.esperado === 'string' && typeof t?.ouvido === 'string' ? { esperado: t.esperado, ouvido: t.ouvido } : null
+  } catch {
+    return null
+  }
 }
 
 // `cenas.presentes` é um JSON array de nomes; NULL ou JSON inválido viram null.
@@ -497,11 +518,20 @@ function gravar_cast(
   ids_vozes: string[],
   voz_narrador?: string,
   fichas: FichasPlano = { objetos: [], cenarios: [] },
+  provedor_elenco?: string,
 ): void {
   // Cast (só adição). `em_uso` acompanha o rodízio dentro do projeto (só personagens têm voz).
   const em_uso = so_personagens(personagens).map((p) => p.voz).filter((v): v is string => !!v)
   const voz_para = (genero: GeneroPersonagem, faixa?: FaixaEtaria | null): string | null => {
-    const voz = escolher_voz(ids_vozes, genero, em_uso, voz_narrador, faixa)
+    let candidatos = ids_vozes
+    // D-7: se projeto tem provedor_elenco = 'local', só usa vozes Kokoro (sem prefixo eleven/)
+    if (provedor_elenco === 'local') {
+      candidatos = ids_vozes.filter((id) => {
+        const { provedor } = separar_provedor(id)
+        return provedor !== 'eleven'
+      })
+    }
+    const voz = escolher_voz(candidatos, genero, em_uso, voz_narrador, faixa)
     if (voz) em_uso.push(voz)
     return voz
   }
@@ -595,7 +625,7 @@ export async function gerar_enredo(
   abortar_se_cancelado(signal)
   banco.exec('BEGIN')
   try {
-    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador)
+    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, undefined, projeto.provedor_elenco)
 
     // DT-5: substitui as cenas; a ordem é a posição no array (o `ordem` do modelo é ignorado).
     banco.prepare('DELETE FROM cenas WHERE projeto_id = ?').run(projeto_id)
@@ -1013,7 +1043,7 @@ export async function gerar_plano(
   abortar_se_cancelado(signal)
   banco.exec('BEGIN')
   try {
-    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, fichas)
+    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, fichas, projeto.provedor_elenco)
     banco.prepare('DELETE FROM episodios WHERE projeto_id = ?').run(projeto_id)
     const insert_ep = banco.prepare(
       'INSERT INTO episodios (projeto_id, numero, titulo, resumo, texto_fonte, blocos, pagina_inicio, pagina_fim) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1594,7 +1624,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
   abortar_se_cancelado(signal)
   banco.exec('BEGIN')
   try {
-    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, fichas_novas)
+    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, fichas_novas, projeto.provedor_elenco)
     if (k === 1) {
       banco.prepare('DELETE FROM cenas WHERE projeto_id = ? AND episodio = ?').run(projeto_id, n)
       banco.prepare('UPDATE episodios SET frases_faltando = 0 WHERE projeto_id = ? AND numero = ?').run(projeto_id, n)

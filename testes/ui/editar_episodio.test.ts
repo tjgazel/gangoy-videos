@@ -6,6 +6,7 @@ import { criar_vuetify } from '../../frontend/src/vuetify'
 
 const api = vi.hoisted(() => ({
   listar_episodios: vi.fn(),
+  custo_voz: vi.fn(async () => null),
   listar_pacotes_movimento: vi.fn().mockResolvedValue([]),
   gerar_episodio: vi.fn(),
   concluir_episodio: vi.fn(),

@@ -35,6 +35,8 @@ vi.mock('../../frontend/src/api', () => {
     abrir_workspace: vi.fn(),
     obter_gpu_comfyui: vi.fn(async () => ({ gpus: [], gpu_comfyui: '0', gpu_comfyui_fixa: false })),
     definir_gpu_comfyui: vi.fn(async () => undefined),
+    obter_gpu_voz: vi.fn(async () => ({ gpus: [], gpu_voz: 'auto', gpu_comfyui: '0' })),
+    definir_gpu_voz: vi.fn(async () => undefined),
     obter_resolucao_ltx: vi.fn(async () => ({ resolucao_ltx: '960x544', opcoes: ['832x480', '960x544', '1216x704'] })),
     definir_resolucao_ltx: vi.fn(async (v: string) => ({ resolucao_ltx: v, opcoes: ['832x480', '960x544', '1216x704'] })),
   }
@@ -75,6 +77,8 @@ describe('sistema', () => {
     expect(html).not.toContain('critério C-1')
     expect(html).not.toContain('npm run dev')
     expect(wrapper.find('[data-testid="tabela-gpus"] table').exists()).toBe(true)
+    // A pasta de trabalho mudou para a página Configurações (configuracao-provedores, D6).
+    expect(wrapper.find('[data-testid="secao-workspace"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="chip-status"]').length).toBeGreaterThan(0)
     expect(sem_lixo(wrapper)).toEqual([])
     expect(espioes.aviso).not.toHaveBeenCalled()

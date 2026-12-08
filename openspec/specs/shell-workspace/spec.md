@@ -46,15 +46,19 @@ Shell, barra global e telas SHALL usar apenas classes utilitárias do Vuetify 3 
 - **THEN** o texto renderizado não contém atributos vazados e o console não registra erro
 
 ### Requirement: Rail de navegação
-O shell SHALL ter um rail lateral de 64 px com os destinos Projetos e Sistema, marcando o destino ativo, e o botão de alternar tema no rodapé do rail.
+O shell SHALL ter um rail lateral de 64 px com os destinos Projetos, Sistema, Jobs e Configurações, marcando o destino ativo, e o botão de alternar tema no rodapé do rail. A troca da pasta de trabalho (workspace) SHALL ficar na página Configurações, e não mais na tela Sistema.
 
 #### Scenario: Destinos do rail (teste automatizado)
 - **WHEN** o shell é montado na rota `/projetos`
-- **THEN** o rail mostra os itens Projetos e Sistema, com Projetos ativo
+- **THEN** o rail mostra os itens Projetos, Sistema, Jobs e Configurações, com Projetos ativo
 
 #### Scenario: Rota raiz (teste automatizado)
 - **WHEN** o usuário acessa `/`
 - **THEN** é redirecionado para `/projetos`
+
+#### Scenario: Workspace na página Configurações (teste automatizado)
+- **WHEN** as telas Sistema e Configurações são montadas
+- **THEN** a seção de pasta de trabalho aparece em Configurações e não em Sistema
 
 ### Requirement: Topo com breadcrumb e chip de GPU
 O shell SHALL ter uma barra superior de 48 px com o breadcrumb da rota atual e um chip com o nome da GPU e a VRAM livre/total vindos do store de recursos. Sem dados de GPU, o chip SHALL dizer "GPU indisponível".

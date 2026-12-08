@@ -25,14 +25,13 @@ export interface OpcoesPlanoMidia {
   refazer?: boolean
 }
 
-// Decide e enfileira (voz → imagem, com vídeo ao fim → vídeo já, se a imagem está em dia).
-// Pode lançar o 409 (sem inglês) e o 422 (sem checkpoint) antes de enfileirar qualquer job.
-export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
-  const { banco, executor, projeto, workspace, cenas } = o
+// Decide, por cena, o que falta ou está desatualizado (sem enfileirar nada).
+function planejar_midia(o: OpcoesPlanoMidia): { ordem: number; fazer_voz: boolean; fazer_imagem: boolean; fazer_video: boolean }[] {
+  const { banco, projeto, workspace, cenas } = o
   const tipos = o.tipos ?? new Set<TipoMidia>(['voz', 'imagem', 'video'])
   const voz = estado_voz_cenas(banco, projeto, workspace)
   const render = estado_render_cenas(projeto, workspace, banco, o.deps_modelos ?? {})
-  const plano = cenas.map((c) => {
+  return cenas.map((c) => {
     const v = voz.find((e) => e.ordem === c.ordem)
     const r = render.find((e) => e.ordem === c.ordem)
     const imagem_pendente = !!o.refazer || !r?.imagem || !!r.imagem_desatualizada
@@ -42,6 +41,20 @@ export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
     const fazer_video = tipos.has('video') && !imagem_pendente && (!r?.video || !!r.video_desatualizado)
     return { ordem: c.ordem, fazer_voz, fazer_imagem, fazer_video }
   })
+}
+
+// voz-provedores · 2.5 · Cenas que o plano vai de fato sintetizar (base da trava de custo do lote).
+export function cenas_voz_do_plano(o: OpcoesPlanoMidia): Cena[] {
+  const ordens = new Set(planejar_midia(o).filter((p) => p.fazer_voz).map((p) => p.ordem))
+  return o.cenas.filter((c) => ordens.has(c.ordem))
+}
+
+// Decide e enfileira (voz → imagem, com vídeo ao fim → vídeo já, se a imagem está em dia).
+// Pode lançar o 409 (sem inglês) e o 422 (sem checkpoint) antes de enfileirar qualquer job.
+export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
+  const { banco, executor, projeto, workspace } = o
+  const tipos = o.tipos ?? new Set<TipoMidia>(['voz', 'imagem', 'video'])
+  const plano = planejar_midia(o)
   // tarefa 1.9 · antes de qualquer job: imagem (ou vídeo de movimento) sem o inglês → 409.
   for (const p of plano) {
     if (p.fazer_imagem) exigir_ingles(banco, projeto.id, p.ordem)

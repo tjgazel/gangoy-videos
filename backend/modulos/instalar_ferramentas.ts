@@ -485,9 +485,62 @@ export function rodar_processo(exe: string, args: string[], python: string): Pro
     filho.on('close', (codigo: number | null) => {
       if (codigo === 0) { resolve(); return }
       const fim = falha.trim().split(/\r?\n/).slice(-3).join(' ').slice(-300)
-      reject(new Error(`${path.basename(exe)} ${args.join(' ')} falhou (código ${codigo}). ${fim}`))
+      // A saída inteira segue no erro: o reparo do pip precisa ler o meio dela.
+      reject(Object.assign(new Error(`${path.basename(exe)} ${args.join(' ')} falhou (código ${codigo}). ${fim}`), { saida: falha }))
     })
   })
+}
+
+// Correção do "Atualizar" do ComfyUI (08/12/2026): um pacote antigo sem RECORD
+// (`uninstall-no-record-file` no pip; "missing `RECORD` file" no uv) para o
+// `pip install -r` no meio e deixa o código novo sem os pacotes novos. Devolve o nome
+// desse pacote, lido da saída do pip ou do uv.
+export function pacote_sem_record(saida: string): string | null {
+  const pip = saida.match(/no RECORD file was found for ([A-Za-z0-9._-]+?)\.?\s*$/m)
+  if (pip) return pip[1]
+  for (const linha of saida.split(/\r?\n/)) {
+    if (!/RECORD/.test(linha)) continue
+    const uv = linha.match(/([A-Za-z0-9_.]+?)-\d[^\/\s`'"]*\.dist-info/)
+    if (uv) return uv[1]
+  }
+  return null
+}
+
+// Roda `-r requisitos`; se falhar por pacote sem RECORD, apaga o registro
+// (`.dist-info`) quebrado desse pacote e repete: sem registro, o pip e o uv instalam
+// por cima. Nunca usa --ignore-installed no requirements inteiro (trocaria o torch
+// CUDA pelo do PyPI). Repara até 3 pacotes.
+export async function instalar_requisitos_com_reparo(
+  executar: (args: string[]) => Promise<void>,
+  arquivo_requisitos: string,
+  remover_registro: (pacote: string) => Promise<boolean>,
+): Promise<void> {
+  for (let reparos = 0; ; reparos++) {
+    try {
+      await executar(['-r', arquivo_requisitos])
+      return
+    } catch (erro) {
+      const saida = String((erro as { saida?: unknown }).saida ?? (erro as Error).message ?? '')
+      const pacote = pacote_sem_record(saida)
+      if (!pacote || reparos >= 3 || !(await remover_registro(pacote))) throw erro
+    }
+  }
+}
+
+// Apaga os `<pacote>-*.dist-info` sem RECORD do site-packages do Python embutido.
+// Devolve true se apagou algum.
+export async function remover_registro_sem_record(site_packages: string, pacote: string): Promise<boolean> {
+  const alvo = pacote.toLowerCase().replace(/[-.]+/g, '_')
+  let removeu = false
+  for (const nome of await readdir(site_packages).catch(() => [] as string[])) {
+    const m = nome.match(/^(.+?)-\d[^-]*\.dist-info$/)
+    if (!m || m[1].toLowerCase().replace(/[-.]+/g, '_') !== alvo) continue
+    const pasta = path.join(site_packages, nome)
+    if (existsSync(path.join(pasta, 'RECORD'))) continue
+    await rm(pasta, { recursive: true, force: true })
+    removeu = true
+  }
+  return removeu
 }
 
 // D-12: o build embeddable não traz pip/ensurepip — baixa get-pip.py, roda
@@ -519,8 +572,16 @@ async function pip_instalar_requisitos_real(arquivo_requisitos: string, python: 
   if (!existsSync(python)) {
     throw new Error('Python embutido não encontrado em ferramentas/python/ — instale o Python antes do ComfyUI.')
   }
-  const [exe, args] = comando_instalador(localizar_uv(), python, ['-r', arquivo_requisitos])
-  await rodar_processo(exe, args, python)
+  const uv = localizar_uv()
+  const site_packages = path.join(path.dirname(python), 'Lib', 'site-packages')
+  await instalar_requisitos_com_reparo(
+    (extra) => {
+      const [exe, args] = comando_instalador(uv, python, extra)
+      return rodar_processo(exe, args, python)
+    },
+    arquivo_requisitos,
+    (pacote) => remover_registro_sem_record(site_packages, pacote),
+  )
 }
 
 // ativar-cuda-gpu · T-2.1 (D-1): instala pacotes com opções extras (ex.:

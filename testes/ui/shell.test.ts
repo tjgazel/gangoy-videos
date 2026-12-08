@@ -36,6 +36,8 @@ const rotas = [
   { path: '/', component: { template: '<div />' } },
   { path: '/projetos', component: { template: '<div />' } },
   { path: '/sistema', component: { template: '<div />' } },
+  { path: '/jobs', component: { template: '<div />' } },
+  { path: '/configuracoes', component: { template: '<div />' } },
 ]
 
 afterEach(() => {
@@ -44,16 +46,22 @@ afterEach(() => {
 })
 
 describe('rail_app', () => {
-  it('rail mostra Projetos e Sistema com aria-label', async () => {
+  it('rail mostra Projetos, Sistema, Jobs e Configurações com Projetos ativo', async () => {
     api.obter_tema.mockResolvedValue('escuro')
     const wrapper = montar(dentro_do_app(RailApp), { rotas })
+    await wrapper.vm.$router.push('/projetos')
     await flushPromises()
 
     const html = wrapper.html()
-    expect(html).toContain('aria-label="Projetos"')
-    expect(html).toContain('aria-label="Sistema"')
+    for (const nome of ['Projetos', 'Sistema', 'Jobs', 'Configurações']) {
+      expect(html).toContain(`aria-label="${nome}"`)
+    }
     expect(html).toContain('/projetos')
     expect(html).toContain('/sistema')
+    expect(html).toContain('/jobs')
+    expect(html).toContain('/configuracoes')
+    expect(wrapper.find('[data-testid="rail-projetos"]').classes()).toContain('v-list-item--active')
+    expect(wrapper.find('[data-testid="rail-configuracoes"]').classes()).not.toContain('v-list-item--active')
     const botao_tema = wrapper.find('[data-testid="alternar-tema"]')
     expect(botao_tema.exists()).toBe(true)
     expect(botao_tema.attributes('aria-label')).toBeTruthy()

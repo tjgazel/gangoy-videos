@@ -10,6 +10,7 @@ import { useProjetoAtualStore } from '../../stores/projeto_atual'
 import CampoBilingue from './campo_bilingue.vue'
 import { vozes_do_seletor } from '../voz/ordem_vozes'
 import SeletorVoz from '../voz/seletor_voz.vue'
+import TesteCegoVoz from '../voz/teste_cego_voz.vue'
 
 type Genero = 'feminino' | 'masculino' | null
 export interface AlteracoesPersonagem {
@@ -125,6 +126,20 @@ async function traduzir(direcao: 'pt_en' | 'en_pt'): Promise<void> {
   }
 }
 
+// voz-provedores · 2.4 · Teste cego (D5) com o gênero e a faixa do card; a escolha salva só a voz
+// pela mesma prop `salvar` (rota existente). Em erro, volta a voz anterior e o modal mostra a falha.
+const teste_aberto = ref(false)
+async function salvar_voz_teste(nova: string): Promise<void> {
+  const anterior = voz.value
+  voz.value = nova
+  try {
+    await props.salvar({ voz: nova })
+  } catch (e: unknown) {
+    voz.value = anterior
+    throw e
+  }
+}
+
 // Objetos e cenários não têm gênero nem voz.
 const eh_personagem = computed(() => !props.personagem.tipo || props.personagem.tipo === 'personagem')
 const icone_tipo = computed(() =>
@@ -211,6 +226,25 @@ defineExpose({ vozes_ordenadas, genero, faixa })
         :disabled="salvando || vozes.length === 0"
         style="min-width: 160px; flex: 1"
         data-testid="personagem-voz"
+      />
+      <v-btn
+        variant="text"
+        size="small"
+        class="align-self-center"
+        :disabled="salvando"
+        data-testid="personagem-testar-vozes"
+        @click="teste_aberto = true"
+      >
+        Testar vozes
+      </v-btn>
+      <teste-cego-voz
+        v-if="teste_aberto"
+        papel="personagem"
+        :nome="personagem.nome"
+        :genero="genero"
+        :faixa="faixa"
+        :salvar_voz="salvar_voz_teste"
+        @fechar="teste_aberto = false"
       />
     </div>
 

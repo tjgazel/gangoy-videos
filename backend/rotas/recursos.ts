@@ -6,7 +6,7 @@ import type { Express } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
 import { definir_config, obter_config } from '../banco'
 import type { Config } from '../config'
-import { gpu_comfyui_configurada, normalizar_gpu_comfyui } from '../modulos/agendador_gpu'
+import { gpu_comfyui_configurada, normalizar_gpu_comfyui, normalizar_gpu_voz } from '../modulos/agendador_gpu'
 import { ErroOperacional } from '../modulos/erros'
 import {
   fonte_sistema,
@@ -49,6 +49,8 @@ export function dados_recursos(fonte: FonteRecursos = fonte_sistema): RecursosAp
 
 // movimento-real-comfyui · D13 · Chave da GPU do ComfyUI na tabela `config`.
 export const CHAVE_GPU_COMFYUI = 'gpu_comfyui'
+// vozes-gratis · 4.4 · Chave da GPU da voz: vazia ou "auto" = automática; "0", "1"… = essa GPU.
+export const CHAVE_GPU_VOZ = 'gpu_voz'
 
 export interface OpcoesRecursos {
   banco: DatabaseSync
@@ -73,6 +75,7 @@ export function registrar_rotas_recursos(
       recursos,
       gpu_comfyui: gpu_efetiva(recursos.gpus.length),
       gpu_comfyui_fixa: opcoes?.config.gpu_comfyui_fixa ?? false,
+      gpu_voz: opcoes ? normalizar_gpu_voz(obter_config(opcoes.banco, CHAVE_GPU_VOZ), recursos.gpus.length) : 'auto',
     })
   })
 
@@ -98,6 +101,27 @@ export function registrar_rotas_recursos(
     }
     definir_config(banco, CHAVE_GPU_COMFYUI, String(Number(gpu)))
     res.json({ gpu_comfyui: String(Number(gpu)), gpu_comfyui_fixa: false })
+  })
+
+  // vozes-gratis · 4.4 · GPU da voz: "auto" ou um índice que existe nesta máquina.
+  app.put('/api/recursos/gpu-voz', (req, res) => {
+    const total = dados_recursos(fonte).gpus.length
+    const bruto = (req.body as { gpu?: unknown } | undefined)?.gpu
+    const gpu = typeof bruto === 'number' ? String(bruto) : bruto
+    if (gpu === 'auto' || gpu === '') {
+      definir_config(banco, CHAVE_GPU_VOZ, 'auto')
+      res.json({ gpu_voz: 'auto' })
+      return
+    }
+    if (typeof gpu !== 'string' || !/^\d+$/.test(gpu) || Number(gpu) >= total) {
+      throw new ErroOperacional(
+        'Essa GPU não existe nesta máquina.',
+        total > 0 ? `Escolha "Automática" ou uma GPU de 0 a ${total - 1}.` : 'Nenhuma GPU foi detectada nesta máquina.',
+        400,
+      )
+    }
+    definir_config(banco, CHAVE_GPU_VOZ, String(Number(gpu)))
+    res.json({ gpu_voz: String(Number(gpu)) })
   })
 
   // movimento-real-comfyui · Resolução do LTX (chave `movimento_ltx_resolucao` na tabela `config`).

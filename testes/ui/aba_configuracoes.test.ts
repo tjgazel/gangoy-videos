@@ -8,6 +8,7 @@ const api = vi.hoisted(() => {
   class ErroApi extends Error {}
   return {
     ErroApi,
+    custo_voz: vi.fn(async () => null),
     atualizar_projeto: vi.fn(),
     gerar_enredo: vi.fn(),
     listar_modelos: vi.fn(),

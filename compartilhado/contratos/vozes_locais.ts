@@ -1,0 +1,68 @@
+// vozes-gratis · 2.5 · Contrato da API de vozes próprias do VoxCPM2 (design D3).
+// GET    /api/vozes-locais            → RespostaListaVozesLocais
+// POST   /api/vozes-locais/desenhada  (CorpoVozDesenhada, JSON) → 201 RespostaVozLocal
+// POST   /api/vozes-locais/clonada    corpo CRU = o áudio (Content-Type: application/octet-stream),
+//        campos na query (QueryVozClonada) → 201 RespostaVozLocal
+// POST   /api/vozes-locais/previa     (CorpoPreviaVozLocal, JSON) → 200 RespostaPreviaVozLocal;
+//        motor não pronto → 503. Nada é salvo: o front guarda a última semente ouvida e a envia
+//        ao salvar a desenhada. O WAV vem em base64 no JSON (vira `data:audio/wav;base64,...`
+//        direto no <audio>, sem header extra a expor no CORS).
+// DELETE /api/vozes-locais/:id        → 204 | 404 | 409 { erro, sugestao, usos: string[] }
+// Erros: { erro, sugestao } em pt-BR (400 nos dados inválidos).
+
+export type TipoVozLocalApi = 'desenhada' | 'clonada'
+export type GeneroVozLocalApi = 'feminino' | 'masculino'
+export type FaixaEtariaVozLocalApi = 'crianca' | 'adulto' | 'idoso'
+
+export interface VozLocalApi {
+  id: string
+  voz_id: string // `voxcpm/<id>`
+  nome: string
+  tipo: TipoVozLocalApi
+  descricao: string | null
+  semente: number | null
+  arquivo_referencia: string | null
+  transcricao_referencia: string | null
+  genero: GeneroVozLocalApi | null
+  faixa_etaria: FaixaEtariaVozLocalApi | null
+  autorizacao_em: number | null
+  criada_em: number
+}
+
+export interface RespostaListaVozesLocais {
+  vozes: VozLocalApi[]
+}
+
+export interface RespostaVozLocal {
+  voz: VozLocalApi
+}
+
+export interface CorpoVozDesenhada {
+  nome: string
+  descricao: string
+  semente: number
+  genero?: GeneroVozLocalApi | null
+  faixa_etaria?: FaixaEtariaVozLocalApi | null
+}
+
+// Valores da query string do upload. `autorizacao` precisa ser "true" (a confirmação
+// "Tenho autorização para usar esta voz"); `extensao` (ex.: "mp3") só nomeia o temporário.
+export interface QueryVozClonada {
+  nome: string
+  autorizacao: 'true' | 'false'
+  transcricao?: string
+  genero?: GeneroVozLocalApi
+  faixa_etaria?: FaixaEtariaVozLocalApi
+  extensao?: string
+}
+
+export interface CorpoPreviaVozLocal {
+  descricao: string
+  texto?: string // até 300 caracteres; ausente = frase padrão
+  semente?: number // inteiro ≥ 0; ausente = sorteada
+}
+
+export interface RespostaPreviaVozLocal {
+  semente: number
+  wav_base64: string
+}

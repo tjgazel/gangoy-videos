@@ -3,19 +3,19 @@
 // a rota `GET /api/projetos/:id/voz/custo` e o registro feito pelo job ao concluir.
 // Sem rede, Kokoro, ElevenLabs, ffmpeg nem Ollama: banco em tmpdir e motor falso.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
+import { DatabaseSync } from 'node:sqlite'
+import { abrir_banco, aplicar_migracoes } from '../backend/banco'
 import { carregar_config } from '../backend/config'
 import { criar_projeto, obter_projeto } from '../backend/modulos/projetos'
 import { criar_personagem } from '../backend/modulos/personagens'
 import { criar_manipulador_sintetizar_voz } from '../backend/modulos/job_sintetizar_voz'
-import { calcular_custo_voz, registrar_consumo_voz } from '../backend/modulos/consumo_voz'
+import { calcular_custo_voz, mes_atual, registrar_consumo_previa, registrar_consumo_voz } from '../backend/modulos/consumo_voz'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { rodar_job } from './apoio/rodar_job'
-import type { PedidoSintese } from '../backend/modulos/servico_tts'
+import { definir_provedor_voxcpm, type PedidoSintese } from '../backend/modulos/servico_tts'
 
 const CFG = {
   elevenlabs_cota_creditos_mensal: 2000,
@@ -125,6 +125,7 @@ describe('calcular_custo_voz — previsto', () => {
     expect(custo.previsto.por_provedor).toEqual({
       kokoro: TEXTO_NARRADOR.length,
       eleven: TEXTO_ANA.length,
+      voxcpm: 0,
     })
     expect(custo.previsto.creditos).toBe(TEXTO_ANA.length)
     expect(custo.previsto.reais).toBe(reais(TEXTO_ANA.length))
@@ -147,20 +148,42 @@ describe('calcular_custo_voz — realizado, cota e alerta', () => {
 
     expect(custo.previsto.caracteres).toBe(0)
     expect(custo.realizado).toEqual({ caracteres: 1500, creditos: 1500, reais: reais(1500) })
-    expect(custo.cota).toEqual({ creditos: 2000, restante: 500, percentual: 75, alerta: false })
+    expect(custo.cota).toEqual({ creditos: 2000, usados: 1500, restante: 500, percentual: 75, alerta: false })
+    expect(custo.previas).toEqual({ caracteres: 0, creditos: 0, reais: 0 })
   })
 
-  it('alerta quando o realizado chega a 80% da cota', () => {
+  // Mês próprio (junho) para não somar o consumo de maio dos outros testes deste banco.
+  it('alerta quando o usado chega a 80% da cota', () => {
     const projeto_id = criar_projeto_teste()
-    const maio = new Date(2026, 4, 15, 12).getTime()
-    registrar(banco, projeto_id, 1500, maio)
+    const junho = new Date(2026, 5, 15, 12).getTime()
+    registrar(banco, projeto_id, 1500, junho)
 
     const custo = calcular_custo_voz(banco, obter_projeto(banco, projeto_id)!, {
-      mes: '2026-05',
+      mes: '2026-06',
       config: { ...CFG, elevenlabs_cota_creditos_mensal: 1875 },
     })
 
-    expect(custo.cota).toEqual({ creditos: 1875, restante: 375, percentual: 80, alerta: true })
+    expect(custo.cota).toEqual({ creditos: 1875, usados: 1500, restante: 375, percentual: 80, alerta: true })
+  })
+
+  // A cota do ElevenLabs é da conta: soma todos os projetos e as prévias do mês; o realizado
+  // continua só do projeto. Mês próprio (julho) para isolar dos demais testes.
+  it('cota soma outros projetos e as prévias do mês; realizado fica só do projeto', () => {
+    const projeto_id = criar_projeto_teste()
+    const outro_id = criar_projeto_teste()
+    const julho = new Date(2026, 6, 10, 12).getTime()
+    const junho = new Date(2026, 5, 28, 12).getTime()
+    registrar(banco, projeto_id, 300, julho)
+    registrar(banco, outro_id, 700, julho)
+    registrar_consumo_previa(banco, { provedor: 'eleven', modelo: 'eleven_multilingual_v2', caracteres: 200, creditos: 200, criado_em: julho })
+    registrar_consumo_previa(banco, { provedor: 'eleven', modelo: 'eleven_multilingual_v2', caracteres: 100, creditos: 100, criado_em: julho + 1000 })
+    registrar_consumo_previa(banco, { provedor: 'eleven', modelo: 'eleven_multilingual_v2', caracteres: 999, creditos: 999, criado_em: junho })
+
+    const custo = calcular_custo_voz(banco, obter_projeto(banco, projeto_id)!, { mes: '2026-07', config: CFG })
+
+    expect(custo.realizado).toEqual({ caracteres: 300, creditos: 300, reais: reais(300) })
+    expect(custo.previas).toEqual({ caracteres: 300, creditos: 300, reais: reais(300) })
+    expect(custo.cota).toEqual({ creditos: 2000, usados: 1300, restante: 700, percentual: 65, alerta: false })
   })
 })
 
@@ -211,12 +234,13 @@ describe('GET /api/projetos/:id/voz/custo', () => {
       mes: '2026-05',
       previsto: {
         caracteres: TEXTO_NARRADOR.length + TEXTO_ANA.length,
-        por_provedor: { kokoro: TEXTO_NARRADOR.length, eleven: TEXTO_ANA.length },
+        por_provedor: { kokoro: TEXTO_NARRADOR.length, eleven: TEXTO_ANA.length, voxcpm: 0 },
         creditos: TEXTO_ANA.length,
         reais: reais(TEXTO_ANA.length),
       },
       realizado: { caracteres: 1500, creditos: 1500, reais: reais(1500) },
-      cota: { creditos: 2000, restante: 500, percentual: 75, alerta: false },
+      previas: { caracteres: 0, creditos: 0, reais: 0 },
+      cota: { creditos: 2000, usados: 1500, restante: 500, percentual: 75, alerta: false },
     })
   })
 
@@ -342,5 +366,85 @@ describe('job sintetizar_voz — ledger', () => {
 
     expect(resultado.status).toBe('interrompido')
     expect(linhas(projeto_id)).toHaveLength(0)
+  })
+
+  // vozes-gratis · 2.1 · D4 · VoxCPM2 é local: grava os caracteres com 0 crédito e não mexe na cota.
+  it('cena VoxCPM2 registra voxcpm com os caracteres, 0 crédito e a cota não muda', async () => {
+    comportamento = (pedido) => {
+      writeFileSync(pedido.saida, Buffer.from('RIFF-fake-wav'))
+      return { ok: true }
+    }
+    const texto = 'a'.repeat(800)
+    const projeto_id = criar_projeto_teste({ modo_voz: 'narrado', voz_narrador: 'voxcpm/abc' })
+    inserir_cena(banco, projeto_id, 1, 'Cena', texto, 'narrador')
+    const opcoes = { mes: mes_atual(), config: CFG }
+    const antes = calcular_custo_voz(banco, obter_projeto(banco, projeto_id)!, opcoes)
+    expect(antes.previsto.por_provedor).toEqual({ kokoro: 0, eleven: 0, voxcpm: 800 })
+    expect(antes.previsto.creditos).toBe(0)
+
+    // vozes-gratis 2.4: `voxcpm/` vai ao provedor VoxCPM2 (falso aqui), nunca ao Kokoro.
+    definir_provedor_voxcpm({
+      catalogo: async () => { throw new Error('sem catálogo no teste') },
+      sintetizar: async (p) => {
+        writeFileSync(p.saida, Buffer.from('RIFF-fake-wav'))
+        return { ok: true, caminho: p.saida, erro: null, sugestao: null }
+      },
+    })
+    let resultado
+    try { resultado = await executar(projeto_id, 1) }
+    finally { definir_provedor_voxcpm(null) }
+
+    expect(resultado.status).toBe('concluido')
+    expect(linhas(projeto_id)).toEqual([
+      expect.objectContaining({ provedor: 'voxcpm', modelo: 'voxcpm2', caracteres: 800, creditos: 0 }),
+    ])
+    const depois = calcular_custo_voz(banco, obter_projeto(banco, projeto_id)!, opcoes)
+    expect(depois.realizado).toEqual({ caracteres: 800, creditos: 0, reais: 0 })
+    expect(depois.cota).toEqual(antes.cota)
+  })
+})
+
+// ── Migration 035 ────────────────────────────────────────────────────────────
+// vozes-gratis · 2.1 · D4 · Recria `consumo_voz` e `consumo_voz_previa` com o CHECK do
+// VoxCPM2, sem perder as linhas gravadas antes.
+describe('migration 035_provedor_voxcpm', () => {
+  const MIGRATIONS = path.join(__dirname, '..', 'banco', 'migrations')
+  const MIG_035 = '035_provedor_voxcpm.sql'
+
+  it('aceita voxcpm e preserva os dados antigos das duas tabelas', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gangoy-mig035-'))
+    const dir_mig = path.join(dir, 'migrations')
+    mkdirSync(dir_mig)
+    for (const arq of readdirSync(MIGRATIONS).filter((f) => f < '035')) cpSync(path.join(MIGRATIONS, arq), path.join(dir_mig, arq))
+    const db = new DatabaseSync(path.join(dir, 'b.sqlite'))
+    try {
+      db.exec('PRAGMA foreign_keys = ON;')
+      aplicar_migracoes(db, dir_mig)
+      db.prepare("INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em) VALUES ('p1', 't', 'm', 1, 1)").run()
+      db.prepare("INSERT INTO consumo_voz (projeto_id, ordem, provedor, modelo, caracteres, creditos, criado_em) VALUES ('p1', 2, 'eleven', 'eleven_multilingual_v2', 120, 120, 111)").run()
+      db.prepare("INSERT INTO consumo_voz_previa (provedor, modelo, caracteres, creditos, criado_em) VALUES ('eleven', 'eleven_multilingual_v2', 40, 40, 222)").run()
+      expect(() => db.prepare("INSERT INTO consumo_voz_previa (provedor, modelo, caracteres, creditos, criado_em) VALUES ('voxcpm', 'voxcpm2', 1, 0, 1)").run()).toThrow()
+
+      cpSync(path.join(MIGRATIONS, MIG_035), path.join(dir_mig, MIG_035))
+      expect(aplicar_migracoes(db, dir_mig)).toBe(1)
+
+      expect(db.prepare('SELECT projeto_id, ordem, provedor, modelo, caracteres, creditos, criado_em FROM consumo_voz').all()).toEqual([
+        { projeto_id: 'p1', ordem: 2, provedor: 'eleven', modelo: 'eleven_multilingual_v2', caracteres: 120, creditos: 120, criado_em: 111 },
+      ])
+      expect(db.prepare('SELECT provedor, modelo, caracteres, creditos, criado_em FROM consumo_voz_previa').all()).toEqual([
+        { provedor: 'eleven', modelo: 'eleven_multilingual_v2', caracteres: 40, creditos: 40, criado_em: 222 },
+      ])
+      db.prepare("INSERT INTO consumo_voz (projeto_id, ordem, provedor, modelo, caracteres, creditos, criado_em) VALUES ('p1', 3, 'voxcpm', 'voxcpm2', 800, 0, 333)").run()
+      db.prepare("INSERT INTO consumo_voz_previa (provedor, modelo, caracteres, creditos, criado_em) VALUES ('voxcpm', 'voxcpm2', 10, 0, 444)").run()
+      expect(() => db.prepare("INSERT INTO consumo_voz (projeto_id, ordem, provedor, modelo, caracteres, creditos, criado_em) VALUES ('p1', 4, 'azure', 'x', 1, 0, 1)").run()).toThrow()
+      const indices = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_consumo_voz%' ORDER BY name").all() as { name: string }[]).map((i) => i.name)
+      expect(indices).toEqual(['idx_consumo_voz_previa_criado', 'idx_consumo_voz_projeto_criado'])
+      // O cascade da FK continua valendo após a recriação.
+      db.prepare("DELETE FROM projetos WHERE id = 'p1'").run()
+      expect((db.prepare('SELECT COUNT(*) AS n FROM consumo_voz').get() as { n: number }).n).toBe(0)
+    } finally {
+      db.close()
+      try { rmSync(dir, { recursive: true, force: true }) } catch { /* já removido */ }
+    }
   })
 })

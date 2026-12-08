@@ -20,6 +20,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
+import { AVISO_ELEVEN_SEM_CHAVE } from '../backend/modulos/elevenlabs'
 import type { PedidoSintese, VozTts } from '../backend/modulos/servico_tts'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
 import { aguardar_cadeia_enredo, resposta_fake_em_fases } from './auxiliar_enredo'
@@ -291,7 +292,9 @@ describe('F3 T-3.4 — instância B: motor ausente', () => {
     const corpo = (await res.json()) as { vozes: unknown[]; avisos: unknown }
     expect(corpo.vozes).toEqual([])
     expect(Array.isArray(corpo.avisos), 'avisos é sempre array').toBe(true)
-    expect(corpo.avisos as string[], 'aviso em pt-BR orienta a instalação').toHaveLength(1)
+    // voz-provedores · Provedor ausente: sem ELEVENLABS_API_KEY, o ElevenLabs também avisa.
+    expect(corpo.avisos as string[], 'avisos do Kokoro ausente e do ElevenLabs sem chave').toHaveLength(2)
+    expect(corpo.avisos as string[]).toContain(AVISO_ELEVEN_SEM_CHAVE)
   })
 
   it('POST /api/voz/:id: 202; o job termina "erro" com mensagem e sugestao pt-BR do Kokoro', async () => {

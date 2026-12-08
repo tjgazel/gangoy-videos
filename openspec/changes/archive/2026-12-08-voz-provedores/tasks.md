@@ -67,7 +67,7 @@
   - Teste primeiro: previsto por provedor; realizado do mês; créditos, reais e restante; alerta em 80%; cota e câmbio vindos da configuração.
   - Feito quando: o teste e a suíte de voz verdes
 
-- [ ] 1.9 Elenco automático e confirmação de custo
+- [x] 1.9 Elenco automático e confirmação de custo
   - Depende: 1.7 e 1.8
   - Modelo: sonnet
   - Cobre: personagens, Voz automática do personagem do enredo (os quatro cenários); voz-tts, Consumo de voz ("Lote sem confirmação" e "Lote com confirmação"); design D7
@@ -85,7 +85,7 @@
   - Teste primeiro: `listar_catalogo_vozes` devolve vozes e avisos; `previa_voz` aceita texto; `custo_voz` devolve previsto, realizado e cota; tipos novos.
   - Feito quando: o teste e o typecheck verdes
 
-- [ ] 2.2 Seletor e ordem por metadados
+- [x] 2.2 Seletor e ordem por metadados
   - Depende: 2.1
   - Modelo: sonnet
   - Cobre: telas-projeto, Prévia de voz no seletor, Lista de vozes por gênero e idioma, Origem da voz no seletor e Dono da voz e continuidade (os cenários modificados); design D2 e D7
@@ -93,7 +93,7 @@
   - Teste primeiro: chip de provedor e origem; ordem pt-BR, Kokoro antes de ElevenLabs; selecionada de outro gênero continua visível; alerta de provedor.
   - Feito quando: os testes de UI e o typecheck verdes
 
-- [ ] 2.3 Cache de prévia por voz e texto
+- [x] 2.3 Cache de prévia por voz e texto
   - Depende: 2.1
   - Modelo: sonnet
   - Cobre: telas-projeto, Reprodução da prévia (os dois cenários); design D4
@@ -101,7 +101,7 @@
   - Teste primeiro: mesma voz + texto usa cache; texto diferente chama de novo; tocar outra prévia para a anterior.
   - Feito quando: o teste e o typecheck verdes
 
-- [ ] 2.4 Modal de teste cego
+- [x] 2.4 Modal de teste cego
   - Depende: 2.2 e 2.3
   - Modelo: sonnet
   - Cobre: telas-projeto, Teste cego de vozes (os cinco cenários); design D5
@@ -109,26 +109,30 @@
   - Teste primeiro: quatro candidatos 2+2; players anônimos; revelar; salvar pela rota existente; custo antes; provedor ausente.
   - Feito quando: os testes de UI e o typecheck verdes
 
-- [ ] 2.5 Cartão de custo e confirmação
+- [x] 2.5 Cartão de custo e confirmação
   - Depende: 2.1 e 1.9
   - Modelo: sonnet
   - Cobre: telas-projeto, Custo da voz visível (os quatro cenários); design D6
   - Arquivos: `frontend/src/componentes/voz/custo_voz.vue` (novo), `frontend/src/telas/projeto/aba_configuracoes.vue`, `frontend/src/telas/projeto/editar_episodio.vue`, `testes/ui/custo_voz.test.ts` (novo)
   - Teste primeiro: caracteres, créditos, reais e restante; alerta em 80%; "Sintetizar todas" envia `confirmar_custo`; cancelar não enfileira.
+  - Ajuste (revisão de 08/12): na tela não existe "Sintetizar todas"; o lote sai do cabeçalho do episódio (`POST /api/projetos/:id/episodios/:n/midia`), que não tinha a trava. A trava de 422 vale para qualquer lote com cena de voz paga (não só `provedor_elenco = nuvem`), em `POST /api/voz/:id` e na rota de mídia do episódio; arquivos extras: `backend/rotas/cenas.ts`, `backend/rotas/voz.ts`, `frontend/src/componentes/projeto/cabecalho_episodio.vue`.
   - Feito quando: os testes de UI e o typecheck verdes
 
 ## 3. Verificação
 
-- [ ] 3.1 Suíte completa, typecheck e teste real
+- [x] 3.1 Suíte completa, typecheck e teste real
+  - Nota (08/12, teste real): o teste cego trouxe 2 Kokoro + 2 ElevenLabs depois de duas correções: vozes ElevenLabs marcadas em outro idioma entram quando não há nenhuma em português (com aviso); prévias pagas passam a contar na cota (migration 034, `consumo_voz_previa`) e a cota soma a conta inteira (todos os projetos do mês + prévias).
+  - Nota (08/12): o cenário "Chave configurada" de Síntese pelo provedor ElevenLabs fica coberto por `testes/voz_roteador_provedor.test.ts` (texto, `voice_id`, modelo e WAV normalizado) junto com `testes/provedores_origem_voz.test.ts` (síntese sem `eleven`, caminho do job, com a chave do banco). Suíte 1950 verde e typecheck ok em 08/12.
   - Depende: 1.1 a 2.5
   - Modelo: sonnet
   - Cobre: todos os cenários automatizados e os de verificação na tela
   - Passos:
     - `npx vitest run`, `npm run typecheck` e `graphify update .`;
-    - configurar `ELEVENLABS_API_KEY` e as variáveis de cota/câmbio;
-    - reiniciar o app e abrir a configuração de voz de um projeto;
+    - configurar a chave, a cota e o câmbio na página Configurações (change `configuracao-provedores`, que entra antes desta tarefa); o usuário cola a chave ele mesmo;
+    - abrir a configuração de voz de um projeto;
     - rodar o teste cego com 4 candidatos, ouvir, revelar e salvar;
     - gerar a voz de uma cena nos dois provedores e conferir o áudio;
     - conferir o cartão de custo e o bloqueio do lote sem confirmação;
     - repetir sem a chave e confirmar que o app funciona só com Kokoro e avisa.
   - Feito quando: suíte e typecheck verdes, os cenários de tela conferidos e o usuário aprovar a voz/política escolhida
+  - Antes de configurar a chave: isolar `ELEVENLABS_API_KEY` nos testes (`testes/rotas_voz.test.ts` usa o `criar_servidor` posicional, que lê o ambiente; com a chave definida, o teste iria à rede).

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Rail de navegação (64 px): marca, destinos Projetos e Sistema e alternar tema no rodapé.
-import { mdiBriefcase, mdiFormatListChecks, mdiVideoOutline, mdiWeatherNight, mdiWeatherSunny, mdiWrench } from '@mdi/js'
+// Rail de navegação (64 px): marca, destinos Projetos, Sistema, Jobs e Configurações e alternar tema no rodapé.
+import { mdiBriefcase, mdiCog, mdiFormatListChecks, mdiVideoOutline, mdiWeatherNight, mdiWeatherSunny, mdiWrench } from '@mdi/js'
 import { computed } from 'vue'
 import { useTemaStore } from '../stores/tema'
 
@@ -44,6 +44,13 @@ async function alterar() {
         aria-label="Jobs"
         :to="{ path: '/jobs' }"
         data-testid="rail-jobs"
+      />
+      <v-list-item
+        :prepend-icon="mdiCog"
+        title="Configurações"
+        aria-label="Configurações"
+        :to="{ path: '/configuracoes' }"
+        data-testid="rail-configuracoes"
       />
     </v-list>
     <template #append>

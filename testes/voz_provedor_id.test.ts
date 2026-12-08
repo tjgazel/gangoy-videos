@@ -9,6 +9,7 @@ import {
   genero_da_voz,
   id_para_assinatura,
   normalizar_id,
+  PROVEDORES_VOZ,
   separar_provedor,
 } from '../backend/modulos/voz'
 
@@ -26,6 +27,19 @@ describe('separar_provedor', () => {
     expect(separar_provedor('kokoro/pf_dora:60+if_sara:40')).toEqual({ provedor: 'kokoro', id: 'pf_dora:60+if_sara:40' })
     expect(separar_provedor('kokoro/pm_alex@tom+3')).toEqual({ provedor: 'kokoro', id: 'pm_alex@tom+3' })
     expect(separar_provedor('eleven/abc:def')).toEqual({ provedor: 'eleven', id: 'abc:def' })
+  })
+
+  // vozes-gratis · 2.1 · D4 · Terceiro provedor; prefixo desconhecido é erro, não Kokoro.
+  it('separa o VoxCPM2 no primeiro /', () => {
+    expect(separar_provedor('voxcpm/abc')).toEqual({ provedor: 'voxcpm', id: 'abc' })
+  })
+
+  it('recusa prefixo desconhecido com mensagem em pt-BR', () => {
+    expect(() => separar_provedor('azure/x')).toThrow('Provedor de voz desconhecido: azure')
+  })
+
+  it('PROVEDORES_VOZ lista os três provedores', () => {
+    expect([...PROVEDORES_VOZ]).toEqual(['kokoro', 'eleven', 'voxcpm'])
   })
 })
 

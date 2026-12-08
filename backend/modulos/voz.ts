@@ -85,8 +85,10 @@ export function separar_ajuste(id: string): AjusteVoz {
 
 // voz-provedores · D1 · Id qualificado `<provedor>/<id nativo>`. O primeiro `/` separa o
 // provedor; o resto é o id nativo (pode conter `:` da mistura e `@` do ajuste). Id sem `/`
-// é legado e vale como Kokoro. Prefixo desconhecido não é provedor: fica no id nativo.
-export type ProvedorIdVoz = 'kokoro' | 'eleven'
+// é legado e vale como Kokoro.
+// vozes-gratis · 2.1 · D4 · Lista única dos provedores; prefixo desconhecido é erro.
+export const PROVEDORES_VOZ = ['kokoro', 'eleven', 'voxcpm'] as const
+export type ProvedorIdVoz = typeof PROVEDORES_VOZ[number]
 
 export interface IdVozSeparado {
   provedor: ProvedorIdVoz
@@ -97,8 +99,13 @@ export function separar_provedor(id: string): IdVozSeparado {
   const barra = id.indexOf('/')
   if (barra === -1) return { provedor: 'kokoro', id }
   const prefixo = id.slice(0, barra)
-  if (prefixo !== 'kokoro' && prefixo !== 'eleven') return { provedor: 'kokoro', id }
-  return { provedor: prefixo, id: id.slice(barra + 1) }
+  if (!(PROVEDORES_VOZ as readonly string[]).includes(prefixo)) {
+    throw new ErroOperacional(
+      `Provedor de voz desconhecido: ${prefixo}`,
+      `Use um id de voz com o prefixo ${PROVEDORES_VOZ.map((p) => `${p}/`).join(', ')} ou um id Kokoro sem prefixo.`,
+    )
+  }
+  return { provedor: prefixo as ProvedorIdVoz, id: id.slice(barra + 1) }
 }
 
 // Devolve a forma qualificada; id já qualificado passa igual.

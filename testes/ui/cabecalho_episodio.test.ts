@@ -5,6 +5,7 @@ import { montar } from './montar'
 
 const api = vi.hoisted(() => ({
   gerar_pendente_episodio: vi.fn(async () => ({ jobs: [{ id: 'j1', referencia: 'midia:p1:1' }] })),
+  custo_voz: vi.fn(async () => null),
   gerar_episodio: vi.fn(async () => ({ jobs: [] })),
   completar_traducoes: vi.fn(async () => ({ jobs: [] })),
   obter_previa_episodio: vi.fn(async () => ({ cenas: [] })),

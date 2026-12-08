@@ -157,13 +157,15 @@ describe('F0 T-15 · smoke final (C-1…C-13)', () => {
     expect(corpo.recursos.ram.total_gb).toBe(64)
   })
 
-  it('C-5 ferramentas: as 5 presentes, com estado válido e mensagem em pt-BR', async () => {
+  it('C-5 ferramentas: as 7 presentes, com estado válido e mensagem em pt-BR', async () => {
     // F2 · T-4 · ComfyUI entra no painel (spec ferramentas-ollama — MODIFIED).
     // F3 · T-1.4 · Kokoro-TTS entra no painel (spec voz-tts).
     const corpo = (await (await fetch(`${base}/api/ferramentas`)).json()) as {
       ferramentas: Array<{ nome: string; estado: string; mensagem: string }>
     }
-    expect(corpo.ferramentas.map((f) => f.nome).sort()).toEqual(['comfyui', 'ffmpeg', 'kokoro', 'ollama', 'python'])
+    expect(corpo.ferramentas.map((f) => f.nome).sort()).toEqual([
+      'comfyui', 'ffmpeg', 'kokoro', 'ollama', 'python', 'transcritor', 'voxcpm', // vozes-gratis 2.6
+    ])
     const por_nome = Object.fromEntries(corpo.ferramentas.map((f) => [f.nome, f.estado]))
     expect(por_nome.ffmpeg).toBe('ok')
     expect(por_nome.comfyui).toBe('ausente')

@@ -71,9 +71,9 @@
       </v-card>
     </template>
 
-    <SecaoWorkspace class="mb-8" />
     <PainelFerramentas class="mb-8" />
 
+    <SeletorGpuVoz class="mb-8" :carregar="obter_gpu_voz" :gravar="definir_gpu_voz" />
     <SeletorGpuComfyui class="mb-8" :carregar="obter_gpu_comfyui" :gravar="definir_gpu_comfyui" />
     <SeletorResolucaoLtx class="mb-8" :carregar="obter_resolucao_ltx" :gravar="definir_resolucao_ltx" />
     <SecaoModelos />
@@ -87,12 +87,12 @@ import { useFilaStore } from '../stores/fila'
 import CabecalhoPagina from '../componentes/base/cabecalho_pagina.vue'
 import EstadoTela from '../componentes/base/estado_tela.vue'
 import ChipStatus from '../componentes/base/chip_status.vue'
-import SecaoWorkspace from '../componentes/sistema/secao_workspace.vue'
 import PainelFerramentas from '../componentes/sistema/painel_ferramentas.vue'
 import SecaoModelos from '../componentes/secao_modelos.vue'
 import SeletorGpuComfyui from '../componentes/seletor_gpu_comfyui.vue'
+import SeletorGpuVoz from '../componentes/seletor_gpu_voz.vue'
 import SeletorResolucaoLtx from '../componentes/seletor_resolucao_ltx.vue'
-import { obter_gpu_comfyui, definir_gpu_comfyui, obter_resolucao_ltx, definir_resolucao_ltx } from '../api'
+import { obter_gpu_comfyui, definir_gpu_comfyui, obter_gpu_voz, definir_gpu_voz, obter_resolucao_ltx, definir_resolucao_ltx } from '../api'
 
 const recursos = useRecursosStore()
 const fila = useFilaStore()

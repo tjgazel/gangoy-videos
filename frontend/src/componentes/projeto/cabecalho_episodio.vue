@@ -3,12 +3,15 @@
 // "Assistir episódio" abre o player em tela cheia.
 // Sem cenas, mostra o resumo/momentos (ou o trecho do documento) e "Gerar este episódio", que só vale
 // com o episódio anterior concluído (ou o 1). O 409 `prompt_sem_ingles` vira o aviso de traduções.
+// voz-provedores · 2.5 · O 422 com `resumo` (voz paga no lote) abre a confirmação de custo: confirmar
+// repete o pedido com `confirmar_custo: true`; cancelar não envia nada. O cartão de custo fica no topo.
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { mdiChevronLeft, mdiChevronRight } from '@mdi/js'
 import AvisoSemIngles from './aviso_sem_ingles.vue'
 import PlayerEpisodio from './player_episodio.vue'
-import { gerar_episodio, gerar_pendente_episodio, type EpisodioApi } from '../../api'
+import CustoVozCartao from '../voz/custo_voz.vue'
+import { gerar_episodio, gerar_pendente_episodio, type CustoVoz, type EpisodioApi } from '../../api'
 import { useFilaStore } from '../../stores/fila'
 
 type Tipo = 'voz' | 'imagem' | 'video'
@@ -39,6 +42,14 @@ const sem_ingles = ref<string | null>(null)
 const confirmando = ref(false)
 const assistindo = ref(false)
 const trecho_aberto = ref(false)
+// Lote aguardando confirmação de custo (tipos pedidos e resumo do 422).
+const custo_pendente = ref<{ tipos?: Tipo[]; resumo: CustoVoz } | null>(null)
+const confirmando_custo = computed({
+  get: () => custo_pendente.value !== null,
+  set: (v: boolean) => {
+    if (!v) custo_pendente.value = null
+  },
+})
 
 const numero = computed(() => props.episodio.numero)
 const sem_cenas = computed(() => props.episodio.cenas === 0)
@@ -62,18 +73,28 @@ function tratar_erro(e: unknown, padrao: string): void {
   else erro.value = msg
 }
 
-async function gerar(tipos?: Tipo[]): Promise<void> {
+async function gerar(tipos?: Tipo[], confirmar_custo = false): Promise<void> {
   erro.value = null
   sem_ingles.value = null
+  custo_pendente.value = null
   ocupado.value = true
   try {
-    const r = await gerar_pendente_episodio(props.projeto_id, numero.value, tipos)
+    const r = confirmar_custo
+      ? await gerar_pendente_episodio(props.projeto_id, numero.value, tipos, true)
+      : await gerar_pendente_episodio(props.projeto_id, numero.value, tipos)
     for (const j of r?.jobs ?? []) fila.aplicar(j as never)
   } catch (e: unknown) {
-    tratar_erro(e, 'Falha ao gerar o episódio.')
+    const resumo = (e as { status?: number; resumo?: CustoVoz } | null)
+    if (!confirmar_custo && resumo?.status === 422 && resumo.resumo) custo_pendente.value = { tipos, resumo: resumo.resumo }
+    else tratar_erro(e, 'Falha ao gerar o episódio.')
   } finally {
     ocupado.value = false
   }
+}
+
+function confirmar_custo_lote(): void {
+  const pendente = custo_pendente.value
+  if (pendente) void gerar(pendente.tipos, true)
 }
 
 // "Gerar este episódio" / "Gerar de novo": reescreve as cenas pelo enredo.
@@ -116,6 +137,8 @@ async function gerar_cenas(): Promise<void> {
         @click="ir(1)"
       />
     </div>
+
+    <custo-voz-cartao :projeto_id="projeto_id" class="mt-2" />
 
     <template v-if="!sem_cenas">
       <p class="text-body-2 text-medium-emphasis my-2" data-testid="ep-resumo-passos">
@@ -197,6 +220,21 @@ async function gerar_cenas(): Promise<void> {
 
     <v-dialog v-model="assistindo" fullscreen>
       <player-episodio v-if="assistindo" :projeto_id="projeto_id" :n="numero" @fechar="assistindo = false" />
+    </v-dialog>
+
+    <v-dialog v-model="confirmando_custo" max-width="520">
+      <v-card v-if="custo_pendente" data-testid="dialogo-custo-voz">
+        <v-card-title>Gerar áudio com voz paga?</v-card-title>
+        <v-card-text>
+          Este lote usa vozes do ElevenLabs e consome créditos da cota mensal.
+          <custo-voz-cartao :projeto_id="projeto_id" :resumo="custo_pendente.resumo" class="mt-2" />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn data-testid="cancelar-custo-voz" @click="custo_pendente = null">Cancelar</v-btn>
+          <v-btn color="primary" variant="flat" data-testid="confirmar-custo-voz" @click="confirmar_custo_lote">Confirmar e gerar</v-btn>
+        </v-card-actions>
+      </v-card>
     </v-dialog>
 
     <v-dialog v-model="confirmando" max-width="480">

@@ -23,6 +23,11 @@ export const esquema_cena = z
     prompt_movimento: z.string().nullable().optional(),
     prompt_movimento_pt: z.string().nullable().optional(),
     traducao_desatualizada: z.object({ visual: z.boolean(), movimento: z.boolean() }).optional(),
+    // vozes-gratis · 3.3 · Migration 037 · checagem de pronúncia (null até o job de voz checar).
+    pronuncia_estado: z.enum(['ok', 'revisar', 'nao_verificada']).nullable().optional(),
+    pronuncia_semelhanca: z.number().nullable().optional(),
+    pronuncia_trecho: z.object({ esperado: z.string(), ouvido: z.string() }).nullable().optional(),
+    pronuncia_em: z.number().nullable().optional(),
   })
   .strict()
 

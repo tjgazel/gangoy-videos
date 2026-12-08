@@ -1,0 +1,229 @@
+// vozes-gratis · 2.2 · D3 · Vozes próprias do VoxCPM2 (spec voz-local-voxcpm: "Vozes próprias" e
+// "Autorização e exclusão"). Repositório da tabela `vozes_locais` (migration 036) com dependências
+// injetáveis: o ffprobe mede a referência e o ffmpeg a converte para WAV mono de 24 kHz em
+// `<workspace>/vozes/<id>.wav`. No banco o caminho fica relativo ao workspace.
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { ErroOperacional } from './erros'
+import type { ExecutarFfmpeg, FuncaoSondar } from './executar_ffmpeg'
+
+export type TipoVozLocal = 'desenhada' | 'clonada'
+export type GeneroVoz = 'feminino' | 'masculino'
+export type FaixaEtariaVoz = 'crianca' | 'adulto' | 'idoso'
+
+export const PREFIXO_VOXCPM = 'voxcpm/'
+export const REFERENCIA_MIN_S = 5
+export const REFERENCIA_MAX_S = 30
+export const TEXTO_AUTORIZACAO = 'Tenho autorização para usar esta voz'
+
+export interface VozLocal {
+  id: string
+  voz_id: string // `voxcpm/<id>`, como aparece no catálogo e em voz_narrador/personagens.voz
+  nome: string
+  tipo: TipoVozLocal
+  descricao: string | null
+  semente: number | null
+  arquivo_referencia: string | null // caminho absoluto, resolvido a partir do workspace
+  transcricao_referencia: string | null
+  genero: GeneroVoz | null
+  faixa_etaria: FaixaEtariaVoz | null
+  autorizacao_em: number | null
+  criada_em: number
+}
+
+interface Comuns {
+  nome: string
+  genero?: GeneroVoz | null
+  faixa_etaria?: FaixaEtariaVoz | null
+}
+
+export interface DadosVozDesenhada extends Comuns {
+  descricao: string
+  semente: number
+}
+
+export interface DadosVozClonada extends Comuns {
+  arquivo_origem: string // áudio enviado (qualquer formato que o ffmpeg leia)
+  transcricao?: string | null
+  autorizacao: boolean // a confirmação "Tenho autorização para usar esta voz"
+}
+
+export interface DepsVozesLocais {
+  banco: DatabaseSync
+  workspace: string
+  ffprobe: FuncaoSondar
+  ffmpeg: ExecutarFfmpeg
+  agora?: () => number
+  gerar_id?: () => string
+}
+
+export interface VozesLocais {
+  listar(): VozLocal[]
+  obter(id: string): VozLocal | null
+  criar_desenhada(dados: DadosVozDesenhada): VozLocal
+  clonar(dados: DadosVozClonada): Promise<VozLocal>
+  excluir(id: string): void
+}
+
+interface Linha {
+  id: string
+  nome: string
+  tipo: TipoVozLocal
+  descricao: string | null
+  semente: number | bigint | null
+  arquivo_referencia: string | null
+  transcricao_referencia: string | null
+  genero: GeneroVoz | null
+  faixa_etaria: FaixaEtariaVoz | null
+  autorizacao_em: number | bigint | null
+  criada_em: number | bigint
+}
+
+const num = (v: number | bigint | null): number | null => (v === null ? null : Number(v))
+
+function invalido(mensagem: string, sugestao: string): ErroOperacional {
+  return new ErroOperacional(mensagem, sugestao, 400)
+}
+
+function validar_comuns(dados: Comuns): { nome: string; genero: GeneroVoz | null; faixa: FaixaEtariaVoz | null } {
+  const nome = String(dados.nome ?? '').trim()
+  if (!nome) throw invalido('Informe o nome da voz.', 'Dê um nome para reconhecer a voz no seletor.')
+  const genero = dados.genero ?? null
+  if (genero !== null && genero !== 'feminino' && genero !== 'masculino') {
+    throw invalido('Gênero da voz inválido.', 'Use "feminino" ou "masculino", ou deixe em branco.')
+  }
+  const faixa = dados.faixa_etaria ?? null
+  if (faixa !== null && !['crianca', 'adulto', 'idoso'].includes(faixa)) {
+    throw invalido('Faixa etária da voz inválida.', 'Use "crianca", "adulto" ou "idoso", ou deixe em branco.')
+  }
+  return { nome, genero, faixa }
+}
+
+export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
+  const { banco, workspace, ffprobe, ffmpeg } = deps
+  const agora = deps.agora ?? Date.now
+  const gerar_id = deps.gerar_id ?? randomUUID
+
+  const para_voz = (l: Linha): VozLocal => ({
+    id: l.id,
+    voz_id: PREFIXO_VOXCPM + l.id,
+    nome: l.nome,
+    tipo: l.tipo,
+    descricao: l.descricao,
+    semente: num(l.semente),
+    arquivo_referencia: l.arquivo_referencia === null ? null : path.join(workspace, l.arquivo_referencia),
+    transcricao_referencia: l.transcricao_referencia,
+    genero: l.genero,
+    faixa_etaria: l.faixa_etaria,
+    autorizacao_em: num(l.autorizacao_em),
+    criada_em: Number(l.criada_em),
+  })
+
+  const obter = (id: string): VozLocal | null => {
+    const linha = banco.prepare('SELECT * FROM vozes_locais WHERE id = ?').get(id) as Linha | undefined
+    return linha ? para_voz(linha) : null
+  }
+
+  const inserir = (l: Linha): VozLocal => {
+    banco
+      .prepare(
+        `INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, arquivo_referencia, transcricao_referencia,
+           genero, faixa_etaria, autorizacao_em, criada_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(l.id, l.nome, l.tipo, l.descricao, l.semente, l.arquivo_referencia, l.transcricao_referencia,
+        l.genero, l.faixa_etaria, l.autorizacao_em, l.criada_em)
+    return obter(l.id)!
+  }
+
+  // Onde a voz é usada: narrador de projetos e vozes de personagens.
+  const usos = (voz_id: string): string[] => {
+    const narrador = banco
+      .prepare('SELECT titulo FROM projetos WHERE voz_narrador = ? ORDER BY titulo')
+      .all(voz_id) as { titulo: string }[]
+    const personagens = banco
+      .prepare(
+        `SELECT p.titulo AS titulo, c.nome AS nome FROM personagens c JOIN projetos p ON p.id = c.projeto_id
+         WHERE c.voz = ? ORDER BY p.titulo, c.nome`,
+      )
+      .all(voz_id) as { titulo: string; nome: string }[]
+    return [
+      ...narrador.map((u) => `narrador do projeto "${u.titulo}"`),
+      ...personagens.map((u) => `projeto "${u.titulo}", personagem ${u.nome}`),
+    ]
+  }
+
+  return {
+    listar: () =>
+      (banco.prepare('SELECT * FROM vozes_locais ORDER BY criada_em, nome').all() as unknown as Linha[]).map(para_voz),
+
+    obter,
+
+    criar_desenhada(dados) {
+      const { nome, genero, faixa } = validar_comuns(dados)
+      const descricao = String(dados.descricao ?? '').trim()
+      if (!descricao) throw invalido('Descreva a voz desenhada.', 'Escreva como a voz soa (timbre, ritmo, idade).')
+      if (!Number.isSafeInteger(dados.semente) || dados.semente < 0) {
+        throw invalido('Semente inválida.', 'A semente é um número inteiro, zero ou positivo.')
+      }
+      return inserir({
+        id: gerar_id(), nome, tipo: 'desenhada', descricao, semente: dados.semente,
+        arquivo_referencia: null, transcricao_referencia: null, genero, faixa_etaria: faixa,
+        autorizacao_em: null, criada_em: agora(),
+      })
+    },
+
+    async clonar(dados) {
+      const { nome, genero, faixa } = validar_comuns(dados)
+      if (dados.autorizacao !== true) {
+        throw invalido(
+          `Confirme "${TEXTO_AUTORIZACAO}" para clonar a voz.`,
+          'Só clone vozes de quem autorizou o uso.',
+        )
+      }
+      const duracao = await ffprobe(dados.arquivo_origem)
+      if (duracao === null) {
+        throw invalido('Não foi possível medir a duração do áudio de referência.', 'Envie um arquivo de áudio válido.')
+      }
+      if (duracao < REFERENCIA_MIN_S || duracao > REFERENCIA_MAX_S) {
+        throw invalido(
+          `O áudio de referência deve ter de ${REFERENCIA_MIN_S} a ${REFERENCIA_MAX_S} segundos (tem ${duracao.toFixed(1)} s).`,
+          'Corte o áudio para um trecho limpo de 5 a 30 segundos.',
+        )
+      }
+      const id = gerar_id()
+      const relativo = path.join('vozes', `${id}.wav`)
+      const destino = path.join(workspace, relativo)
+      mkdirSync(path.dirname(destino), { recursive: true })
+      try {
+        await ffmpeg(['-y', '-i', dados.arquivo_origem, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', destino], {})
+        const transcricao = String(dados.transcricao ?? '').trim() || null
+        const momento = agora()
+        return inserir({
+          id, nome, tipo: 'clonada', descricao: null, semente: null, arquivo_referencia: relativo,
+          transcricao_referencia: transcricao, genero, faixa_etaria: faixa, autorizacao_em: momento, criada_em: momento,
+        })
+      } catch (erro) {
+        rmSync(destino, { force: true })
+        throw erro
+      }
+    },
+
+    excluir(id) {
+      const voz = obter(id)
+      if (!voz) throw new ErroOperacional('Voz não encontrada.', 'Atualize a lista de vozes.', 404)
+      const lista = usos(voz.voz_id)
+      if (lista.length > 0) {
+        throw new ErroOperacional(
+          `A voz "${voz.nome}" está em uso: ${lista.join('; ')}.`,
+          'Troque a voz nesses lugares antes de excluí-la.',
+          409,
+          { usos: lista },
+        )
+      }
+      banco.prepare('DELETE FROM vozes_locais WHERE id = ?').run(id)
+      if (voz.arquivo_referencia) rmSync(voz.arquivo_referencia, { force: true })
+    },
+  }
+}

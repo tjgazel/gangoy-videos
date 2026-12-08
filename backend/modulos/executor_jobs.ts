@@ -30,6 +30,8 @@ export interface DepsExecutor {
   gpus: ReadonlyArray<Pick<Gpu, 'vram_livre_gb'>> | (() => ReadonlyArray<Pick<Gpu, 'vram_livre_gb'>>)
   // movimento-real-comfyui · D9 · GPU do ComfyUI (texto fixo ou função lida a cada `enfileirar`); padrão "0".
   gpu_comfyui?: string | (() => string)
+  // vozes-gratis · 4.4 · GPU da voz salva (chave `gpu_voz`; null/"auto" = automática), lida a cada `enfileirar`.
+  gpu_voz?: string | null | (() => string | null)
 }
 
 export interface PedidoJob {
@@ -72,7 +74,7 @@ function manipulador_ausente(nome: string): ManipuladorJob {
 const ESTADOS_FINAIS: ReadonlySet<StatusJob> = new Set(['concluido', 'erro', 'interrompido'])
 
 export function criar_executor(deps: DepsExecutor): ExecutorJobs {
-  const { banco, relogio, manipuladores, gpus, gpu_comfyui } = deps
+  const { banco, relogio, manipuladores, gpus, gpu_comfyui, gpu_voz } = deps
   const workers = new Map<string, Promise<void>>()
   const controladores = new Map<string, AbortController>()
   const aguardando = new Map<string, Array<(job: Job) => void>>()
@@ -128,6 +130,7 @@ export function criar_executor(deps: DepsExecutor): ExecutorJobs {
           pedido.nome,
           typeof gpus === 'function' ? gpus() : gpus,
           typeof gpu_comfyui === 'function' ? gpu_comfyui() : gpu_comfyui,
+          typeof gpu_voz === 'function' ? gpu_voz() : gpu_voz,
         ),
         prioridade: pedido.prioridade,
         referencia: pedido.referencia,

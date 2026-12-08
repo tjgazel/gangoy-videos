@@ -2,15 +2,18 @@
 // vozes-femininas · 3.2 · v-select de voz com prévia (D5): play em cada opção e botão "Ouvir".
 import { computed, ref, useAttrs, watch } from 'vue';
 import { mdiPlay, mdiVolumeHigh } from '@mdi/js';
-import type { FaixaEtaria, UsoVoz, Voz } from '../../api';
+import type { FaixaEtaria, OrigemVoz, UsoVoz } from '../../api';
 import { tocar_previa } from './previa_voz';
-import { origem_da_voz, vozes_do_seletor, type GeneroSeletor, type TipoOrigem } from './ordem_vozes';
+import {
+  etiqueta_idioma, mesma_voz, muda_provedor, origem_da_voz, rotulo_provedor, vozes_do_seletor,
+  type GeneroSeletor, type VozSeletor,
+} from './ordem_vozes';
 
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
   modelValue: string | null | undefined;
-  items: Voz[];
+  items: VozSeletor[];
   label?: string;
   disabled?: boolean;
   genero?: GeneroSeletor;
@@ -26,6 +29,19 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string | null): void }>()
 // Filtro por gênero e ordem pt primeiro (D6).
 const itens = computed(() => vozes_do_seletor(props.items, props.genero, props.modelValue, props.faixa));
 
+// voz-provedores · 2.2: o banco guarda ids legados (`pf_dora`) e o catálogo devolve qualificados
+// (`kokoro/pf_dora`); o v-select recebe o id do item que é a mesma voz, para mostrar o nome.
+const valor_select = computed(() => {
+  const v = props.modelValue;
+  return props.items.find((i) => mesma_voz(i.id, v))?.id ?? v;
+});
+// Escolher de novo a mesma voz com o id qualificado (`kokoro/pf_dora` sobre `pf_dora`) não conta como
+// troca: sem alerta nem alteração por salvar. O mesmo id exato segue como antes.
+function trocar(v: string | null) {
+  if (v && v !== props.modelValue && mesma_voz(v, props.modelValue)) return;
+  emit('update:modelValue', v);
+}
+
 // `class` e `style` ficam no contêiner; o resto (inclusive data-testid) vai ao v-select.
 const attrs = useAttrs();
 const attrs_externos = computed(() => ({ class: attrs.class, style: attrs.style }));
@@ -35,7 +51,7 @@ const attrs_select = computed(() => {
 });
 
 function usada_por(id: string): string | null {
-  const outro = props.uso?.find((u) => u.voz === id && u.dono !== props.dono?.chave);
+  const outro = props.uso?.find((u) => mesma_voz(u.voz, id) && u.dono !== props.dono?.chave);
   return outro ? `usada por ${outro.nome}` : null;
 }
 
@@ -57,21 +73,25 @@ watch(
   },
   { immediate: true },
 );
-const episodios_alerta = computed(() => {
+// voz-provedores · 2.2: ids comparados normalizados (`pf_dora` == `kokoro/pf_dora`); a troca de provedor é avisada.
+const alerta = computed((): { episodios: number[]; troca_provedor: boolean } => {
+  const nenhum = { episodios: [], troca_provedor: false };
   const atual = props.dono ? props.uso?.find((u) => u.dono === props.dono?.chave) : undefined;
-  if (!atual || !props.modelValue) return [];
+  const nova = props.modelValue;
+  if (!atual || !nova) return nenhum;
   // Com a voz do áudio gravada (vozes_do_audio), compara com ela; sem ela (áudios antigos), usa a estabelecida.
   const do_audio = atual.vozes_do_audio ?? [];
-  if (do_audio.length > 0) {
-    if (do_audio.includes(props.modelValue)) return [];
-  } else {
-    const base = voz_estabelecida.value?.chave === props.dono?.chave ? voz_estabelecida.value?.voz : atual.voz;
-    if (props.modelValue === base) return [];
-  }
-  return atual.episodios_com_audio.filter((e) => e !== props.ignorar_episodio);
+  const base = voz_estabelecida.value?.chave === props.dono?.chave ? voz_estabelecida.value?.voz : atual.voz;
+  const referencias = do_audio.length > 0 ? do_audio : base ? [base] : [];
+  if (referencias.some((r) => mesma_voz(r, nova))) return nenhum;
+  const episodios = atual.episodios_com_audio.filter((e) => e !== props.ignorar_episodio);
+  return { episodios, troca_provedor: muda_provedor(nova, referencias) };
 });
+const episodios_alerta = computed(() => alerta.value.episodios);
 
-const COR_ORIGEM: Record<TipoOrigem, string> = { original: 'primary', mistura: 'secondary', estrangeira: 'grey' };
+const COR_ORIGEM: Record<OrigemVoz, string> = {
+  original: 'primary', mistura: 'secondary', ajuste: 'secondary', clonada: 'info', biblioteca: 'info', design: 'info',
+};
 
 const carregando = ref<string | null>(null);
 const erro = ref('');
@@ -96,7 +116,7 @@ async function ouvir(voz: string | null | undefined) {
   </v-chip>
   <v-select
     v-bind="attrs_select"
-    :model-value="props.modelValue"
+    :model-value="valor_select"
     :items="itens"
     :disabled="props.disabled"
     :label="props.label"
@@ -105,7 +125,7 @@ async function ouvir(voz: string | null | undefined) {
     variant="outlined"
     density="comfortable"
     :error-messages="erro ? [erro] : []"
-    @update:model-value="(v: string | null) => emit('update:modelValue', v)"
+    @update:model-value="trocar"
   >
     <template #item="{ props: item_props, item }">
       <v-list-item v-bind="item_props">
@@ -119,10 +139,22 @@ async function ouvir(voz: string | null | undefined) {
             size="x-small"
             variant="tonal"
             class="mr-1"
-            :color="COR_ORIGEM[origem_da_voz(item.raw.id).tipo]"
+            :color="rotulo_provedor(item.raw) === 'ElevenLabs' ? 'deep-purple' : 'teal'"
+            data-testid="provedor-voz"
+          >
+            {{ rotulo_provedor(item.raw) }}
+          </v-chip>
+          <v-chip
+            size="x-small"
+            variant="tonal"
+            class="mr-1"
+            :color="COR_ORIGEM[origem_da_voz(item.raw).tipo]"
             data-testid="origem-voz"
           >
-            {{ origem_da_voz(item.raw.id).texto }}
+            {{ origem_da_voz(item.raw).texto }}
+          </v-chip>
+          <v-chip size="x-small" variant="outlined" class="mr-1" data-testid="idioma-voz">
+            {{ etiqueta_idioma(item.raw) }}
           </v-chip>
           <v-chip
             v-if="item.raw.faixa_etaria === 'crianca' || item.raw.faixa_etaria === 'idoso'"
@@ -171,7 +203,7 @@ async function ouvir(voz: string | null | undefined) {
     class="mt-1"
     data-testid="alerta-continuidade"
   >
-    {{ dono?.nome }} já fala com outra voz {{ episodios_alerta.length > 1 ? 'nos episódios' : 'no episódio' }} {{ lista_pt(episodios_alerta) }}. Trocar muda a voz que o público já conhece.
+    {{ dono?.nome }} já fala com outra voz {{ episodios_alerta.length > 1 ? 'nos episódios' : 'no episódio' }} {{ lista_pt(episodios_alerta) }}. Trocar muda a voz que o público já conhece.<template v-if="alerta.troca_provedor"> As cenas com áudio ficarão desatualizadas e precisarão ser geradas de novo.</template>
   </v-alert>
   </div>
 </template>

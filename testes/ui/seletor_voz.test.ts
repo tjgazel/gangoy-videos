@@ -46,7 +46,9 @@ describe('seletor_voz', () => {
     await wrapper.get('.v-field').trigger('mousedown')
     await flushPromises()
     const chips = Array.from(doc.querySelectorAll('[data-testid="origem-voz"]')).map((c) => c.textContent?.trim())
-    expect(chips).toEqual(['Português', 'Mistura pt'])
+    expect(chips).toEqual(['Original', 'Mistura'])
+    const idiomas = Array.from(doc.querySelectorAll('[data-testid="idioma-voz"]')).map((c) => c.textContent?.trim())
+    expect(idiomas).toEqual(['Português', 'Português'])
     wrapper.unmount()
   })
 

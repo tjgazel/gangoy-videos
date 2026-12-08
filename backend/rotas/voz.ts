@@ -16,9 +16,15 @@ import { enfileirar_voz_cena } from '../modulos/enfileirar_midia'
 import { audio_exigido } from '../modulos/montagem'
 import { obter_projeto } from '../modulos/projetos'
 import { estado_voz_cenas } from '../modulos/servico_estado_projeto'
-import { pesos_padrao, provedor_kokoro, sintetizar, tts_real, type FuncaoListarVozes, type FuncaoSintetizar } from '../modulos/servico_tts'
+import { pesos_padrao, provedor_kokoro, provedor_voxcpm_atual, sintetizar, tts_real, type FuncaoListarVozes, type FuncaoSintetizar } from '../modulos/servico_tts'
+import type { ProvedorVoxcpm } from '../modulos/provedor_voxcpm'
+import { PREFIXO_VOXCPM } from '../modulos/vozes_locais'
 import { catalogo_vozes } from '../modulos/provedores_voz'
-import { calcular_custo_voz, mes_atual, mes_valido } from '../modulos/consumo_voz'
+import { provedor_eleven, type ClienteHttp } from '../modulos/elevenlabs'
+import { calcular_custo_voz, mes_atual, mes_valido, MODELO_POR_PROVEDOR, registrar_consumo_previa, trava_custo_voz } from '../modulos/consumo_voz'
+import { separar_provedor } from '../modulos/voz'
+import type { ExecutarFfmpeg } from '../modulos/executar_ffmpeg'
+import type { ConfigEleven } from '../modulos/provedores'
 
 export interface ContextoRotasVoz {
   banco: DatabaseSync
@@ -29,6 +35,20 @@ export interface ContextoRotasVoz {
   // voz-provedores · 1.8 · Cota, preço e câmbio injetados pelo servidor (testes usam
   // `deps.config`); ausente, `calcular_custo_voz` lê o padrão do ambiente.
   config?: Pick<Config, 'elevenlabs_cota_creditos_mensal' | 'elevenlabs_preco_credito_usd' | 'elevenlabs_cambio_brl'>
+    & Partial<Pick<Config, 'elevenlabs_api_key'>>
+  // configuracao-provedores · 1.4 · D4 · Origem única (banco → ambiente → padrão), lida a cada
+  // requisição; quando presente, vence `config`.
+  config_eleven?: () => Promise<ConfigEleven>
+  // voz-provedores · D2 · Cliente HTTP do ElevenLabs injetável (testes não vão à rede).
+  cliente_eleven?: ClienteHttp
+  // ffmpeg da prévia (normaliza o ElevenLabs); ausente, o padrão do app. Testes injetam um falso.
+  ffmpeg_previa?: ExecutarFfmpeg
+  // vozes-gratis · 2.4 · Provedor VoxCPM2 do catálogo; ausente, o ligado em `servico_tts`
+  // (`definir_provedor_voxcpm`). Nenhum dos dois = o VoxCPM2 não entra no catálogo.
+  voxcpm?: ProvedorVoxcpm
+  // vozes-gratis · 2.5 · GPU da prévia `voxcpm/` (agendador: `escolher_gpu('sintetizar_voz', gpus)`);
+  // ausente, a padrão de `servico_tts`.
+  gpu_voz?: () => string
 }
 
 const FRASE_PREVIA = 'Olá! Esta é a minha voz para contar a história.'
@@ -36,6 +56,8 @@ const TEXTO_PREVIA_MAX = 300
 
 export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
   const { banco, executor, resolver_workspace } = ctx
+  // Configuração do ElevenLabs desta requisição: origem única se houver, senão `config`.
+  const config_atual = async () => (ctx.config_eleven ? await ctx.config_eleven() : ctx.config)
 
   function enfileirar_cena(projeto_id: string, ordem: number, prioridade: PrioridadeJob, workspace: string) {
     return enfileirar_voz_cena(executor, projeto_id, ordem, prioridade, workspace)
@@ -44,7 +66,13 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
   // Listagem do painel (voz-provedores · D2): catálogo unificado `{ vozes, avisos }`.
   // Provedor ausente ou sem vozes vira aviso; a resposta é sempre 200, nunca 500.
   app.get('/api/vozes', async (_req, res) => {
-    const { vozes, avisos } = await catalogo_vozes([provedor_kokoro(ctx.listar_vozes)])
+    // Sem chave, o ElevenLabs fica indisponível e vira aviso; a chave nunca sai na resposta (D8).
+    const chave = (await config_atual())?.elevenlabs_api_key ?? null
+    // VoxCPM2 sem o motor pronto fica de fora com aviso, como o ElevenLabs sem chave.
+    const voxcpm = ctx.voxcpm ?? provedor_voxcpm_atual()
+    const provedores = [provedor_kokoro(ctx.listar_vozes), provedor_eleven(chave, ctx.cliente_eleven)]
+    if (voxcpm) provedores.push(await voxcpm.catalogo())
+    const { vozes, avisos } = await catalogo_vozes(provedores)
     res.json({ vozes, avisos })
   })
 
@@ -84,7 +112,16 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
     })
     const sintetizar_previa = ctx.sintetizar_previa ?? tts_real
     // `sintetizar` roteia pelo provedor do id e converte exceção do TTS em ok: false.
-    const r = await sintetizar({ texto, voz: voz.trim(), saida, pesos: pesos_padrao() }, sintetizar_previa, aborto.signal)
+    // Com origem única, a prévia usa a chave dela e o cliente injetado; sem ela, o padrão de `sintetizar`.
+    const eleven = ctx.config_eleven
+      ? { chave: (await ctx.config_eleven()).elevenlabs_api_key, cliente: ctx.cliente_eleven }
+      : undefined
+    // VoxCPM2: o provedor desta instância (quando ligado), na GPU escolhida para voz.
+    const gpu = ctx.gpu_voz?.()
+    const voz_id = voz.trim()
+    const r = voz_id.startsWith(PREFIXO_VOXCPM) && ctx.voxcpm
+      ? await ctx.voxcpm.sintetizar({ texto, id: voz_id.slice(PREFIXO_VOXCPM.length), saida }, gpu ?? '0', aborto.signal)
+      : await sintetizar({ texto, voz: voz_id, saida, pesos: pesos_padrao(), ...(gpu ? { gpu } : {}) }, sintetizar_previa, aborto.signal, ctx.ffmpeg_previa, eleven)
     if (aborto.signal.aborted) {
       rmSync(saida, { force: true })
       return
@@ -93,12 +130,17 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
       res.status(422).json({ erro: r.erro ?? 'Falha ao sintetizar a prévia.', sugestao: r.sugestao ?? 'Tente de novo.' })
       return
     }
+    // Prévia paga entra no consumo (a cota do ElevenLabs é da conta); Kokoro é grátis e não grava.
+    const { provedor } = separar_provedor(voz.trim())
+    if (provedor === 'eleven') {
+      registrar_consumo_previa(banco, { provedor, modelo: MODELO_POR_PROVEDOR[provedor], caracteres: texto.length, creditos: texto.length })
+    }
     res.type('audio/wav').sendFile(nome, { root: pasta, dotfiles: 'allow' })
   })
 
   // "Sintetizar tudo" (spec voz-tts — 'Todas as cenas enfileiradas'): um job batch por cena;
   // sem enredo (0 cenas) → 422 orientando gerar o enredo.
-  app.post('/api/voz/:id', (req, res) => {
+  app.post('/api/voz/:id', async (req, res) => {
     const projeto = obter_projeto(banco, req.params.id)
     if (!projeto) {
       res.status(404).json({ erro: 'Projeto não encontrado.' })
@@ -142,6 +184,13 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
       }
     }
     const alvo = (pedidas ? cenas.filter((c) => pedidas.includes(c.ordem)) : cenas).filter(audio_exigido)
+    // voz-provedores · 2.5 · D6: cena com voz ElevenLabs (qualquer provedor_elenco) exige
+    // `confirmar_custo: true`; sem isso, 422 com o resumo de custo e nenhum job.
+    const trava = trava_custo_voz(banco, projeto, alvo, pedido.data.confirmar_custo, await config_atual())
+    if (trava) {
+      res.status(422).json(trava)
+      return
+    }
     const workspace = resolver_workspace()
     res.status(202).json({ jobs: alvo.map((c) => enfileirar_cena(projeto.id, c.ordem, 'batch', workspace)) })
   })
@@ -181,7 +230,7 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
 
   // Custo da voz do projeto (voz-provedores · 1.8, design D6): previsto do roteiro atual +
   // realizado no mês + cota restante. Sem `mes`, vale o mês local atual.
-  app.get('/api/projetos/:id/voz/custo', (req, res) => {
+  app.get('/api/projetos/:id/voz/custo', async (req, res) => {
     const projeto = obter_projeto(banco, req.params.id)
     if (!projeto) {
       res.status(404).json({ erro: 'Projeto não encontrado.' })
@@ -196,6 +245,6 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
       })
       return
     }
-    res.json(calcular_custo_voz(banco, projeto, { mes, config: ctx.config }))
+    res.json(calcular_custo_voz(banco, projeto, { mes, config: await config_atual() }))
   })
 }

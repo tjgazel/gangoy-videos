@@ -9,7 +9,7 @@ import { type DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
 import { abrir_banco, definir_config, obter_config } from './banco'
 import { TEMA_PADRAO, validar_tema } from './modulos/temas'
-import { tratar_erro } from './modulos/erros'
+import { ErroOperacional, tratar_erro } from './modulos/erros'
 import { criar_seguranca } from './seguranca'
 import { encerrar_comfyui, registrar_pid_comfyui } from './modulos/processo_comfyui'
 import {
@@ -38,6 +38,10 @@ import { registrar_rotas_eventos } from './rotas/evento'
 import { registrar_rotas_jobs } from './rotas/jobs'
 import { registrar_rotas_render } from './rotas/render'
 import { registrar_rotas_voz } from './rotas/voz'
+import type { ClienteHttp } from './modulos/elevenlabs'
+import { registrar_rotas_provedores } from './rotas/provedores'
+import { criar_repo_provedores } from './modulos/provedores'
+import { criar_cifra_dpapi, type CifraSegredos } from './modulos/segredos'
 import { registrar_rotas_personagens } from './rotas/personagens'
 import { registrar_rotas_modelos } from './rotas/modelos'
 import { registrar_rotas_movimento } from './rotas/movimento'
@@ -76,10 +80,19 @@ import {
 } from './modulos/servico_comfyui'
 import { sugerir } from './modulos/matriz_sugestoes'
 import { ffmpeg_padrao, sondar_padrao, type FuncaoFfmpeg } from './modulos/job_exportar'
-import type { FuncaoSondar } from './modulos/executar_ffmpeg'
+import type { ExecutarFfmpeg, FuncaoSondar } from './modulos/executar_ffmpeg'
 // F3 · T-3.4 · Rotas de voz (spec voz-tts): ponte TTS injetável (padrão F0 T-12)
 // e o job `sintetizar_voz` por cena (F3 · T-3.3).
-import type { FuncaoListarVozes, FuncaoSintetizar } from './modulos/servico_tts'
+import { definir_origem_eleven, definir_provedor_voxcpm, provedor_voxcpm_atual, type FuncaoListarVozes, type FuncaoSintetizar } from './modulos/servico_tts'
+// vozes-gratis · 2.5 · Vozes próprias e VoxCPM2 (motor residente, provedor e rotas).
+import { criar_vozes_locais } from './modulos/vozes_locais'
+import { criar_motor_voxcpm, type MotorVoxcpm } from './modulos/motor_voxcpm'
+import { criar_provedor_voxcpm } from './modulos/provedor_voxcpm'
+import { caminhos_voz_local, deps_voz_local_reais, sondar_transcritor, voz_local_pronta } from './modulos/instalar_voz_local'
+import { criar_transcritor, type Transcritor } from './modulos/transcritor'
+import { criar_executar_ffmpeg } from './modulos/executar_ffmpeg'
+import { gpu_voz_efetiva } from './modulos/agendador_gpu'
+import { registrar_rotas_vozes_locais } from './rotas/vozes_locais'
 import { criar_router_projetos } from './rotas/projetos'
 import { faixa_duracao } from './modulos/visuais'
 import { estado_render_cenas, estado_render_final } from './modulos/servico_estado_projeto'
@@ -116,7 +129,33 @@ export interface DepsServidor {
   deps_voz?: {
     listar_vozes?: FuncaoListarVozes
     sintetizar?: FuncaoSintetizar
+    // voz-provedores · D2 · Cliente HTTP do ElevenLabs (testes injetam um falso).
+    cliente_eleven?: ClienteHttp
+    // ffmpeg da prévia de voz (normaliza o ElevenLabs); ausente, o padrão do app.
+    ffmpeg?: ExecutarFfmpeg
   }
+  // vozes-gratis · 2.5 · VoxCPM2 injetável (testes: motor, sonda, ffprobe e ffmpeg falsos).
+  // Sem `deps_voz_local` (testes antigos), o provedor não é ligado: o catálogo segue sem o VoxCPM2.
+  // Sem `pronto`, o VoxCPM2 fica "não instalado" (testes nunca abrem Python); `iniciar_servidor`
+  // passa a sonda real em cache. Sem `motor`, o real (só sobe o Python na primeira síntese).
+  deps_voz_local?: {
+    motor?: Pick<MotorVoxcpm, 'sintetizar' | 'encerrar'>
+    pronto?: () => boolean | Promise<boolean>
+    // vozes-gratis · 3.3 · Transcritor da checagem de pronúncia. Sem ele, o real com
+    // `pronto_transcritor` (padrão: não instalado, para os testes nunca abrirem Python);
+    // `iniciar_servidor` passa a sonda real em cache. Sem `deps_voz_local`, nenhum
+    // transcritor: as cenas ficam `nao_verificada`.
+    transcritor?: Transcritor
+    pronto_transcritor?: () => boolean | Promise<boolean>
+    ffprobe?: FuncaoSondar
+    ffmpeg?: ExecutarFfmpeg
+  }
+  // configuracao-provedores · D1 · Cifra das credenciais (testes injetam `cifra_falsa()`).
+  // Padrão: DPAPI do Windows, chamada só quando um segredo é salvo ou lido.
+  cifra_segredos?: CifraSegredos
+  // configuracao-provedores · 1.4 · Ambiente lido pelo repositório de provedores a cada uso.
+  // Padrão: `process.env`, com os campos do ElevenLabs de `config` (testes) por cima.
+  env_provedores?: Record<string, string | undefined>
   probes?: ProbesFerramentas
   deps_instalar?: DepsInstalarFerramentas
   // imagem-real-por-cena · D1/D2 · Raiz, catálogo e download injetáveis (testes).
@@ -142,6 +181,18 @@ export interface DepsServidor {
   // migrar-workspace · D7 · Pede o reinício da API depois de trocar o workspace. Padrão: não faz nada
   // (testes); `iniciar_servidor` passa a que sai com o código 75.
   reiniciar?: () => void
+}
+
+// configuracao-provedores · 1.4 · `deps.config` faz o papel do ambiente para o ElevenLabs (testes
+// antigos injetam cota/chave por ali). Sem esses campos, o `process.env` vivo, lido a cada uso (D4).
+function env_com_config(config?: Partial<Config>): Record<string, string | undefined> {
+  const extra: Record<string, string> = {}
+  if (config?.elevenlabs_api_key) extra.ELEVENLABS_API_KEY = config.elevenlabs_api_key
+  if (config?.elevenlabs_cota_creditos_mensal !== undefined) extra.ELEVENLABS_COTA_CREDITOS = String(config.elevenlabs_cota_creditos_mensal)
+  if (config?.elevenlabs_preco_credito_usd !== undefined) extra.ELEVENLABS_PRECO_CREDITO_USD = String(config.elevenlabs_preco_credito_usd)
+  if (config?.elevenlabs_cambio_brl !== undefined) extra.ELEVENLABS_CAMBIO_BRL = String(config.elevenlabs_cambio_brl)
+  if (Object.keys(extra).length === 0) return process.env
+  return new Proxy(process.env, { get: (alvo, nome) => (typeof nome === 'string' && nome in extra ? extra[nome] : Reflect.get(alvo, nome)) })
 }
 
 // Forma antiga (posicional), mantida por compatibilidade com os testes existentes.
@@ -190,6 +241,55 @@ export function criar_servidor(
   const ffmpeg = deps.ffmpeg ?? ffmpeg_padrao
   const deps_voz = deps.deps_voz
   const banco = abrir_banco(caminho_banco)
+  // configuracao-provedores · 1.3 · Repositório único de provedores (a 1.4 o repassa às rotas de voz).
+  const repo_provedores = criar_repo_provedores({
+    banco, cifra: deps.cifra_segredos ?? criar_cifra_dpapi(), env: deps.env_provedores ?? env_com_config(deps.config),
+  })
+  // configuracao-provedores · 1.4 · D4 · A síntese sem `eleven` (jobs) lê a chave da origem única.
+  definir_origem_eleven(async () => ({
+    chave: (await repo_provedores.config_eleven()).elevenlabs_api_key,
+    cliente: deps_voz?.cliente_eleven,
+  }))
+  // vozes-gratis · 2.5 · VoxCPM2: o repositório segue o workspace atual (ele muda pelo PUT
+  // /api/workspace), o motor só sobe na primeira síntese e o provedor entra no `servico_tts`.
+  const voz_local = deps.deps_voz_local ?? {}
+  const workspace_vozes = (): string => obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+  // ffmpeg do app resolvido a cada uso (pode ser instalado com o app aberto).
+  const ffmpeg_vozes: ExecutarFfmpeg = voz_local.ffmpeg ?? (async (args, opcoes) => {
+    const binario = (deps.probes ?? probes_reais()).ffmpeg_binario()
+    if (!binario) throw new ErroOperacional('O ffmpeg não está instalado.', 'Instale o ffmpeg no painel Sistema e tente de novo.', 409)
+    await criar_executar_ffmpeg(binario)(args, opcoes)
+  })
+  const vozes_locais = () => criar_vozes_locais({
+    banco, workspace: workspace_vozes(), ffprobe: voz_local.ffprobe ?? deps.sondar ?? sondar_padrao, ffmpeg: ffmpeg_vozes,
+  })
+  const motor_voxcpm = voz_local.motor ?? (() => {
+    const c = caminhos_voz_local()
+    return criar_motor_voxcpm({ python: c.python, site: c.site, modelo: c.modelo })
+  })()
+  const voxcpm_pronto = voz_local.pronto ?? (() => false)
+  const provedor_voxcpm = criar_provedor_voxcpm({
+    vozes: { listar: () => vozes_locais().listar(), obter: (id) => vozes_locais().obter(id) },
+    motor: motor_voxcpm,
+    pronto: voxcpm_pronto,
+    ffmpeg: ffmpeg_vozes,
+  })
+  const voxcpm_ligado = deps.deps_voz_local !== undefined
+  if (voxcpm_ligado) definir_provedor_voxcpm(provedor_voxcpm)
+  // vozes-gratis · 3.3 · D5 · Transcritor real: abre o Python a cada chamada; o ffmpeg do app é
+  // resolvido a cada uso (sem ele, a transcrição falha e a cena fica `nao_verificada`).
+  const transcritor_voz: Transcritor | undefined = !voxcpm_ligado ? undefined : voz_local.transcritor ?? {
+    transcrever: async (wav, signal) => {
+      const ffmpeg = (deps.probes ?? probes_reais()).ffmpeg_binario()
+      if (!ffmpeg) return { estado: 'erro', mensagem: 'O ffmpeg não está instalado.' }
+      const c = caminhos_voz_local()
+      return criar_transcritor({
+        python: c.python, site: c.site, modelo: c.whisper, ffmpeg,
+        script: path.join(config_padrao().dir_ferramentas, 'tts', 'transcrever.py'),
+        pronto: voz_local.pronto_transcritor ?? (() => false),
+      }).transcrever(wav, signal)
+    },
+  }
   const barramento = deps.barramento ?? criar_barramento()
   vincular_barramento(banco, barramento)
   const relogio = deps.relogio ?? relogio_real
@@ -198,10 +298,12 @@ export function criar_servidor(
     banco,
     relogio,
     // executor-jobs · D-5 · Manipuladores reais + os injetados (os injetados prevalecem).
-    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, url_comfyui, funcao_sintetizar: deps_voz?.sintetizar, listar_vozes: deps_voz?.listar_vozes, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(), gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')) }), ...deps.manipuladores },
+    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, url_comfyui, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, listar_vozes: deps_voz?.listar_vozes, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(), gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')) }), ...deps.manipuladores },
     gpus: () => fonte_recursos.listar_gpus(),
     // movimento-real-comfyui · D13 · GPU do ComfyUI: env > config do banco > '0'.
     gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')),
+    // vozes-gratis · 4.4 · GPU da voz da tela Sistema (vazia/"auto" = automática).
+    gpu_voz: () => obter_config(banco, 'gpu_voz'),
   })
   const app = express()
   app.use(express.json())
@@ -540,7 +642,7 @@ export function criar_servidor(
   registrar_rotas_documento(app, { banco })
   // episodios-e-documento · 4.5 · Listagem de episódios e recomeçar do episódio N.
   registrar_rotas_episodios(app, { banco, executor, resolver_workspace, sondar: deps.sondar })
-  registrar_rotas_cenas(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
+  registrar_rotas_cenas(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos, config, config_eleven: repo_provedores.config_eleven })
 
   // F2 · T-5 · Estado de renderização por cena (spec telas-projeto —
   // "Exportar MP4 final"): a UI precisa saber se cada cena tem
@@ -560,7 +662,12 @@ export function criar_servidor(
     })
   })
 
-  registrar_rotas_voz(app, { banco, executor, resolver_workspace, listar_vozes: deps_voz?.listar_vozes, sintetizar_previa: deps_voz?.sintetizar, config })
+  registrar_rotas_provedores(app, { repo: repo_provedores, cliente_eleven: deps_voz?.cliente_eleven })
+  // vozes-gratis · 2.5/4.4 · Prévias na mesma GPU dos jobs de voz: a escolhida na tela Sistema ou a
+  // automática (GPU ≠ "0" de maior VRAM livre); sem GPU, a "0".
+  const gpu_voz = (): string => gpu_voz_efetiva(fonte_recursos.listar_gpus(), obter_config(banco, 'gpu_voz')) ?? '0'
+  registrar_rotas_voz(app, { banco, executor, resolver_workspace, listar_vozes: deps_voz?.listar_vozes, sintetizar_previa: deps_voz?.sintetizar, cliente_eleven: deps_voz?.cliente_eleven, ffmpeg_previa: deps_voz?.ffmpeg, config, config_eleven: repo_provedores.config_eleven, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
+  registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace })
   registrar_rotas_personagens(app, { banco })
 
   // estudio-shell-ui · Router de projetos (pipeline), antes do 404 genérico.
@@ -622,6 +729,9 @@ export function criar_servidor(
       await executor.parar()
       // endurecer-app · D10 · Encerra o ComfyUI que esta API lançou (registro vazio = não toca em nada).
       await encerrar_comfyui()
+      // vozes-gratis · 2.5 · Encerra o motor do VoxCPM2 e desliga o provedor (se ainda for o desta instância).
+      motor_voxcpm.encerrar()
+      if (provedor_voxcpm_atual() === provedor_voxcpm) definir_provedor_voxcpm(null)
       ao_fechar_aplicacao(banco, relogio.agora())
       banco.close()
       const s = instancia.servidor
@@ -731,7 +841,7 @@ export function iniciar_servidor(opcoes?: {
   const config = config_padrao()
   const token = config.token ?? randomBytes(32).toString('hex')
   if (config.token === null) console.log(`[api] Token de sessão (dev): ${token}`)
-  const inst = criar_servidor({ caminho_banco: caminho, porta, fonte_recursos: fonte, deps_permissoes, seguranca: { token, origens: config.origens_permitidas }, checador_versoes: criar_checador_versoes_real(), sondar: sondar_padrao, dir_dados: config.dir_dados, reiniciar: reiniciar_processo })
+  const inst = criar_servidor({ caminho_banco: caminho, porta, fonte_recursos: fonte, deps_permissoes, seguranca: { token, origens: config.origens_permitidas }, checador_versoes: criar_checador_versoes_real(), sondar: sondar_padrao, dir_dados: config.dir_dados, reiniciar: reiniciar_processo, deps_voz_local: { pronto: sonda_em_cache(() => voz_local_pronta(), 60_000), pronto_transcritor: sonda_em_cache(async () => (await sondar_transcritor(deps_voz_local_reais())).estado === 'pronto', 60_000) } })
   if (boot !== null) concluir_boot(inst.banco, config, boot)
   return inst.iniciar().then(() => {
     console.log(`[api] ${NOME_APLICACAO} API disponível em http://127.0.0.1:${inst.porta}`)
@@ -756,6 +866,21 @@ export function iniciar_servidor(opcoes?: {
     }
     return inst
   })
+}
+
+// vozes-gratis · 2.5 · A sonda do VoxCPM2 abre um Python (lenta): o resultado vale `ms` e
+// consultas simultâneas dividem a mesma sonda.
+export function sonda_em_cache(sonda: () => Promise<boolean>, ms: number, agora: () => number = Date.now): () => Promise<boolean> {
+  let valor: { ok: boolean; em: number } | null = null
+  let em_curso: Promise<boolean> | null = null
+  return async () => {
+    if (valor && agora() - valor.em < ms) return valor.ok
+    em_curso ??= sonda()
+      .catch(() => false)
+      .then((ok) => { valor = { ok, em: agora() }; return ok })
+      .finally(() => { em_curso = null })
+    return em_curso
+  }
 }
 
 const rodando_pelo_cli = process.argv[1]?.endsWith('servidor.ts') ?? false

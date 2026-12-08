@@ -30,8 +30,18 @@ import {
   type AoProgresso,
   type DepsInstalarFerramentas,
 } from './instalar_ferramentas'
+import {
+  caminhos_voz_local,
+  deps_voz_local_reais,
+  instalar_voz_local,
+  sondar_transcritor,
+  sondar_voxcpm,
+  type CaminhosVozLocal,
+  type DepsVozLocal,
+  type SondaVozLocal,
+} from './instalar_voz_local'
 
-export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'kokoro'
+export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'kokoro' | 'voxcpm' | 'transcritor'
 export type EstadoFerramenta = 'ok' | 'ausente' | 'falha'
 
 export interface StatusFerramenta {
@@ -67,9 +77,15 @@ export interface ProbesFerramentas {
   // ativar-cuda-gpu · T-3.1: true quando o torch importável no Python embutido
   // tem `torch.cuda.is_available()`; nunca lança; sem python → false.
   comfyui_torch_cuda(): Promise<boolean>
+  // vozes-gratis 2.6 · sondas e instalação do VoxCPM2 e do transcritor. Opcional:
+  // probes sem ela (testes antigos) mostram as duas como "ausente", sem rodar nada.
+  voz_local?: DepsVozLocal
+  caminhos_voz_local?: CaminhosVozLocal
 }
 
-export const NOMES_FERRAMENTAS: readonly NomeFerramenta[] = ['ffmpeg', 'ollama', 'python', 'comfyui', 'kokoro']
+export const NOMES_FERRAMENTAS: readonly NomeFerramenta[] = [
+  'ffmpeg', 'ollama', 'python', 'comfyui', 'kokoro', 'voxcpm', 'transcritor',
+]
 
 const ROTULOS: Record<NomeFerramenta, string> = {
   ffmpeg: 'ffmpeg (montagem de vídeo)',
@@ -77,6 +93,8 @@ const ROTULOS: Record<NomeFerramenta, string> = {
   python: 'Python embutido (geração de mídia)',
   comfyui: 'ComfyUI (renderização de imagem e vídeo)',
   kokoro: 'Kokoro-TTS (voz pt-BR)',
+  voxcpm: 'VoxCPM2 (voz local na GPU)',
+  transcritor: 'Transcritor (checagem de pronúncia)',
 }
 
 function nome_valido(nome: string): nome is NomeFerramenta {
@@ -100,6 +118,27 @@ function exibir_caminho(caminho: string): string {
   const relativo = path.relative(config_padrao().raiz_app, caminho)
   if (!relativo.startsWith('..') && !path.isAbsolute(relativo)) return relativo
   return caminho
+}
+
+// vozes-gratis 2.6 · sonda → chip: pronto = ok; não instalado = ausente;
+// indisponível = falha, com o motivo em pt-BR.
+type NomeVozLocal = 'voxcpm' | 'transcritor'
+
+async function sondar_voz_local(probes: ProbesFerramentas, nome: NomeVozLocal): Promise<SondaVozLocal | null> {
+  if (!probes.voz_local) return null
+  const caminhos = probes.caminhos_voz_local ?? caminhos_voz_local()
+  return nome === 'voxcpm' ? sondar_voxcpm(probes.voz_local, caminhos) : sondar_transcritor(probes.voz_local, caminhos)
+}
+
+function status_voz_local(nome: NomeVozLocal, sonda: SondaVozLocal | null): StatusFerramenta {
+  if (!sonda) return status(nome, 'ausente', `${ROTULOS[nome]}: sonda não configurada.`)
+  if (sonda.estado === 'pronto') return status(nome, 'ok', sonda.motivo)
+  if (sonda.estado === 'indisponivel') return status(nome, 'falha', `Indisponível: ${sonda.motivo}`)
+  return status(
+    nome,
+    'ausente',
+    `${sonda.motivo} Use o botão "Instalar": o app instala os pacotes numa pasta isolada, sem tocar no torch, e baixa o modelo.`,
+  )
 }
 
 // Verificar é idempotente por definição: relê o estado atual e reporta.
@@ -180,6 +219,9 @@ export async function verificar_ferramenta(
             'Kokoro-TTS ausente. Use o botão "Instalar" — o app instala o pacote no Python embutido e baixa os pesos (ação idempotente).',
           )
     }
+    case 'voxcpm':
+    case 'transcritor':
+      return status_voz_local(nome, await sondar_voz_local(probes, nome))
   }
 }
 
@@ -241,6 +283,22 @@ export async function instalar_ferramenta(
       'ausente',
       `Não foi possível instalar o Kokoro-TTS: ${resultado.erro}. Verifique a rede e o Python embutido e tente de novo.`,
     )
+  }
+  if (nome === 'voxcpm' || nome === 'transcritor') {
+    // vozes-gratis 2.6 · idempotente por etapa; sem GPU adequada não baixa nada.
+    const sonda = await sondar_voz_local(probes, nome)
+    if (!sonda || !probes.voz_local) return status_voz_local(nome, sonda)
+    if (sonda.estado === 'indisponivel') return status_voz_local(nome, sonda)
+    if (sonda.estado === 'pronto' && !forcar) return ja_disponivel(nome)
+    const resultado = await instalar_voz_local(probes.voz_local, {
+      caminhos: probes.caminhos_voz_local,
+      modelo_voxcpm: nome === 'voxcpm',
+      aoProgresso,
+    })
+    if (!resultado.ok) {
+      return status(nome, 'falha', `Não foi possível instalar: ${resultado.erro}. Verifique a rede e tente de novo.`)
+    }
+    return status_voz_local(nome, await sondar_voz_local(probes, nome))
   }
   const deps = depsInstalar ?? deps_instalar_reais()
   if (nome === 'ffmpeg') {
@@ -324,7 +382,7 @@ export function probes_reais(): ProbesFerramentas {
       return new Promise<boolean>((resolve) => {
         try {
           const checa =
-            'import importlib.util as u,sys; sys.exit(0 if all(u.find_spec(m) for m in ("torch","torchvision","aiohttp","av","scipy","sqlalchemy","transformers","safetensors")) else 1)'
+            'import importlib.util as u,sys; sys.exit(0 if all(u.find_spec(m) for m in ("torch","torchvision","aiohttp","av","scipy","sqlalchemy","transformers","safetensors","comfyui_frontend_package")) else 1)'
           const filho = spawn(caminho_python, ['-c', checa], { stdio: ['ignore', 'ignore', 'ignore'] })
           filho.on('error', () => resolve(false))
           filho.on('close', (codigo: number | null) => resolve(codigo === 0))
@@ -372,5 +430,7 @@ export function probes_reais(): ProbesFerramentas {
         }
       })
     },
+    // vozes-gratis 2.6 · sondas reais do VoxCPM2 e do transcritor.
+    voz_local: deps_voz_local_reais(),
   }
 }

@@ -13,7 +13,9 @@ import type { ExecutorJobs } from '../modulos/executor_jobs'
 import { enfileirar_reescrita } from '../modulos/reescrever_cena'
 import { resolver_voz } from '../modulos/voz'
 import { pasta_cena } from '../caminhos'
-import { enfileirar_plano_midia, type TipoMidia } from '../modulos/plano_midia_cena'
+import { cenas_voz_do_plano, enfileirar_plano_midia, type TipoMidia } from '../modulos/plano_midia_cena'
+import { trava_custo_voz, type OpcoesCustoVoz } from '../modulos/consumo_voz'
+import type { ConfigEleven } from '../modulos/provedores'
 import type { DepsModelos } from '../modulos/catalogo_modelos'
 import { z } from 'zod'
 import { enfileirar_traducao_projeto, exigir_ingles } from '../modulos/traduzir_prompts'
@@ -23,6 +25,8 @@ import { enfileirar_traducao, ler_lados, type ParametrosTraduzirCampo } from '..
 const esquema_midia_episodio = z.object({
   tipos: z.array(z.enum(['voz', 'imagem', 'video'])).min(1)
     .refine((t) => new Set(t).size === t.length, 'Os tipos não podem se repetir.').optional(),
+  // voz-provedores · 2.5 · Confirma o custo da voz paga (ElevenLabs) do lote.
+  confirmar_custo: z.boolean().optional(),
 })
 
 const esquema_midia_cena = z.object({ refazer: z.boolean().optional() })
@@ -41,9 +45,15 @@ const esquema_traducao = z.object({
 
 export function registrar_rotas_cenas(
   app: Express,
-  ctx: { banco: DatabaseSync; executor: ExecutorJobs; resolver_workspace: () => string; deps_modelos?: DepsModelos },
+  ctx: {
+    banco: DatabaseSync; executor: ExecutorJobs; resolver_workspace: () => string; deps_modelos?: DepsModelos
+    // voz-provedores · 2.5 · Cota, preço e câmbio da trava de custo (ausente: padrão do ambiente).
+    config?: OpcoesCustoVoz['config']
+    // configuracao-provedores · 1.4 · D4 · Origem única lida a cada requisição; vence `config`.
+    config_eleven?: () => Promise<ConfigEleven>
+  },
 ): void {
-  const { banco, executor, resolver_workspace, deps_modelos } = ctx
+  const { banco, executor, resolver_workspace, deps_modelos, config, config_eleven } = ctx
 
   // Projeto e cena existentes; responde 404 e devolve null quando faltar um dos dois.
   function ordem_valida(req: Request<{ id: string; ordem: string }>, res: Response): number | null {
@@ -210,7 +220,7 @@ export function registrar_rotas_cenas(
 
   // episodio-editavel · 2.4 · Gera a mídia que falta ou está desatualizada nas cenas do episódio, em
   // ordem: voz (batch) → imagem (batch, com vídeo ao fim) → vídeo já, se a imagem está em dia.
-  app.post('/api/projetos/:id/episodios/:n/midia', (req, res) => {
+  app.post('/api/projetos/:id/episodios/:n/midia', async (req, res) => {
     const projeto = obter_projeto(banco, req.params.id)
     if (!projeto) {
       res.status(404).json({ erro: 'Projeto não encontrado.', sugestao: 'Atualize a lista de projetos.' })
@@ -231,7 +241,16 @@ export function registrar_rotas_cenas(
       return
     }
     const tipos = new Set<TipoMidia>(corpo.data.tipos ?? ['voz', 'imagem', 'video'])
-    const jobs = enfileirar_plano_midia({ banco, executor, projeto, workspace: resolver_workspace(), deps_modelos, cenas, tipos })
+    const plano = { banco, executor, projeto, workspace: resolver_workspace(), deps_modelos, cenas, tipos }
+    // voz-provedores · 2.5 · D6: voz ElevenLabs a sintetizar exige `confirmar_custo: true`; sem isso,
+    // 422 com o resumo de custo e nenhum job (nem de imagem ou vídeo).
+    const trava = trava_custo_voz(banco, projeto, cenas_voz_do_plano(plano), corpo.data.confirmar_custo,
+      config_eleven ? await config_eleven() : config)
+    if (trava) {
+      res.status(422).json(trava)
+      return
+    }
+    const jobs = enfileirar_plano_midia(plano)
     res.status(jobs.length > 0 ? 202 : 200).json({ jobs })
   })
 

@@ -57,6 +57,13 @@ const episodio = computed(() => episodios.value.find((e) => e.numero === n.value
 const cenas = computed(() =>
   projeto_atual.cenas.filter((c) => c.episodio === n.value).sort((a, b) => a.ordem - b.ordem),
 )
+// Filtro "Só pronúncia a revisar" (vozes-gratis 4.3): só aparece quando há cenas a revisar; se a contagem
+// zerar com o filtro ligado (cenas regeradas), a lista volta a mostrar tudo em vez de ficar vazia.
+const so_revisar = ref(false)
+const cenas_a_revisar = computed(() => cenas.value.filter((c) => c.pronuncia_estado === 'revisar'))
+const cenas_visiveis = computed(() =>
+  so_revisar.value && cenas_a_revisar.value.length > 0 ? cenas_a_revisar.value : cenas.value,
+)
 const falantes = computed(() => ['narrador', ...projeto_atual.personagens.map((p) => p.nome)])
 const estados = computed(() =>
   Object.fromEntries(
@@ -203,6 +210,16 @@ async function gerar(ordem: number, tipo: TipoGeracao): Promise<void> {
         <div v-if="erro.sugestao" class="text-body-2 mt-1">{{ erro.sugestao }}</div>
       </v-alert>
 
+      <v-switch
+        v-if="cenas_a_revisar.length > 0"
+        v-model="so_revisar"
+        color="warning"
+        density="compact"
+        hide-details
+        class="mt-4"
+        :label="`Só pronúncia a revisar (${cenas_a_revisar.length})`"
+        data-testid="filtro-pronuncia"
+      />
       <div
         v-if="cenas.length > 0"
         class="my-4"
@@ -210,7 +227,7 @@ async function gerar(ordem: number, tipo: TipoGeracao): Promise<void> {
         data-testid="grade-cenas"
       >
         <card-cena-edicao
-          v-for="c in cenas"
+          v-for="c in cenas_visiveis"
           :key="c.ordem"
           :cena="c"
           :falantes="falantes"

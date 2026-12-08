@@ -19,6 +19,7 @@ import { enfileirar_video_cena } from './enfileirar_video'
 import { obter_projeto } from './projetos'
 import type { ExecutorJobs } from './executor_jobs'
 import { criar_manipulador_sintetizar_voz } from './job_sintetizar_voz'
+import type { Transcritor } from './transcritor'
 import type { FuncaoListarVozes, FuncaoSintetizar } from './servico_tts'
 import { criar_manipulador_exportar, type FuncaoFfmpeg } from './job_exportar'
 import type { Relogio } from './relogio'
@@ -35,6 +36,8 @@ export interface DepsManipuladores {
   chat?: FuncaoChatOllama
   // Opcional: motor de voz injetável (testes usam um fake no lugar do Kokoro).
   funcao_sintetizar?: FuncaoSintetizar
+  // vozes-gratis · 3.3 · Transcritor da checagem de pronúncia no job de voz (ausente = `nao_verificada`).
+  transcritor?: Transcritor
   // projetos-e-cast · D-6 · Opcional: banco de vozes injetável para o cast do enredo.
   listar_vozes?: FuncaoListarVozes
   // Opcional: ffmpeg injetável (testes usam um fake no lugar do processo real).
@@ -84,7 +87,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       listar_gpus: deps.listar_gpus ?? (() => []),
       gpu_comfyui: deps.gpu_comfyui ?? '0',
     }),
-    sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, funcao_sintetizar: deps.funcao_sintetizar }),
+    sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, funcao_sintetizar: deps.funcao_sintetizar, transcritor: deps.transcritor }),
     exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
   }
 }

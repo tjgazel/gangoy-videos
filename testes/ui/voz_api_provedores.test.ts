@@ -141,9 +141,10 @@ describe('tipos do catálogo', () => {
     const catalogo: CatalogoVozes = { vozes: [voz], avisos: [] }
     const custo: CustoVoz = {
       mes: '2026-12',
-      previsto: { caracteres: 0, por_provedor: { kokoro: 0, eleven: 0 }, creditos: 0, reais: 0 },
+      previsto: { caracteres: 0, por_provedor: { kokoro: 0, eleven: 0, voxcpm: 0 }, creditos: 0, reais: 0 },
       realizado: { caracteres: 0, creditos: 0, reais: 0 },
-      cota: { creditos: 0, restante: 0, percentual: 0, alerta: false },
+      previas: { caracteres: 0, creditos: 0, reais: 0 },
+      cota: { creditos: 0, usados: 0, restante: 0, percentual: 0, alerta: false },
     }
 
     expect(catalogo.vozes[0]?.id).toBe('eleven/abc123')

@@ -1,7 +1,9 @@
 node_modules/
 out/
 GangoyVideosWorkspace/
-ferramentas/
+ferramentas/*
+!ferramentas/tts/
+ferramentas/tts/__pycache__/
 *.log
 .DS_Store
 .vite/

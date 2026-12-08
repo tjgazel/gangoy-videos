@@ -4,6 +4,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Sistema from './telas/sistema.vue'
 import Jobs from './telas/jobs.vue'
+import Configuracoes from './telas/configuracoes.vue'
 import Projetos from './telas/projetos.vue'
 import NovoProjeto from './telas/novo_projeto.vue'
 import AbaEpisodios from './telas/projeto/aba_episodios.vue'
@@ -30,6 +31,7 @@ export const roteador = createRouter({
     { path: '/', redirect: '/projetos' },
     { path: '/sistema', name: 'sistema', component: Sistema, meta: { migalha: 'Sistema' } },
     { path: '/jobs', name: 'jobs', component: Jobs, meta: { migalha: 'Jobs' } },
+    { path: '/configuracoes', name: 'configuracoes', component: Configuracoes, meta: { migalha: 'Configurações' } },
     { path: '/projetos', name: 'projetos', component: Projetos, meta: { migalha: 'Projetos' } },
     {
       path: '/projetos/novo',

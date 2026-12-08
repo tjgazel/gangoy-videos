@@ -74,21 +74,40 @@ export function comparar_prioridade(a: PrioridadeAgendamento, b: PrioridadeAgend
 // movimento (mesmo worker: nunca disputam o ComfyUI, D9) vão para a GPU do ComfyUI; voz vai
 // para a GPU ≠ "0" de maior VRAM livre, se houver; enredo (Ollama), exportar e render_video
 // (ffmpeg/Ken Burns, CPU) e nomes desconhecidos → null (compartilhada).
+// vozes-gratis · 4.4 · `gpu_voz` (chave da tela Sistema) fixa a GPU da voz; ver `gpu_voz_efetiva`.
 export function escolher_gpu(
   nome: string,
   gpus: ReadonlyArray<Pick<Gpu, 'vram_livre_gb'>>,
   gpu_comfyui = '0',
+  gpu_voz: string | null = null,
 ): string | null {
   if (gpus.length === 0) return null
   if (nome === 'render_imagem' || nome === 'render_movimento') return normalizar_gpu_comfyui(gpu_comfyui, gpus.length)
-  if (nome === 'sintetizar_voz') {
-    let melhor = 0
-    for (let i = 1; i < gpus.length; i++) {
-      if (melhor === 0 || gpus[i].vram_livre_gb > gpus[melhor].vram_livre_gb) melhor = i
-    }
-    return String(melhor)
-  }
+  if (nome === 'sintetizar_voz') return gpu_voz_efetiva(gpus, gpu_voz)
   return null
+}
+
+// vozes-gratis · 4.4 · Valor da GPU da voz para a tela: um índice que existe nesta máquina, ou
+// "auto" (vazio, "auto", inválido ou índice que não existe mais).
+export function normalizar_gpu_voz(salva: string | null, total_gpus: number): string {
+  return salva !== null && /^\d+$/.test(salva) && Number(salva) < total_gpus ? String(Number(salva)) : 'auto'
+}
+
+// vozes-gratis · 4.4 · GPU efetiva da voz (jobs de voz e as duas prévias usam esta função): a GPU
+// salva, se existir na máquina; senão a automática, a GPU ≠ "0" de maior VRAM livre (ou "0" se
+// houver uma só). Sem GPUs → null.
+export function gpu_voz_efetiva(
+  gpus: ReadonlyArray<Pick<Gpu, 'vram_livre_gb'>>,
+  salva: string | null,
+): string | null {
+  if (gpus.length === 0) return null
+  const escolhida = normalizar_gpu_voz(salva, gpus.length)
+  if (escolhida !== 'auto') return escolhida
+  let melhor = 0
+  for (let i = 1; i < gpus.length; i++) {
+    if (melhor === 0 || gpus[i].vram_livre_gb > gpus[melhor].vram_livre_gb) melhor = i
+  }
+  return String(melhor)
 }
 
 // movimento-real-comfyui · D9/D13 · Índice inexistente na máquina (ou inválido) cai para "0".
