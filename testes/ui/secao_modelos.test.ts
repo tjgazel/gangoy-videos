@@ -94,3 +94,26 @@ describe('seção Modelos', () => {
     expect(grupo('imagem').text()).not.toContain('LTX peso')
   })
 })
+
+// organizar-modelos-sistema · Os itens ficam agrupados sob o ComfyUI, com o papel de cada grupo.
+describe('seção Modelos agrupada sob o ComfyUI', () => {
+  it('mostra o título do ComfyUI e explica checkpoint, estilo e pesos de movimento', async () => {
+    api.listar_modelos.mockResolvedValue([
+      { ...sdxl },
+      { id: 'lora_a', nome: 'Estilo A', tipo: 'lora', arquivo: 'a.safetensors', tamanho_bytes: 1048576, url: 'https://x.test/a', gatilho: 'aquarela_xyz', estado: 'instalado' },
+    ])
+    const wrapper = montar(SecaoModelos)
+    await flushPromises()
+    const secao = wrapper.find('[data-testid="secao-modelos"]')
+    expect(secao.find('h2').text()).toBe('ComfyUI: modelos e estilos')
+    const explicacao = (g: string) => wrapper.find(`[data-testid="explicacao-${g}"]`).text()
+    expect(explicacao('imagem')).toContain('visual base')
+    expect(explicacao('estilos')).toContain('por cima do checkpoint')
+    expect(explicacao('movimento')).toContain('vídeo')
+    // As ações continuam: Instalar no ausente, chip "instalado" no estilo e a palavra-gatilho.
+    expect(wrapper.find('[data-testid="grupo-imagem"] [data-testid="modelo-instalar"]').exists()).toBe(true)
+    const estilos = wrapper.find('[data-testid="grupo-estilos"]')
+    expect(estilos.find('[data-testid="chip-status"]').text()).toContain('instalado')
+    expect(estilos.text()).toContain('Palavra-gatilho: aquarela_xyz')
+  })
+})

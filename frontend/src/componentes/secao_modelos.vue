@@ -1,19 +1,22 @@
-<!-- Seção Modelos da tela Sistema (imagem-real-por-cena · D12): lista o catálogo de pesos
+<!-- Seção "ComfyUI: modelos e estilos" da tela Sistema (imagem-real-por-cena · D12): lista o catálogo de pesos
      (GET /api/modelos/catalogo) com nome, tamanho, estado e "Instalar". O progresso do
      download vem do evento SSE `modelo_progresso`, guardado em `fila.progresso_modelos`. -->
 <template>
   <section data-testid="secao-modelos">
-    <h2 class="text-h6 font-weight-semibold mb-2">Modelos</h2>
+    <h2 class="text-h6 font-weight-semibold mb-2">ComfyUI: modelos e estilos</h2>
     <p class="text-body-2 text-medium-emphasis mb-4">
-      Pesos de modelo que o ComfyUI usa para gerar as imagens. O download é grande e pode levar um tempo.
+      Arquivos que o ComfyUI usa para gerar as imagens e os vídeos das cenas. O download é grande e pode levar um tempo.
     </p>
+
+    <v-card variant="outlined" class="pa-4" data-testid="cartao-comfyui-modelos">
 
     <v-alert v-if="erro_catalogo" type="error" density="compact" class="mb-4" data-testid="modelos-erro-catalogo">
       {{ erro_catalogo }}
     </v-alert>
 
     <div v-for="grupo in grupos" :key="grupo.chave" :data-testid="`grupo-${grupo.chave}`" class="mb-4">
-    <h3 class="text-subtitle-1 font-weight-semibold mt-4 mb-2">{{ grupo.titulo }}</h3>
+    <h3 class="text-subtitle-1 font-weight-semibold mb-1">{{ grupo.titulo }}</h3>
+    <p class="text-body-2 text-medium-emphasis mb-3" :data-testid="`explicacao-${grupo.chave}`">{{ grupo.explicacao }}</p>
     <v-card
       v-for="modelo in grupo.itens"
       :key="modelo.id"
@@ -69,8 +72,12 @@
     </div>
 
     <!-- movimento-real-comfyui · 2.4 · Pacotes de pesos para o vídeo com movimento real. -->
-    <h3 class="text-subtitle-1 font-weight-semibold mt-6 mb-2">Pesos de movimento</h3>
+    <h3 class="text-subtitle-1 font-weight-semibold mb-1">Pesos de movimento</h3>
+    <p class="text-body-2 text-medium-emphasis mb-3" data-testid="explicacao-movimento">
+      Transformam a imagem da cena em vídeo com movimento real; cada pacote é instalado de uma vez.
+    </p>
     <PacoteMovimento v-for="id in IDS_PACOTES" :key="id" :pacote_id="id" />
+    </v-card>
   </section>
 </template>
 
@@ -89,8 +96,18 @@ const IDS_PACOTES = ['ltx', 'wan']
 // são instalados juntos pela seção "Pesos de movimento" (`PacoteMovimento`), logo abaixo.
 const grupos = computed(() =>
   [
-    { chave: 'imagem', titulo: 'Checkpoints de imagem', itens: modelos.value.filter((m) => m.tipo === 'checkpoint' && !m.pacote) },
-    { chave: 'estilos', titulo: 'Estilos', itens: modelos.value.filter((m) => m.tipo === 'lora') },
+    {
+      chave: 'imagem',
+      titulo: 'Checkpoints de imagem',
+      explicacao: 'O checkpoint é o modelo principal: define o visual base da imagem (realista, ilustrado, anime).',
+      itens: modelos.value.filter((m) => m.tipo === 'checkpoint' && !m.pacote),
+    },
+    {
+      chave: 'estilos',
+      titulo: 'Estilos (LoRA)',
+      explicacao: 'O estilo é um ajuste leve aplicado por cima do checkpoint; a palavra-gatilho o ativa no pedido da imagem.',
+      itens: modelos.value.filter((m) => m.tipo === 'lora'),
+    },
   ].filter((g) => g.itens.length > 0),
 )
 const erro_catalogo = ref<string | null>(null)
