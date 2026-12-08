@@ -1,0 +1,162 @@
+// episodio-editavel · 1.3 · Assinaturas das entradas de voz/imagem/vídeo de uma cena.
+// Cada job grava, ao concluir, o sha256 das entradas que usou; depois o estado recalcula a
+// assinatura ATUAL e compara (cena desatualizada = assinatura gravada diferente da atual).
+// As funções puras abaixo são o único cálculo, usado pelos jobs e pelas leituras do banco.
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import path from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { listar_cenas } from './enredo'
+import { listar_personagens } from './personagens'
+import type { Projeto } from './projetos'
+import { prompt_da_cena } from './prompt_cena'
+import { id_para_assinatura, resolver_voz } from './voz'
+import { limpar_rubrica } from './fala'
+import { duracao_clipe } from './duracao_clipe'
+import { faixa_duracao } from './visuais'
+import { pasta_cena } from '../caminhos'
+
+function hash(valor: unknown): string {
+  return createHash('sha256').update(JSON.stringify(valor)).digest('hex')
+}
+
+// voz-provedores · D1 · O id entra canônico: o prefixo `kokoro/` sai, então `pf_dora` e
+// `kokoro/pf_dora` dão o mesmo hash (a cena antiga não aparece desatualizada); `eleven/...`
+// fica e muda a assinatura quando o provedor do dono troca.
+export function assinatura_voz(texto_falado: string, voz: string): string {
+  return hash([texto_falado, id_para_assinatura(voz)])
+}
+
+export interface EntradaAssinaturaImagem {
+  positivo: string
+  negativo: string
+  seed: number | string
+  checkpoint: string | null
+  lora?: string | null
+}
+
+export function assinatura_imagem(e: EntradaAssinaturaImagem): string {
+  return hash([e.positivo, e.negativo, String(e.seed), e.checkpoint ?? null, e.lora ?? null])
+}
+
+export interface EntradaAssinaturaVideo {
+  assinatura_imagem: string | null
+  duracao_s: number
+  modo_video: string
+  modelo_movimento: string
+  // prompt_movimento (inglês) da cena: só entra no hash quando não vazio e o modo é `movimento`,
+  // assim assinaturas já gravadas sem ele e o Ken Burns não mudam.
+  prompt_movimento?: string | null
+}
+
+export function assinatura_video(e: EntradaAssinaturaVideo): string {
+  const base: unknown[] = [e.assinatura_imagem ?? null, e.duracao_s, e.modo_video, e.modelo_movimento]
+  const movimento = (e.prompt_movimento ?? '').trim()
+  if (movimento !== '' && e.modo_video === 'movimento') base.push(movimento)
+  return hash(base)
+}
+
+// Texto que o TTS fala: `texto_fala` sem rubrica; linha pré-F3 (NULL) cai na `descricao`.
+export function texto_falado(cena: { texto_fala: string | null; descricao: string }): string {
+  return cena.texto_fala == null ? cena.descricao : limpar_rubrica(cena.texto_fala)
+}
+
+// Assinatura atual da voz da cena; null quando a cena não tem fala (o job não sintetiza).
+export function assinatura_voz_atual(banco: DatabaseSync, projeto: Projeto, ordem: number): string | null {
+  const cena = listar_cenas(banco, projeto.id).find((c) => c.ordem === ordem)
+  if (!cena) return null
+  if ((cena.texto_fala ?? cena.descricao).trim() === '') return null
+  const voz = resolver_voz(
+    { modo_voz: projeto.modo_voz, voz_narrador: projeto.voz_narrador },
+    listar_personagens(banco, projeto.id).map((p) => ({ nome: p.nome, voz: p.voz })),
+    { falante: cena.falante },
+  )
+  return assinatura_voz(texto_falado(cena), voz)
+}
+
+export interface PesosAssinatura {
+  checkpoint: string | null
+  lora: string | null
+}
+
+// Assinatura atual da imagem da cena (prompt montado + checkpoint e LoRA dos pesos). Os pesos vêm
+// de quem chama, na mesma resolução do job (`resolver_pesos_render`): checkpoint nulo do projeto
+// cai no primeiro instalado; `lora` = estilo do projeto.
+export function assinatura_imagem_atual(
+  banco: DatabaseSync,
+  projeto: Projeto,
+  ordem: number,
+  pesos: PesosAssinatura,
+): string {
+  const montado = prompt_da_cena(banco, projeto, ordem, pesos.lora)
+  return assinatura_imagem({
+    positivo: montado.positivo,
+    negativo: montado.negativo,
+    seed: montado.seed,
+    checkpoint: pesos.checkpoint,
+    lora: montado.lora,
+  })
+}
+
+// Modo/modelo que entram na assinatura do vídeo: o modelo de movimento só vale no modo `movimento`.
+export function entrada_modo_video(modo: string, modelo_movimento: string): { modo_video: string; modelo_movimento: string } {
+  return { modo_video: modo, modelo_movimento: modo === 'movimento' ? modelo_movimento : '' }
+}
+
+function prompt_movimento_da_cena(banco: DatabaseSync, projeto_id: string, ordem: number): string | null {
+  const l = banco
+    .prepare('SELECT prompt_movimento AS p FROM cenas WHERE projeto_id = ? AND ordem = ?')
+    .get(projeto_id, ordem) as { p: string | null } | undefined
+  return l?.p ?? null
+}
+
+function assinatura_imagem_gravada(banco: DatabaseSync, projeto_id: string, ordem: number): string | null {
+  const l = banco
+    .prepare('SELECT assinatura_imagem AS a FROM cenas WHERE projeto_id = ? AND ordem = ?')
+    .get(projeto_id, ordem) as { a: string | null } | undefined
+  return l?.a ?? null
+}
+
+// Grava `assinatura_video` da cena ao concluir o job de vídeo (usa a assinatura_imagem gravada agora).
+export function gravar_assinatura_video(
+  banco: DatabaseSync,
+  projeto_id: string,
+  ordem: number,
+  e: { duracao_s: number; modo_video: string; modelo_movimento: string },
+): void {
+  const assinatura = assinatura_video({
+    assinatura_imagem: assinatura_imagem_gravada(banco, projeto_id, ordem),
+    duracao_s: e.duracao_s,
+    ...entrada_modo_video(e.modo_video, e.modelo_movimento),
+    prompt_movimento: prompt_movimento_da_cena(banco, projeto_id, ordem),
+  })
+  banco
+    .prepare('UPDATE cenas SET assinatura_video = ? WHERE projeto_id = ? AND ordem = ?')
+    .run(assinatura, projeto_id, ordem)
+}
+
+// Assinatura atual do vídeo: assinatura_imagem GRAVADA na cena (vídeo desatualiza quando a imagem é
+// regerada depois), duração atual do clipe (mesmo cálculo do job: wav ou duração da cena) e modo/modelo.
+export function assinatura_video_atual(
+  banco: DatabaseSync,
+  projeto: Projeto,
+  ordem: number,
+  workspace: string,
+): string {
+  const linha = banco
+    .prepare('SELECT duracao_s FROM cenas WHERE projeto_id = ? AND ordem = ?')
+    .get(projeto.id, ordem) as { duracao_s?: number | null } | undefined
+  const wav = path.join(pasta_cena(workspace, projeto.alias, ordem), 'audio.wav')
+  // visual-simples · D4: mesmo teto do job (12 s com Ken Burns, 6 s com movimento por IA).
+  const duracao_s = duracao_clipe(
+    existsSync(wav) ? wav : null,
+    linha?.duracao_s ?? projeto.duracao_cena_s,
+    faixa_duracao(projeto.modo_video).max,
+  )
+  return assinatura_video({
+    assinatura_imagem: assinatura_imagem_gravada(banco, projeto.id, ordem),
+    duracao_s,
+    ...entrada_modo_video(projeto.modo_video, projeto.modelo_movimento),
+    prompt_movimento: prompt_movimento_da_cena(banco, projeto.id, ordem),
+  })
+}

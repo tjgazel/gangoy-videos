@@ -1,0 +1,274 @@
+# telas-projeto Specification
+
+## Purpose
+Telas Vue de lista, criação e detalhe de projetos, com acompanhamento do job de geração.
+
+## Requirements
+
+### Requirement: Tela de lista e criação de projetos
+A tela "Projetos" SHALL mostrar os projetos como uma grade de cards. Cada card SHALL trazer o título, o modelo, a data de atualização e uma barra com os 6 pontos de etapa vindos de `GET /api/projetos/:id/pipeline`, cada ponto com cor, ícone e texto acessível do estado. A tela SHALL ter uma busca por título, que ignora maiúsculas e acentos, e um estado vazio com o botão "Criar primeiro projeto". O botão "Novo projeto" SHALL abrir um wizard de 2 passos:
+- **Ideia:** título, lore/premissa em área de texto e personagens-semente opcionais, só com o nome;
+- **Técnica:** seletor com os modelos Ollama instalados, resolução e estilo.
+
+O wizard SHALL NOT pedir número de cenas nem duração por cena. Ao criar, o app SHALL:
+1. criar o projeto e as sementes;
+2. enfileirar a geração do enredo;
+3. navegar para `/projetos/:id/roteiro`.
+
+#### Scenario: Criar projeto e acompanhar o job (F1 C-6, verificação na tela)
+- **WHEN** o usuário conclui o wizard de novo projeto
+- **THEN** a geração do enredo é enfileirada e o dock de jobs e a etapa Roteiro mostram o progresso ao vivo
+
+#### Scenario: Grade com etapas e busca (verificação na tela)
+- **WHEN** o usuário abre Projetos com projetos em etapas diferentes e digita parte de um título na busca
+- **THEN** vê os cards com a barra de 6 etapas coloridas por estado, e só os cards que casam com a busca ficam visíveis
+
+#### Scenario: Estado vazio (teste automatizado)
+- **WHEN** a lista de projetos vem vazia
+- **THEN** a tela mostra o estado vazio com o botão "Criar primeiro projeto", que leva ao wizard
+
+#### Scenario: Wizard cria e abre o roteiro (teste automatizado)
+- **WHEN** o usuário preenche os dois passos com duas sementes e clica em "Criar"
+- **THEN** o projeto é criado sem `num_cenas` nem `duracao_cena_s`, as duas sementes são criadas só com o nome, o enredo é enfileirado e a rota passa a ser `/projetos/:id/roteiro`
+
+#### Scenario: Seletor de modelos e Ollama desligado (verificação na tela)
+- **WHEN** o usuário chega ao passo Técnica com o Ollama ligado e, depois, com ele desligado
+- **THEN** no primeiro caso escolhe o modelo num seletor com os modelos instalados; no segundo vê a mensagem com a sugestão e o botão "Tentar de novo", sem poder criar
+
+### Requirement: Store do projeto atual
+O frontend SHALL manter um store único com o projeto aberto, suas cenas, personagens e a pipeline, recarregados juntos ao trocar de projeto e após ações que mudam o estado (gerar roteiro, sintetizar, renderizar, exportar).
+
+#### Scenario: Carregar projeto (teste automatizado)
+- **WHEN** o store carrega o projeto `p1` com a API simulada
+- **THEN** expõe projeto, cenas ordenadas por `ordem`, personagens e as seis etapas, e `carregando` volta a falso
+
+#### Scenario: Falha ao carregar (teste automatizado)
+- **WHEN** a API responde 404 para o projeto
+- **THEN** o store expõe o erro com a mensagem da API e `projeto` fica nulo
+
+### Requirement: Seletor de modo de vídeo e vídeos pendentes
+O seletor de modo de vídeo com "Ken Burns", "LTX-Video (leve)" e "Wan 2.2 5B (qualidade)", todos habilitados, SHALL ficar em "Avançado", na aba Configurações e no passo Técnica do wizard; à vista, o movimento vem do visual escolhido. Com LTX ou Wan,
+a aba Configurações SHALL mostrar o chip dos pesos, o botão "Instalar pesos (X GB)" se faltar algo
+(baixa só ao clique, com progresso) e a opção "Usar Ken Burns se faltar memória de vídeo".
+"Gerar vídeos" na tela do episódio SHALL ficar desabilitado sem cena pendente ou sem os pesos.
+
+#### Scenario: Três modos e estado dos pesos (teste automatizado)
+- **WHEN** a aba Configurações recebe um projeto em `movimento`/`wan` e o pacote `wan` `parcial`
+- **THEN** o seletor mostra "Wan 2.2 5B (qualidade)", o chip indica pesos faltando e o botão mostra
+  o tamanho que falta
+
+#### Scenario: Modo movimento desabilitado (verificação na tela)
+- **WHEN** o usuário abre "Avançado" na aba Configurações
+- **THEN** nenhum dos três modos aparece desabilitado ou com "em breve"
+
+#### Scenario: Instalar pesos pela tela (verificação na tela)
+- **WHEN** o usuário escolhe "LTX-Video (leve)" e clica em "Instalar pesos (X GB)"
+- **THEN** a barra avança arquivo por arquivo e, no fim, o chip mostra os pesos instalados
+
+#### Scenario: Gerar vídeos pendentes (verificação na tela)
+- **WHEN** há cenas do episódio com imagem e sem vídeo e o usuário clica em "Gerar vídeos" em "Avançado"
+- **THEN** só essas cenas mostram progresso de vídeo e terminam com o player
+
+#### Scenario: Modo escolhido no wizard (verificação na tela)
+- **WHEN** o usuário cria um projeto escolhendo o visual "Animação 3D" no passo Técnica
+- **THEN** a aba Configurações do projeto novo mostra esse visual, e o "Avançado" mostra o LTX
+
+### Requirement: Etapa Personagens editável
+A etapa Personagens SHALL mostrar três seções: "Personagens", "Objetos" e "Cenários". Cada personagem fica num card com avatar com a inicial, nome, descrição visual, gênero, faixa etária e voz editáveis e um chip de origem ("Você" ou "Modelo"); objetos e cenários, num card com nome e descrição visual editáveis e o chip de origem, sem gênero, faixa nem voz. Salvar SHALL chamar a edição e mostrar o erro da API no card. Cada seção SHALL ter "Adicionar" pelo nome. O seletor de voz SHALL listar primeiro as vozes do gênero e da faixa etária do personagem e mostrar a faixa de cada voz.
+
+#### Scenario: Editar e salvar (teste automatizado)
+- **WHEN** o usuário altera a descrição visual de um card e clica em "Salvar"
+- **THEN** a edição é enviada só com os campos alterados, e o card mostra o valor salvo
+
+#### Scenario: Adicionar personagem (teste automatizado)
+- **WHEN** o usuário clica em "Adicionar", informa o nome "Caio" e confirma
+- **THEN** o personagem é criado e aparece na lista com o chip "Você"
+
+#### Scenario: Edição sobrevive à re-geração (verificação na tela)
+- **WHEN** o usuário edita o visual de um personagem criado pelo modelo e gera o enredo de novo
+- **THEN** o visual editado continua igual, e só personagens novos aparecem com o chip "Modelo"
+
+#### Scenario: Objetos e cenários na etapa (teste automatizado)
+- **WHEN** o projeto tem o personagem Léo, o objeto Ovo e o cenário Cabana
+- **THEN** cada um aparece na sua seção, o card do Ovo não mostra gênero nem voz, e "Adicionar" na seção Objetos cria uma ficha de tipo `objeto`
+
+#### Scenario: Faixa etária e vozes infantis (teste automatizado)
+- **WHEN** o usuário marca o Léo como "Criança" e abre o seletor de voz
+- **THEN** a edição envia `faixa_etaria: "crianca"`, e o seletor mostra primeiro as vozes masculinas de criança, cada uma com o chip "Criança"
+
+### Requirement: Episódio e documento no wizard
+O wizard de novo projeto SHALL ter:
+- **no passo Ideia:** um campo de arquivo opcional "Documento com a história", que aceita `.txt`, `.md` e `.pdf`;
+- **no passo Técnica:** o campo numérico "Minutos por episódio", de 3 a 10 e com padrão 5, com a ajuda "Alvo; cada episódio fica entre 1 min a menos e 1 min a mais".
+
+#### Scenario: Campos no wizard (teste automatizado)
+- **WHEN** o usuário abre o wizard
+- **THEN** o passo Ideia tem o campo de arquivo que aceita `.txt`, `.md` e `.pdf`, e o passo Técnica tem "Minutos por episódio" valendo 5
+
+### Requirement: Criação com documento
+Ao criar, o app SHALL criar o projeto com `seguir_documento`, enviar o documento com o intervalo de páginas (quando houver), criar as sementes e enfileirar o enredo. Se o envio do documento falhar, o wizard SHALL mostrar o erro e a sugestão e SHALL NOT enfileirar o enredo. O projeto já criado SHALL ficar na lista, para o usuário tentar de novo.
+
+#### Scenario: Wizard com documento (teste automatizado)
+- **WHEN** o usuário escolhe um `.md`, define 7 minutos e clica em "Criar"
+- **THEN** o projeto é criado com `max_min_episodio` 7, o documento é enviado antes de enfileirar o enredo e a rota passa a ser `/projetos/:id/roteiro`
+
+#### Scenario: Documento recusado (teste automatizado)
+- **WHEN** o envio do documento responde 422
+- **THEN** o wizard mostra o erro e a sugestão, e `gerar_enredo` não é chamado
+
+#### Scenario: PDF com intervalo e modo (teste automatizado)
+- **WHEN** o usuário escolhe um PDF, preenche "Da página" 5 e "Até a página" 52, desliga "Seguir a história à risca" e clica em "Criar"
+- **THEN** o projeto é criado com `seguir_documento` false e o documento é enviado com `pagina_inicio` 5 e `pagina_fim` 52
+
+### Requirement: Modo de voz no wizard
+O passo Técnica do wizard SHALL ter o seletor "Vozes", com as opções "Um narrador" (`narrado`) e "Uma voz por personagem" (`personagens`). Enquanto o usuário não mexer no seletor, o padrão SHALL ser `personagens` quando houver semente ou documento, e `narrado` nos outros casos. O valor escolhido SHALL ir em `modo_voz` no `criar_projeto`.
+
+#### Scenario: Padrão conforme o elenco (teste automatizado)
+- **WHEN** o usuário adiciona uma semente no passo Ideia e depois a remove, sem mexer no seletor
+- **THEN** o seletor mostra "Uma voz por personagem" e, depois de remover, "Um narrador"
+
+#### Scenario: Escolha do usuário prevalece (teste automatizado)
+- **WHEN** há semente, o usuário escolhe "Um narrador" e clica em "Criar"
+- **THEN** `criar_projeto` recebe `modo_voz: 'narrado'`
+
+### Requirement: Prévia de voz no seletor
+Toda tela que permite escolher ou trocar uma voz SHALL usar o componente `seletor_voz`. Hoje são a
+etapa Voz (narrador e personagens) e o card da etapa Personagens. O seletor SHALL ter um play em
+cada opção da lista, que toca a prévia sem selecioná-la, e um botão "Ouvir" ao lado do campo, que
+toca a voz selecionada e fica desabilitado sem voz.
+
+#### Scenario: Ouvir uma opção da lista (teste automatizado)
+- **WHEN** a lista está aberta, a voz selecionada é `pf_dora` e o usuário clica no play da opção `pf_dora:60+if_sara:40`
+- **THEN** a API de prévia é chamada com `pf_dora:60+if_sara:40`, o áudio toca e a seleção continua `pf_dora`
+
+#### Scenario: Sem voz (teste automatizado)
+- **WHEN** o seletor está sem voz
+- **THEN** o botão "Ouvir" fica desabilitado
+
+#### Scenario: Prévia na etapa Voz (verificação na tela)
+- **WHEN** o usuário abre o seletor da Lurdes na etapa Voz e clica no play de duas vozes diferentes
+- **THEN** ouve as duas frases, uma de cada vez, sem trocar a voz da Lurdes
+
+#### Scenario: Prévia no card do personagem (verificação na tela)
+- **WHEN** o usuário clica em "Ouvir" ao lado do campo Voz do card da Bia, na etapa Personagens
+- **THEN** ouve a frase com a voz da Bia, e o card não fica com alteração por salvar
+
+### Requirement: Reprodução da prévia
+Enquanto a prévia carrega, o botão clicado SHALL ficar em estado de carregamento. A prévia de uma
+voz já ouvida SHALL vir do cache da tela, sem chamar a API de novo. Tocar uma prévia SHALL parar a
+que estiver tocando.
+
+#### Scenario: Cache da prévia (teste automatizado)
+- **WHEN** o usuário clica em "Ouvir" duas vezes com a mesma voz selecionada
+- **THEN** a API de prévia é chamada uma vez só e o áudio toca nas duas
+
+### Requirement: Lista de vozes por gênero e idioma
+No seletor de voz de um personagem com gênero definido, a lista SHALL mostrar só as vozes desse
+gênero, mais a voz já selecionada quando ela for de outro gênero. Sem gênero (e no seletor do
+narrador) a lista SHALL mostrar todas as vozes. Em todos os seletores, as vozes em português e as
+misturas (ids com prefixo `p`) SHALL vir primeiro, mantendo a ordem original dentro de cada grupo.
+No card, o filtro SHALL seguir o gênero escolhido no próprio card, mesmo antes de salvar.
+
+#### Scenario: Filtro e ordem (teste automatizado)
+- **WHEN** o seletor recebe `af_heart`, `pf_dora`, `pm_alex`, `pf_dora:60+if_sara:40` e `xx`, o gênero `feminino` e a voz selecionada `pm_alex`
+- **THEN** a lista é `pf_dora`, `pm_alex`, `pf_dora:60+if_sara:40`, `af_heart` (sem `xx`)
+
+#### Scenario: Gênero trocado no card (teste automatizado)
+- **WHEN** o usuário troca o gênero da Bia para `masculino` no card, sem salvar
+- **THEN** a lista de vozes do card passa a mostrar as masculinas
+
+### Requirement: Origem da voz no seletor
+Cada opção da lista do seletor de voz SHALL mostrar uma etiqueta com a origem da voz, tirada da
+primeira letra do id do Kokoro: "Português" para as vozes originais pt-BR, "Mistura pt" para as
+misturas (ids com `+`) e o nome do idioma para as demais (`a` Inglês EUA, `b` Inglês UK, `e`
+Espanhol, `f` Francês, `h` Hindi, `i` Italiano, `j` Japonês, `z` Chinês). Letra desconhecida SHALL
+mostrar "Outro idioma".
+
+#### Scenario: Etiquetas por origem (teste automatizado)
+- **WHEN** a lista tem `pf_dora`, `pf_dora:60+if_sara:40`, `af_heart`, `jf_alpha` e `xx`
+- **THEN** as etiquetas são "Português", "Mistura pt", "Inglês EUA", "Japonês" e "Outro idioma"
+
+### Requirement: Prévia do PDF no wizard
+Ao escolher um PDF, o passo Ideia SHALL chamar a análise prévia e mostrar o total de páginas e a numeração usada ("numeração do PDF" ou "posição no arquivo"). Com "Da página" e "Até a página" preenchidos, SHALL mostrar o começo da página inicial e da final, o tamanho do recorte e a estimativa de episódios (`ceil(caracteres / (minutos × 600))`). Falha na análise SHALL aparecer no campo de arquivo.
+
+#### Scenario: Prévia do intervalo (teste automatizado)
+- **WHEN** a análise falsa devolve 60 páginas com rótulos e o usuário preenche "Da página" "5" e "Até a página" "8"
+- **THEN** a tela mostra "60 páginas · numeração do PDF", o começo da página "5" e da página "8", a soma dos tamanhos das páginas 5 a 8 e a estimativa de episódios para 5 minutos
+
+#### Scenario: Prévia na tela (verificação na tela)
+- **WHEN** o usuário escolhe um PDF real com capa e índice antes da página 1 e digita um intervalo
+- **THEN** o começo mostrado na prévia confere com o texto das páginas que ele vê no leitor de PDF
+
+### Requirement: Páginas e modo do documento no wizard
+Com um PDF escolhido, o passo Ideia SHALL mostrar "Da página" e "Até a página" (opcionais; vazios = o arquivo todo), que aceitam a numeração indicada pela prévia. Com qualquer documento, SHALL mostrar o interruptor "Seguir a história à risca", ligado por padrão. Página que não existe na numeração, início depois do fim ou recorte acima de 1.000.000 de caracteres SHALL bloquear o avanço com mensagem.
+
+#### Scenario: Campos só com PDF (teste automatizado)
+- **WHEN** o usuário escolhe um `.md` e depois troca por um PDF
+- **THEN** com o `.md` aparece só o interruptor, e com o PDF aparecem também os dois campos de página e a prévia
+
+#### Scenario: Intervalo inválido no wizard (teste automatizado)
+- **WHEN** com a análise de 60 páginas, o usuário preenche "Da página" 10 e "Até a página" 3, e depois "Até a página" 99
+- **THEN** nos dois casos o campo mostra a mensagem de erro e o passo Ideia não fica válido
+
+### Requirement: Revisão do plano na aba Plano
+Com plano gravado, a aba Plano da história SHALL mostrar o resumo geral num campo de texto e cada episódio com título e resumo editáveis (e momentos, um por linha, sem documento). Sem documento, SHALL ter "Acrescentar episódio" e "Remover" nos episódios sem cenas (antes da aprovação, em todos). "Salvar plano" SHALL gravar as edições; com edições não salvas, a tela SHALL avisar ao sair. Antes da aprovação, SHALL mostrar o aviso "Revise o plano e aprove para gerar o episódio 1."
+
+#### Scenario: Editar e salvar (teste automatizado)
+- **WHEN** com o plano mockado de 2 episódios, o usuário muda o resumo geral e o título do episódio 2 e clica em "Salvar plano"
+- **THEN** a API recebe o enredo novo e os 2 episódios com o título novo
+
+#### Scenario: Acrescentar e remover (teste automatizado)
+- **WHEN** num plano sem documento e não aprovado, o usuário acrescenta um episódio e remove o primeiro
+- **THEN** "Salvar plano" manda a lista com os números refeitos a partir de 1
+
+#### Scenario: Retomar depois (verificação na tela)
+- **WHEN** o usuário edita o plano, salva, fecha o app e abre o projeto de novo
+- **THEN** o projeto abre na aba Plano da história com as edições e o botão de aprovar
+
+#### Scenario: Acrescentar depois da aprovação (teste automatizado)
+- **WHEN** num plano aprovado sem documento o episódio 1 tem cenas e os episódios 2 e 3 não
+- **THEN** os episódios 2 e 3 têm "Remover", o 1 não, e há "Acrescentar episódio"
+
+### Requirement: Aprovar e pedir ajuste na aba Plano
+Antes da aprovação, a aba Plano da história SHALL ter "Aprovar e gerar o episódio 1", que salva edições pendentes, chama a aprovação e leva à aba Episódios. "Gerar o plano de novo" SHALL abrir um diálogo com o campo opcional "O que a IA deve mudar?" e o aviso de que o plano atual e as cenas serão substituídos. Gerar um episódio, ou gerá-lo de novo, SHALL ficar na tela do episódio.
+
+#### Scenario: Aprovar (teste automatizado)
+- **WHEN** o plano não está aprovado e o usuário clica em "Aprovar e gerar o episódio 1"
+- **THEN** a tela chama a aprovação e vai para a aba Episódios, com o episódio 1 na coluna Cenas
+
+#### Scenario: Ajuste com instrução (teste automatizado)
+- **WHEN** o usuário abre "Gerar o plano de novo", escreve "Menos episódios" e confirma
+- **THEN** a tela chama a geração do enredo com essa instrução
+
+#### Scenario: Botões por episódio (teste automatizado)
+- **WHEN** o plano aprovado tem o episódio 1 concluído e os episódios 2 e 3 pendentes
+- **THEN** a tela do episódio 1 tem "Gerar de novo este episódio", a do 2 tem "Gerar este episódio" habilitado e a do 3 o tem desabilitado
+
+### Requirement: Pedir à IA na cena
+"Pedir à IA" SHALL abrir um diálogo com a escolha entre fala e imagem e o campo "O que mudar?". Quando a sugestão chega, o diálogo SHALL mostrar o antes e o depois, com "Usar" (grava na cena; na imagem, também gera a imagem) e "Descartar". Havendo proposta de ficha, SHALL mostrá-la com uma caixa "Corrigir também a ficha de <nome>", desmarcada, que grava a ficha só se marcada.
+
+#### Scenario: Aceitar a imagem sem a ficha (teste automatizado)
+- **WHEN** a sugestão mockada traz prompt e ficha da Lia, e o usuário clica "Usar" sem marcar a caixa
+- **THEN** a tela salva o `prompt_visual` da cena e gera a imagem, sem alterar a Lia
+
+### Requirement: Dono da voz e continuidade
+Todo seletor de voz de personagem ou do narrador (etapa Voz, card de personagem e tela do episódio) SHALL mostrar um marcador com o nome do dono da voz, e cada opção já usada por outro dono SHALL mostrar "usada por <nome>". Se o dono tem `episodios_com_audio`, escolher outra voz SHALL mostrar um alerta "<nome> já fala com outra voz no episódio <n> (ou nos episódios <lista>). Trocar muda a voz que o público já conhece.", sem impedir a troca.
+
+#### Scenario: Alerta sem bloqueio (teste automatizado)
+- **WHEN** a Lia tem áudio no episódio 1 e o usuário escolhe outra voz para ela
+- **THEN** o alerta aparece citando o episódio 1, e a nova voz é salva
+
+#### Scenario: Voz nova sem alerta (teste automatizado)
+- **WHEN** o personagem ainda não tem falas com áudio
+- **THEN** trocar a voz não mostra alerta
+
+### Requirement: Replanejar na aba Plano
+Num projeto sem documento, com o último episódio gerado concluído e episódios restantes, a aba Plano da história SHALL ter "Replanejar os próximos episódios", que abre um diálogo com o campo opcional "Para onde a história deve ir?" e o aviso de que os episódios ainda não gerados serão substituídos. A lista nova aparece na revisão do plano, editável antes de gerar o próximo episódio.
+
+#### Scenario: Replanejar com instrução (teste automatizado)
+- **WHEN** o usuário abre "Replanejar os próximos episódios", escreve uma instrução e confirma
+- **THEN** a tela chama o replanejamento com a instrução
+
+#### Scenario: Novela que cresce (verificação na tela)
+- **WHEN** o usuário conclui o episódio 1 de uma história livre e replaneja pedindo mais episódios
+- **THEN** o kanban mostra o episódio 1 em Concluído e os episódios novos em Planejado

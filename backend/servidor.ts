@@ -1,0 +1,780 @@
+// F0 · T-1 · API local do Gangoy Vídeos (Express + SQLite).
+// Em dev: `npm run dev:api` (tsx backend/servidor.ts) — porta 8787.
+import express from 'express'
+import { type Server } from 'node:http'
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { existsSync, rmSync } from 'node:fs'
+import { type DatabaseSync } from 'node:sqlite'
+import path from 'node:path'
+import { abrir_banco, definir_config, obter_config } from './banco'
+import { TEMA_PADRAO, validar_tema } from './modulos/temas'
+import { tratar_erro } from './modulos/erros'
+import { criar_seguranca } from './seguranca'
+import { encerrar_comfyui, registrar_pid_comfyui } from './modulos/processo_comfyui'
+import {
+  NOMES_FERRAMENTAS,
+  instalar_ferramenta,
+  probes_reais,
+  verificar_ferramenta,
+  type ProbesFerramentas,
+  type StatusFerramenta,
+} from './modulos/ferramentas'
+import { deps_reais as deps_instalar_reais, type DepsInstalarFerramentas } from './modulos/instalar_ferramentas'
+import { checador_versoes_inerte, criar_checador_versoes_real, type ChecadorVersoes } from './modulos/versoes_ferramentas'
+import { caminho_banco_padrao, caminho_workspace_padrao, pasta_projeto } from './caminhos'
+import { concluir_boot, resolver_banco_boot } from './modulos/boot_workspace'
+import {
+  criar_verificador_permissoes,
+  deps_permissoes_inertes,
+  deps_permissoes_reais,
+  type DepsPermissoes,
+} from './modulos/permissoes'
+import { CHAVE_CAMINHO, confirmar_workspace, estado_workspace, levar_banco_ao_workspace } from './modulos/workspace'
+import { ler_ponteiro, gravar_ponteiro } from './modulos/ponteiro_workspace'
+import { registrar_rotas_workspace } from './rotas/workspace'
+import { ao_fechar_aplicacao, limpar_jobs_antigos, vincular_barramento } from './modulos/fila_jobs'
+import { registrar_rotas_eventos } from './rotas/evento'
+import { registrar_rotas_jobs } from './rotas/jobs'
+import { registrar_rotas_render } from './rotas/render'
+import { registrar_rotas_voz } from './rotas/voz'
+import { registrar_rotas_personagens } from './rotas/personagens'
+import { registrar_rotas_modelos } from './rotas/modelos'
+import { registrar_rotas_movimento } from './rotas/movimento'
+import { registrar_rotas_ollama } from './rotas/ollama'
+import { registrar_rotas_midia } from './rotas/midia'
+import type { DepsModelos } from './modulos/catalogo_modelos'
+import { registrar_rotas_exportar } from './rotas/exportar'
+import { registrar_rotas_documento } from './rotas/documento'
+import { registrar_rotas_episodios } from './rotas/episodios'
+import { registrar_rotas_cenas } from './rotas/cenas'
+import { relogio_real, type Relogio } from './modulos/relogio'
+import { criar_executor, type ExecutorJobs } from './modulos/executor_jobs'
+import type { ManipuladorJob } from './modulos/ciclo_job'
+import { criar_barramento, type BarramentoEventos } from './modulos/barramento_eventos'
+import { registrar_rotas_recursos } from './rotas/recursos'
+import { gpu_comfyui_configurada } from './modulos/agendador_gpu'
+import { fonte_sistema, type FonteRecursos } from './modulos/perfil_recursos'
+// F1 · T-3 · Projetos + Personagens + GET /api/modelos (C-1, C-2).
+import { arquivos_checkpoint, primeiro_checkpoint_instalado } from './modulos/catalogo_modelos'
+import { criar_projeto, atualizar_projeto, obter_projeto, listar_projetos, excluir_projeto } from './modulos/projetos'
+import { criar_personagem, obter_personagem, listar_personagens, atualizar_voz_personagem } from './modulos/personagens'
+import { validar_projeto } from './contratos/esquema_projeto'
+import { validar_personagem, validar_voz_personagem } from './contratos/esquema_personagem'
+import { listar_modelos } from './modulos/servico_ollama'
+import { config_padrao, type Config } from './config'
+import { listar_cenas } from './modulos/enredo'
+import { criar_manipuladores } from './modulos/manipuladores_jobs'
+import { enfileirar_enredo } from './modulos/job_enredo'
+import type { DepsVideoKenBurns } from './modulos/job_video_ken_burns'
+// F2 · T-4 · Render (ComfyUI) e export (ffmpeg): serviço, jobs e LoRAs.
+import {
+  auto_ligar_comfyui,
+  listar_loras,
+  verificar_saude,
+  type ProbesAutoLigarComfyUI,
+} from './modulos/servico_comfyui'
+import { sugerir } from './modulos/matriz_sugestoes'
+import { ffmpeg_padrao, sondar_padrao, type FuncaoFfmpeg } from './modulos/job_exportar'
+import type { FuncaoSondar } from './modulos/executar_ffmpeg'
+// F3 · T-3.4 · Rotas de voz (spec voz-tts): ponte TTS injetável (padrão F0 T-12)
+// e o job `sintetizar_voz` por cena (F3 · T-3.3).
+import type { FuncaoListarVozes, FuncaoSintetizar } from './modulos/servico_tts'
+import { criar_router_projetos } from './rotas/projetos'
+import { faixa_duracao } from './modulos/visuais'
+import { estado_render_cenas, estado_render_final } from './modulos/servico_estado_projeto'
+
+export const NOME_APLICACAO = 'Gangoy Vídeos'
+export const VERSAO = '0.1.0'
+export const PORTA_PADRAO = config_padrao().porta_api
+
+export interface InstanciaServidor {
+  porta: number
+  servidor: Server | null
+  banco: DatabaseSync
+  barramento: BarramentoEventos
+  executor: ExecutorJobs
+  iniciar(): Promise<void>
+  parar(): Promise<void>
+}
+
+// executor-jobs · D-1 · Dependências do servidor num objeto só. Só `caminho_banco` é obrigatório.
+// `porta` 0 = porta efêmera (testes). `fonte_recursos` é injetável: testes e o dev podem usar
+// perfil fake de GPUs (C-13). ComfyUI, ffmpeg e voz (Kokoro-TTS) são injetáveis (padrão F0 T-12);
+// `probes` e `deps_instalar` deixam o painel de ferramentas (C-5) determinístico nos testes.
+export interface DepsServidor {
+  caminho_banco: string
+  porta?: number
+  fonte_recursos?: FonteRecursos
+  url_ollama?: string
+  url_comfyui?: string
+  // endurecer-app · D8 · Configuração injetável, mesclada ao padrão do ambiente.
+  config?: Partial<Config>
+  // endurecer-app · D1 a D3 · Token de sessão e origens permitidas (padrão: `config.origens_permitidas`).
+  seguranca?: { token: string; origens?: string[] }
+  ffmpeg?: FuncaoFfmpeg
+  deps_voz?: {
+    listar_vozes?: FuncaoListarVozes
+    sintetizar?: FuncaoSintetizar
+  }
+  probes?: ProbesFerramentas
+  deps_instalar?: DepsInstalarFerramentas
+  // imagem-real-por-cena · D1/D2 · Raiz, catálogo e download injetáveis (testes).
+  deps_modelos?: DepsModelos
+  barramento?: BarramentoEventos
+  relogio?: Relogio
+  // executor-jobs · D-6 · Manipuladores por nome de job (testes registram os seus).
+  manipuladores?: Partial<Record<string, ManipuladorJob>>
+  // video-ken-burns · ffmpeg do vídeo Ken Burns (testes injetam binário e executor falsos).
+  deps_video?: Partial<DepsVideoKenBurns>
+  // voz-e-montagem-na-tela · D13 · Sonda de duração (ffprobe) da rota de montagem. Sem ela (testes),
+  // a duração cai na `duracao_cena_s` do projeto; `iniciar_servidor` passa a real.
+  sondar?: FuncaoSondar
+  // permissoes-ferramentas · D4: sonda de gravação injetável. Sem ela, o servidor não executa
+  // nada (testes nunca rodam icacls real); `iniciar_servidor` passa as dependências reais.
+  deps_permissoes?: DepsPermissoes
+  // permissoes-ferramentas · D10: checador de versões injetável. Sem ele, nada consulta a rede
+  // (testes); `iniciar_servidor` passa o real.
+  checador_versoes?: ChecadorVersoes
+  // migrar-workspace · 3.1 (D4, D7) · Pasta do ponteiro do workspace. Sem ela (testes antigos), nada de
+  // ponteiro nem cópia do banco: vale o comportamento antigo. `iniciar_servidor` passa a real.
+  dir_dados?: string
+  // migrar-workspace · D7 · Pede o reinício da API depois de trocar o workspace. Padrão: não faz nada
+  // (testes); `iniciar_servidor` passa a que sai com o código 75.
+  reiniciar?: () => void
+}
+
+// Forma antiga (posicional), mantida por compatibilidade com os testes existentes.
+export function criar_servidor(
+  caminho_banco: string,
+  porta?: number,
+  fonte_recursos?: FonteRecursos,
+  url_ollama?: string,
+  url_comfyui?: string,
+  ffmpeg?: FuncaoFfmpeg,
+  deps_voz?: DepsServidor['deps_voz'],
+  deps_ferramentas?: { probes?: ProbesFerramentas; deps_instalar?: DepsInstalarFerramentas },
+): InstanciaServidor
+export function criar_servidor(deps: DepsServidor): InstanciaServidor
+export function criar_servidor(
+  arg: string | DepsServidor,
+  porta_pos?: number,
+  fonte_pos?: FonteRecursos,
+  url_ollama_pos?: string,
+  url_comfyui_pos?: string,
+  ffmpeg_pos?: FuncaoFfmpeg,
+  deps_voz_pos?: DepsServidor['deps_voz'],
+  deps_ferramentas_pos?: { probes?: ProbesFerramentas; deps_instalar?: DepsInstalarFerramentas },
+): InstanciaServidor {
+  // Adaptador: se o primeiro argumento é string, monta o objeto a partir dos posicionais.
+  const deps: DepsServidor =
+    typeof arg === 'string'
+      ? {
+          caminho_banco: arg,
+          porta: porta_pos,
+          fonte_recursos: fonte_pos,
+          url_ollama: url_ollama_pos,
+          url_comfyui: url_comfyui_pos,
+          ffmpeg: ffmpeg_pos,
+          deps_voz: deps_voz_pos,
+          probes: deps_ferramentas_pos?.probes,
+          deps_instalar: deps_ferramentas_pos?.deps_instalar,
+        }
+      : arg
+  const caminho_banco = deps.caminho_banco
+  const config: Config = { ...config_padrao(), ...deps.config }
+  const porta = deps.porta ?? config.porta_api
+  const fonte_recursos = deps.fonte_recursos ?? fonte_sistema
+  const url_ollama = deps.url_ollama ?? config.url_ollama
+  const url_comfyui = deps.url_comfyui ?? config.url_comfyui
+  const ffmpeg = deps.ffmpeg ?? ffmpeg_padrao
+  const deps_voz = deps.deps_voz
+  const banco = abrir_banco(caminho_banco)
+  const barramento = deps.barramento ?? criar_barramento()
+  vincular_barramento(banco, barramento)
+  const relogio = deps.relogio ?? relogio_real
+  // executor-jobs · D-6 · As GPUs são lidas da fonte a cada enfileirar (a detecção é sob demanda).
+  const executor = criar_executor({
+    banco,
+    relogio,
+    // executor-jobs · D-5 · Manipuladores reais + os injetados (os injetados prevalecem).
+    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, url_comfyui, funcao_sintetizar: deps_voz?.sintetizar, listar_vozes: deps_voz?.listar_vozes, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(), gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')) }), ...deps.manipuladores },
+    gpus: () => fonte_recursos.listar_gpus(),
+    // movimento-real-comfyui · D13 · GPU do ComfyUI: env > config do banco > '0'.
+    gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')),
+  })
+  const app = express()
+  app.use(express.json())
+  // endurecer-app · D7 · Sem `seguranca` (testes) não há token, origem nem header CORS.
+  if (deps.seguranca) {
+    app.use(criar_seguranca({ token: deps.seguranca.token, origens_permitidas: deps.seguranca.origens ?? config.origens_permitidas }))
+  }
+
+  app.get('/status', (_req, res) => {
+    res.json({ ok: true, nome: NOME_APLICACAO, versao: VERSAO })
+  })
+
+  app.get('/api/tema', (_req, res) => {
+    res.json({ tema: obter_config(banco, 'tema') ?? TEMA_PADRAO })
+  })
+
+  app.put('/api/tema', (req, res) => {
+    const tema = validar_tema(req.body?.tema)
+    if (!tema) {
+      res.status(400).json({ erro: 'Tema inválido. Use "claro" ou "escuro".' })
+      return
+    }
+    definir_config(banco, 'tema', tema)
+    res.json({ tema })
+  })
+
+  // permissao-na-origem · D2: checagem de gravação com cache curto por workspace.
+  const deps_permissoes_uso = deps.deps_permissoes ?? deps_permissoes_inertes
+  const reiniciar = deps.reiniciar ?? (() => undefined)
+  const verificador_permissoes = criar_verificador_permissoes(deps_permissoes_uso, () => relogio.agora())
+
+  // Workspace (C-2): estado do primeiro uso + confirmação da localização escolhida.
+  app.get('/api/workspace', (_req, res) => {
+    res.json(estado_workspace(banco, caminho_workspace_padrao()))
+  })
+
+  app.put('/api/workspace', (req, res, next) => {
+    const bruto = req.body?.caminho
+    const caminho = typeof bruto === 'string' ? bruto.trim() : ''
+    if (!caminho) {
+      res.status(400).json({ erro: 'Informe o caminho do workspace.' })
+      return
+    }
+    if (!path.isAbsolute(caminho)) {
+      res.status(400).json({ erro: 'Use um caminho absoluto para o local do workspace.' })
+      return
+    }
+    const dir_dados = deps.dir_dados
+    const primeiro_uso_com_ponteiro = dir_dados !== undefined && ler_ponteiro(dir_dados) === null
+    if (primeiro_uso_com_ponteiro) {
+      levar_banco_ao_workspace(banco, caminho)
+      gravar_ponteiro(dir_dados, { caminho })
+    } else {
+      confirmar_workspace(banco, caminho)
+    }
+    // permissao-na-origem · D2: trocar o workspace sempre refaz a checagem (ignora o cache).
+    verificador_permissoes
+      .verificar(caminho, { ignorar_cache: true })
+      .then((gravacao) => {
+        res.json({ ...estado_workspace(banco, caminho_workspace_padrao()), gravacao, ...(primeiro_uso_com_ponteiro ? { reiniciando: true } : {}) })
+        if (primeiro_uso_com_ponteiro) reiniciar()
+      })
+      .catch(next)
+  })
+
+  // executor-jobs · D-8 · Fila de jobs (C-8, C-10): listar, criar, retomar e cancelar.
+  registrar_rotas_jobs(app, { banco, executor })
+
+  // F0 · T-10 · SSE (C-9): barra global, painel Fila e toasts recebem ao vivo.
+  registrar_rotas_eventos(app, barramento, relogio)
+
+  // F0 · T-11 · Ferramentas locais (C-5): estado de ffmpeg/Ollama/Python
+  // embutido + ações idempotentes (D-8). T-2 · instalar-ferramentas: o
+  // "instalar" de ffmpeg/Python/ComfyUI baixa de verdade em ferramentas/
+  // (deps reais do módulo T-1); Ollama segue no-op de verificação (D-6).
+  const probes = deps.probes ?? probes_reais()
+  const deps_instalar = deps.deps_instalar ?? deps_instalar_reais()
+  const workspace_atual = (): string => obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+  const checador_versoes = deps.checador_versoes ?? checador_versoes_inerte
+  // D10: só anexa o campo quando há versão mais nova (falha de rede = sem campo).
+  const anexar_versao = async (f: StatusFerramenta): Promise<StatusFerramenta> => {
+    if (f.estado !== 'ok') return f
+    // Versão instalada para a tela ("ok · 9.0.2"); a do Ollama já vem do próprio Ollama.
+    const versao = f.versao ?? (await checador_versoes.versao_instalada?.(f.nome)) ?? null
+    const versao_disponivel = await checador_versoes.versao_disponivel(f.nome)
+    return versao_disponivel ? { ...f, versao, versao_disponivel } : { ...f, versao }
+  }
+  app.get('/api/ferramentas', async (_req, res) => {
+    const ferramentas = await Promise.all(
+      NOMES_FERRAMENTAS.map((nome) => verificar_ferramenta(probes, nome)),
+    )
+    const gravacao = await verificador_permissoes.verificar(workspace_atual())
+    const lista = ferramentas.filter((f) => f !== null)
+    res.json({ ferramentas: await Promise.all(lista.map(anexar_versao)), gravacao })
+  })
+
+  for (const acao of ['verificar', 'instalar', 'atualizar'] as const) {
+    app.post(`/api/ferramentas/:nome/${acao}`, async (req, res) => {
+      const resultado =
+        acao !== 'verificar'
+          ? await instalar_ferramenta(probes, req.params.nome, undefined, deps_instalar, (fase, detalhe) => {
+              // T-2 · D-17 · progresso ao vivo (C-9): evento SSE à parte; o POST só
+              // responde com o status final (banda à parte, sem rota nova nem polling).
+              barramento.emitir('ferramenta_progresso', {
+                nome: req.params.nome,
+                fase,
+                bytes: detalhe.bytes,
+                total: detalhe.total,
+              })
+            }, { forcar: acao === 'atualizar' })
+          : await verificar_ferramenta(probes, req.params.nome)
+      if (!resultado) {
+        res.status(404).json({ erro: 'Ferramenta desconhecida. Use um dos nomes: ffmpeg, ollama, python, comfyui, kokoro.' })
+        return
+      }
+      // permissao-na-origem · D2: instalar, atualizar e verificar sempre refazem a checagem.
+      const gravacao = await verificador_permissoes.verificar(workspace_atual(), { ignorar_cache: true })
+      res.json({ ferramenta: await anexar_versao(resultado), gravacao })
+    })
+  }
+
+  // imagem-real-por-cena · 1.3 · Catálogo de modelos e instalação com progresso (modelo_progresso).
+  registrar_rotas_modelos(app, { barramento, deps_modelos: deps.deps_modelos })
+  // movimento-real-comfyui · 2.3 · Pacotes de pesos de movimento.
+  registrar_rotas_movimento(app, { barramento, deps_modelos: deps.deps_modelos })
+  registrar_rotas_ollama(app, { url_ollama })
+
+  // F0 · T-14 · Recursos (C-13): GPUs (nome, total, livre) + classes por placa.
+  registrar_rotas_recursos(app, fonte_recursos, { banco, config })
+
+  // F1 · T-3 · Projetos CRUD (C-1): validação pelo contrato zod; efeito no banco.
+  app.get('/api/projetos', (_req, res) => {
+    res.json({ projetos: listar_projetos(banco) })
+  })
+
+  // imagem-real-por-cena · D3 · O checkpoint só pode ser o `arquivo` de um item do catálogo.
+  const opcoes_catalogo = deps.deps_modelos ?? {}
+  const checkpoint_invalido = (checkpoint: string | null | undefined): string | null =>
+    typeof checkpoint === 'string' && !arquivos_checkpoint(opcoes_catalogo).includes(checkpoint)
+      ? `O checkpoint "${checkpoint}" não existe no catálogo de modelos.`
+      : null
+
+  app.post('/api/projetos', (req, res) => {
+    const resultado = validar_projeto(req.body)
+    if (!resultado.valido) {
+      res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
+      return
+    }
+    const invalido = checkpoint_invalido(resultado.valor.checkpoint)
+    if (invalido) {
+      res.status(400).json({ erro: invalido, problemas: [{ campo: 'checkpoint', mensagem: invalido }] })
+      return
+    }
+    // Sem checkpoint na criação: grava o primeiro instalado (ou null).
+    const dados = { ...resultado.valor }
+    if (dados.checkpoint === undefined || dados.checkpoint === null) {
+      dados.checkpoint = primeiro_checkpoint_instalado(opcoes_catalogo)
+    }
+    res.status(201).json({ projeto: criar_projeto(banco, dados) })
+  })
+
+  app.get('/api/projetos/:id', (req, res) => {
+    const projeto = obter_projeto(banco, req.params.id)
+    if (!projeto) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    const faixa = faixa_duracao(projeto.modo_video)
+    res.json({ projeto, duracao_min: faixa.min, duracao_max: faixa.max })
+  })
+
+  app.put('/api/projetos/:id', (req, res) => {
+    const resultado = validar_projeto(req.body)
+    if (!resultado.valido) {
+      res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
+      return
+    }
+    const invalido = checkpoint_invalido(resultado.valor.checkpoint)
+    if (invalido) {
+      res.status(400).json({ erro: invalido, problemas: [{ campo: 'checkpoint', mensagem: invalido }] })
+      return
+    }
+    const projeto = atualizar_projeto(banco, req.params.id, resultado.valor)
+    if (!projeto) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    res.json({ projeto })
+  })
+
+  app.delete('/api/projetos/:id', (req, res) => {
+    const projeto = obter_projeto(banco, req.params.id)
+    if (!projeto) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    excluir_projeto(banco, req.params.id)
+    // A pasta `projetos/<alias>` sai junto; sem alias válido não apaga nada (nunca a pasta `projetos`).
+    const alias = projeto.alias
+    if (alias && !alias.includes('/') && !alias.includes('\\') && alias !== '.' && alias !== '..') {
+      const workspace = obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+      rmSync(pasta_projeto(workspace, alias), { recursive: true, force: true })
+    }
+    res.json({ ok: true })
+  })
+
+  // F1 · T-3 · Personagens (C-2): seed determinístico (DT-2); 409 em nome duplicado.
+  app.get('/api/projetos/:id/personagens', (req, res) => {
+    if (!obter_projeto(banco, req.params.id)) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    res.json({ personagens: listar_personagens(banco, req.params.id) })
+  })
+
+  app.post('/api/projetos/:id/personagens', (req, res) => {
+    if (!obter_projeto(banco, req.params.id)) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    const resultado = validar_personagem(req.body)
+    if (!resultado.valido) {
+      res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
+      return
+    }
+    try {
+      const personagem = criar_personagem(banco, req.params.id, resultado.valor)
+      res.status(201).json({ personagem })
+    } catch (erro: unknown) {
+      if (erro instanceof Error && /UNIQUE constraint/i.test(erro.message)) {
+        res.status(409).json({
+          erro: `Já existe um personagem com o nome "${resultado.valor.nome}" neste projeto.`,
+        })
+        return
+      }
+      throw erro
+    }
+  })
+
+  app.get('/api/projetos/:id/personagens/:personagemId', (req, res) => {
+    const personagem = obter_personagem(banco, req.params.id, req.params.personagemId)
+    if (!personagem) {
+      res.status(404).json({ erro: 'Personagem não encontrado neste projeto.' })
+      return
+    }
+    res.json({ personagem })
+  })
+
+  // F3 · T-3.1 · Troca de voz do personagem (spec personagens): só o campo
+  // `voz` (string não vazia); 400 citando o campo, 404 em pt-BR nos demais.
+  app.put('/api/projetos/:id/personagens/:personagemId', (req, res) => {
+    if (!obter_projeto(banco, req.params.id)) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    const resultado = validar_voz_personagem(req.body)
+    if (!resultado.valido) {
+      res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
+      return
+    }
+    const personagem = atualizar_voz_personagem(
+      banco,
+      req.params.id,
+      req.params.personagemId,
+      resultado.valor.voz,
+    )
+    if (!personagem) {
+      res.status(404).json({ erro: 'Personagem não encontrado neste projeto.' })
+      return
+    }
+    res.json({ personagem })
+  })
+
+  // F1 · T-3 · GET /api/modelos: lista os modelos do Ollama (vazio se parado).
+  app.get('/api/modelos', async (_req, res) => {
+    const modelos = await listar_modelos()
+    res.json({ modelos })
+  })
+
+  // F1 · T-5 · Enredo via Ollama na fila de jobs (C-3, C-4, C-5).
+  // projetos-e-cast · D-7 · Enfileira `gerar_enredo` interativo (referência `enredo:<id>:final`)
+  // e responde 202 sem esperar o Ollama; a etapa Roteiro acompanha o job pela fila e a pipeline.
+  app.post('/api/projetos/:id/gerar-enredo', (req, res) => {
+    const projeto_id = req.params.id
+    if (!obter_projeto(banco, projeto_id)) {
+      res.status(404).json({ erro: 'Projeto não encontrado.', sugestao: 'Verifique o ID do projeto.' })
+      return
+    }
+    // 1.5: `instrucao` opcional (ajuste do usuário): texto com trim, vazio vira ausente, até 1.000 caracteres.
+    const bruta: unknown = req.body?.instrucao
+    let instrucao: string | undefined
+    if (bruta !== undefined && bruta !== null) {
+      if (typeof bruta !== 'string') {
+        res.status(400).json({ erro: 'A instrução precisa ser um texto.', sugestao: 'Envie "instrucao" como string ou omita o campo.' })
+        return
+      }
+      const limpa = bruta.trim()
+      if (limpa.length > 1000) {
+        res.status(400).json({ erro: 'A instrução passa de 1.000 caracteres.', sugestao: 'Encurte a instrução e tente de novo.' })
+        return
+      }
+      instrucao = limpa !== '' ? limpa : undefined
+    }
+    const job = enfileirar_enredo(executor, projeto_id, instrucao)
+    res.status(202).json({ jobs: [{ id: job.id, referencia: job.referencia }] })
+  })
+
+  app.get('/api/projetos/:id/cenas', (req, res) => {
+    if (!obter_projeto(banco, req.params.id)) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    res.json({ cenas: listar_cenas(banco, req.params.id) })
+  })
+
+  // ───────────────────────────── F2 · T-4 · Render (ComfyUI) + Export ─────────
+  // Especificações: render-comfyui (imagens/vídeos), export-video (MP4 final),
+  // telas-projeto (tela Render). O workspace é o escolhido pelo usuário
+  // (F0 C-2, config do banco) ou o padrão em dev.
+
+  const resolver_workspace = (): string =>
+    obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+
+  registrar_rotas_workspace(app, { banco, resolver_workspace, dir_dados: deps.dir_dados, reiniciar })
+  registrar_rotas_render(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
+
+  // F2 · T-4 · LoRAs do ComfyUI (design D-6): [] quando o ComfyUI está fora.
+  app.get('/api/loras', async (_req, res) => {
+    const loras = await listar_loras(url_comfyui)
+    res.json({ loras })
+  })
+
+  registrar_rotas_exportar(app, { banco, executor, resolver_workspace, sondar: deps.sondar })
+  registrar_rotas_midia(app, { banco, resolver_workspace })
+  // episodios-e-documento · 3.2 · Upload do documento da história (corpo cru só nesta rota).
+  registrar_rotas_documento(app, { banco })
+  // episodios-e-documento · 4.5 · Listagem de episódios e recomeçar do episódio N.
+  registrar_rotas_episodios(app, { banco, executor, resolver_workspace, sondar: deps.sondar })
+  registrar_rotas_cenas(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
+
+  // F2 · T-5 · Estado de renderização por cena (spec telas-projeto —
+  // "Exportar MP4 final"): a UI precisa saber se cada cena tem
+  // imagem.png/video.mp4 e se o MP4 final existe — com o caminho e o
+  // tamanho do arquivo (exibidos ao concluir a exportação).
+  app.get('/api/projetos/:id/estado-render', (req, res) => {
+    const projeto = obter_projeto(banco, req.params.id)
+    if (!projeto) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    const workspace = resolver_workspace()
+    res.json({
+      alias: projeto.alias,
+      cenas: estado_render_cenas(projeto, workspace, banco, deps.deps_modelos ?? {}),
+      final: estado_render_final(projeto, workspace),
+    })
+  })
+
+  registrar_rotas_voz(app, { banco, executor, resolver_workspace, listar_vozes: deps_voz?.listar_vozes, sintetizar_previa: deps_voz?.sintetizar, config })
+  registrar_rotas_personagens(app, { banco })
+
+  // estudio-shell-ui · Router de projetos (pipeline), antes do 404 genérico.
+  app.use('/api/projetos', criar_router_projetos({ banco, resolver_workspace }))
+
+  // 404 genérico (depois de todas as rotas).
+  app.use((_req, res) => {
+    res.status(404).json({ erro: 'Rota não encontrada.' })
+  })
+
+  // estabilizar-base · D4 · Último app.use: erros viram JSON padronizado.
+  app.use(tratar_erro)
+
+  let timer_limpeza: ReturnType<typeof setInterval> | null = null
+  const instancia: InstanciaServidor = {
+    porta: 0,
+    servidor: null,
+    banco,
+    barramento,
+    executor,
+    iniciar: () =>
+      new Promise<void>((resolve, reject) => {
+        // executor-jobs · D-6 · Boot do executor: executando órfão → interrompido; pendentes rodam.
+        executor.iniciar()
+        // fila-e-historico-jobs · D8 · Limpeza do histórico no boot (logo após o executando → interrompido) e a cada 24 h.
+        limpar_jobs_antigos(banco, relogio.agora())
+        if (timer_limpeza) clearInterval(timer_limpeza)
+        timer_limpeza = setInterval(() => { limpar_jobs_antigos(banco, relogio.agora()) }, 24 * 60 * 60 * 1000)
+        timer_limpeza.unref?.()
+        const s = app.listen(porta, '127.0.0.1', () => {
+          const endereco = s.address()
+          // O express pode rodar este callback com address() null quando o bind
+          // falha — e antes do evento 'error' (comportamento verificado no Node 22):
+          // nunca lançar TypeError lendo (endereco as AddressInfo).port. Como este
+          // rejeitar chega primeiro à promessa, a mensagem já deve ser a útil de
+          // porta em uso (o caso real deste bind em 127.0.0.1 é EADDRINUSE).
+          if (typeof endereco !== 'object' || endereco === null) {
+            reject(new Error(`Porta ${porta} em uso. Feche a outra instância do app e tente de novo.`))
+            return
+          }
+          instancia.porta = endereco.port
+          instancia.servidor = s
+          resolve()
+        })
+        s.on('error', (erro: NodeJS.ErrnoException) => {
+          if (erro.code === 'EADDRINUSE') {
+            reject(new Error(`Porta ${porta} em uso. Feche a outra instância do app e tente de novo.`))
+            return
+          }
+          reject(erro)
+        })
+      }),
+    // executor-jobs · D-6 · Ordem: 1) o executor aborta o job em execução e espera os workers
+    // (o job fica 'interrompido'); 2) C-10 (`ao_fechar_aplicacao`) e fecha o banco; 3) fecha o
+    // HTTP. Fechar o banco antes de esperar os workers lança erro de banco fechado.
+    parar: async () => {
+      if (timer_limpeza) clearInterval(timer_limpeza)
+      timer_limpeza = null
+      await executor.parar()
+      // endurecer-app · D10 · Encerra o ComfyUI que esta API lançou (registro vazio = não toca em nada).
+      await encerrar_comfyui()
+      ao_fechar_aplicacao(banco, relogio.agora())
+      banco.close()
+      const s = instancia.servidor
+      if (s) await new Promise<void>((resolve) => s.close(() => resolve()))
+    },
+  }
+  return instancia
+}
+
+// F0 · T-14 · Auxiliar de dev (especificação: C-13 usa inventário fake injetável):
+// GANGOY_FAKE_GPS=1 → duas GPUs fake no perfil, para verificar a tela em máquina
+// sem inventário visível (CI, GPU ainda sem listagem real). CPU/RAM seguem reais.
+// ativar-cuda-gpu · T-4.1: sem a flag o boot CAI na detecção real (nvidia-smi) —
+// foi esse fallback ausente que devolvia gpus:[] e travava o auto-início em
+// "sem_gpu" na máquina com GPU. O fake agora serve só a CI/dev sem GPU.
+export function fonte_recursos_dev(): FonteRecursos {
+  const fake = process.env.GANGOY_FAKE_GPS === '1'
+  return {
+    listar_gpus: () =>
+      fake
+        ? [
+            { nome: 'NVIDIA GPU (fake A)', vram_total_gb: 12, vram_livre_gb: 9 },
+            { nome: 'NVIDIA GPU (fake B)', vram_total_gb: 8, vram_livre_gb: 5 },
+          ]
+        : fonte_sistema.listar_gpus(),
+    informar_cpu: fonte_sistema.informar_cpu,
+    informar_ram: fonte_sistema.informar_ram,
+    // ativar-cuda-gpu · T-0.2 (D-4): com GANGOY_FAKE_GPS=1 o driver fake tem
+    // cuda_umd para o hook de auto-início achar GPU e tentar CUDA; sem flag →
+    // driver real (nvidia-smi), que alimenta a escolha de wheels do torch.
+    informar_driver: () => (fake ? { versao: '0.0.0', cuda_umd: '13.5' } : fonte_sistema.informar_driver()),
+  }
+}
+
+// auto-abrir-comfyui · T-3.1 (D-4, D-5): probes reais do auto-início no boot.
+// D-4: spawn com o Python embutido (ferramentas/python/python.exe) e cwd no
+// repo (ferramentas/comfyui/) — sem Python, console.warn em pt-BR e nada.
+// D-3: detached + stdio ignore + unref() — o PID é registrado e a parar() da API encerra a árvore (endurecer-app D10).
+// D-7 (C-4): sem GPU utilizável → 'indisponivel' e auto_ligar_comfyui não spawn.
+export function probes_auto_ligar_reais(
+  fonte_recursos: FonteRecursos,
+  config: Config = config_padrao(),
+  gpu: () => string = () => '0',
+): ProbesAutoLigarComfyUI {
+  const real = probes_reais()
+  return {
+    // D-2: health check antes do spawn (GET /system_stats, timeout curto).
+    saude: () => verificar_saude(),
+    // D-4: o spawn só acontece quando repo + dependências pip passam.
+    repo_presente: real.comfyui_repo_presente,
+    deps_ok: real.comfyui_deps_ok,
+    // D-7: a GPU com maior VRAM livre define a classe de movimento da matriz.
+    classe_movimento: async () => {
+      const gpus = fonte_recursos.listar_gpus()
+      if (gpus.length === 0) return 'indisponivel'
+      const maior = gpus.reduce((a, b) => (b.vram_livre_gb > a.vram_livre_gb ? b : a))
+      return sugerir(maior.vram_livre_gb).movimento
+    },
+    // movimento-real-comfyui · D9: GPU efetiva lida a cada início (tela Sistema vale no próximo start).
+    gpu: async () => gpu(),
+    iniciar_processo: (args, opts) => {
+      const caminho_python = config.caminho_python
+      if (!existsSync(caminho_python)) {
+        console.warn('[api] Python embutido ausente: ComfyUI não iniciado. Instale pela tela Ferramentas.')
+        return
+      }
+      // movimento-real-comfyui · D9: opts.env (CUDA_DEVICE_ORDER) mescla com o ambiente do processo.
+      const filho = spawn(caminho_python, args, {
+        cwd: config.dir_comfyui,
+        detached: true,
+        stdio: 'ignore',
+        env: { ...process.env, ...(opts.env as NodeJS.ProcessEnv | undefined) },
+      })
+      if (filho.pid !== undefined) registrar_pid_comfyui(filho.pid)
+      filho.unref()
+    },
+    aguardar_ms: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  }
+}
+
+// migrar-workspace · D7 · Reinício real: sai com 75 depois de a resposta HTTP ir embora.
+const CODIGO_REINICIO = 75
+function reiniciar_processo(): void {
+  setImmediate(() => process.exit(CODIGO_REINICIO))
+}
+
+// Execução direta (CLI em dev): tsx backend/servidor.ts
+// auto-abrir-comfyui · T-3.1 (D-1, D-5): auto_iniciar_comfyui controla o hook
+// de auto-início após o listen — objeto = probes injetadas (testes),
+// false = desligado, undefined = probes reais (padrão do CLI em dev).
+export function iniciar_servidor(opcoes?: {
+  porta?: number
+  caminho_banco?: string
+  auto_iniciar_comfyui?: false | ProbesAutoLigarComfyUI
+}): Promise<InstanciaServidor> {
+  // migrar-workspace · 2.1 (D2) · Sem caminho explícito, o banco vem do ponteiro (ou da unificação/padrão).
+  const boot = opcoes?.caminho_banco === undefined ? resolver_banco_boot(config_padrao()) : null
+  const caminho = opcoes?.caminho_banco ?? boot?.caminho_banco ?? caminho_banco_padrao()
+  const porta = opcoes?.porta ?? PORTA_PADRAO
+  const fonte = fonte_recursos_dev()
+  const probes_sonda = probes_reais()
+  const deps_permissoes = deps_permissoes_reais(
+    () => ({ ffmpeg: probes_sonda.ffmpeg_binario(), python: probes_sonda.python_binario() }),
+    config_padrao().raiz_app,
+  )
+  // endurecer-app · D6/D7 · O boot real nunca sobe sem token: usa o do ambiente ou gera um e o imprime.
+  const config = config_padrao()
+  const token = config.token ?? randomBytes(32).toString('hex')
+  if (config.token === null) console.log(`[api] Token de sessão (dev): ${token}`)
+  const inst = criar_servidor({ caminho_banco: caminho, porta, fonte_recursos: fonte, deps_permissoes, seguranca: { token, origens: config.origens_permitidas }, checador_versoes: criar_checador_versoes_real(), sondar: sondar_padrao, dir_dados: config.dir_dados, reiniciar: reiniciar_processo })
+  if (boot !== null) concluir_boot(inst.banco, config, boot)
+  return inst.iniciar().then(() => {
+    console.log(`[api] ${NOME_APLICACAO} API disponível em http://127.0.0.1:${inst.porta}`)
+    // D-1: fire-and-forget após o listen — o boot nem bloqueia nem quebra se
+    // o ComfyUI não subir (o .catch abaixo garante: só log pt-BR).
+    if (opcoes?.auto_iniciar_comfyui !== false) {
+      const probes =
+        opcoes?.auto_iniciar_comfyui ??
+        probes_auto_ligar_reais(fonte, config_padrao(), () => gpu_comfyui_configurada(config_padrao(), obter_config(inst.banco, 'gpu_comfyui')))
+      void auto_ligar_comfyui(probes)
+        .then((resultado) => {
+          if (resultado.ligado) {
+            console.log(`[api] ComfyUI ativo em ${config_padrao().url_comfyui}`)
+          } else {
+            const motivo = resultado.motivo ?? 'desconhecido'
+            console.log(`[api] ComfyUI não subiu (motivo: ${motivo}). Veja o painel Ferramentas.`)
+          }
+        })
+        .catch(() => {
+          console.log('[api] ComfyUI não subiu (motivo: desconhecido). Veja o painel Ferramentas.')
+        })
+    }
+    return inst
+  })
+}
+
+const rodando_pelo_cli = process.argv[1]?.endsWith('servidor.ts') ?? false
+if (rodando_pelo_cli) {
+  iniciar_servidor()
+    .then((inst) => {
+      // corrigir-lora-shutdown · T-2.1 (D-2): SIGINT/SIGTERM encerram o app de
+      // forma limpa — parar() interrompe os jobs (C-10) antes de fechar o banco.
+      // Segundo sinal sai à força: o handler substitui o do sinal pelo exit
+      // direto, então a reentrada nunca pendura o processo.
+      for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
+        process.on(sinal, () => {
+          process.once(sinal, () => process.exit(0))
+          inst.parar().finally(() => process.exit(0))
+        })
+      }
+    })
+    .catch((erro: unknown) => {
+      console.error('[api] Falha ao iniciar o servidor:', erro)
+      process.exit(1)
+    })
+}

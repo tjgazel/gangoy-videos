@@ -1,0 +1,24 @@
+/* Acabamento global: fora do Vuetify, importado em main.ts. */
+
+/* O CSS do Vuetify tenta carregar a fonte Roboto do Google (CDN). O app roda
+   offline, então essa tentativa falha em silêncio e usa a fonte de reserva.
+   Aqui a família é definida de primeira para uma pilha local de sistema,
+   sem depender da rede e sem o "piscar" da fonte que chega depois. */
+:root {
+  --v-font-family: 'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Títulos de página com espaçamento de caractere levemente negativo,
+   padrão de dashboards modernos. */
+h1,
+.text-h4,
+.text-h5,
+.text-h6 {
+  letter-spacing: -0.01em;
+}
+
+/* Caminhos longos (ex.: caminhos Windows do ffmpeg) quebram dentro da
+   linha em vez de transbordar o card. */
+.break-word {
+  overflow-wrap: anywhere;
+}

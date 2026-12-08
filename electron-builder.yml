@@ -1,0 +1,33 @@
+# Instalador Windows por usuário (endurecer-app, D12).
+# Instala em %LOCALAPPDATA%\Programs\<app> sem UAC. As ferramentas (Python, ffmpeg, ComfyUI,
+# Kokoro) são instaladas pelo app em <instalação>\ferramentas; só o script de TTS vai no pacote.
+# O workspace (projetos + banco) fica fora da instalação e nunca entra aqui.
+appId: br.gangoy.videos
+productName: Gangoy Vídeos
+directories:
+  output: dist
+  buildResources: build
+# Só o build do electron-vite e o package.json; as dependências de produção (express, zod)
+# entram sozinhas pelo electron-builder.
+files:
+  - out/**
+  - package.json
+# Migrations ficam em resources/banco/migrations (GANGOY_DIR_MIGRATIONS no app empacotado).
+extraResources:
+  - from: banco/migrations
+    to: banco/migrations
+# Único código-fonte dentro de ferramentas/: vai para <instalação>\ferramentas\tts.
+extraFiles:
+  - from: ferramentas/tts
+    to: ferramentas/tts
+    filter:
+      - "**/*.py"
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  artifactName: gangoy-videos-${version}-Setup.${ext}
+  # customRemoveFiles: atualização preserva <instalação>\ferramentas (6.2).
+  include: build/installer.nsh

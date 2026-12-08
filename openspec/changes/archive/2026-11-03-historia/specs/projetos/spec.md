@@ -1,0 +1,12 @@
+## ADDED Requirements
+
+### Requirement: CRUD de projetos
+A API SHALL permitir criar, listar, ler, atualizar e excluir projetos. A listagem SHALL vir ordenada por `criado_em` decrescente, e um projeto inexistente SHALL responder 404 com mensagem em pt-BR.
+
+#### Scenario: Ciclo completo do projeto (F1 C-1, teste automatizado)
+- **WHEN** um projeto é criado com título e modelo válidos, lido por `GET /api/projetos/:id`, atualizado por `PUT` e excluído por `DELETE`
+- **THEN** aparece na listagem ordenada por `criado_em` desc, os campos são devolvidos, a atualização é refletida e a exclusão o remove
+
+#### Scenario: Projeto inexistente (F1 C-1, teste automatizado)
+- **WHEN** `GET /api/projetos/nonexistente` é chamado
+- **THEN** a resposta é 404 com mensagem em pt-BR

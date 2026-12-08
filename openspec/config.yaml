@@ -1,0 +1,37 @@
+schema: spec-driven
+
+# Contexto do projeto: só o que o agente não infere lendo o código.
+context: |
+  Escreva todos os artefatos (proposal, specs, design, tasks) em português do Brasil,
+  com acentuação correta. Os marcadores estruturais do OpenSpec (ADDED, Requirement,
+  Scenario, WHEN, THEN, SHALL) ficam em inglês, como o formato exige.
+  O modelo roda no Ollama local, com janela de contexto curta (cerca de 98k tokens)
+  e limite de saída de 8k: artefatos enxutos, sem repetir texto entre eles.
+  Termos técnicos consagrados (commit, branch, mock, deploy) ficam em inglês.
+
+rules:
+  proposal:
+    - Diga o que está fora do escopo.
+    - Mantenha curto (até uma página); detalhes técnicos vão no design.
+  specs:
+    - Todo requisito precisa de pelo menos um cenário verificável.
+    - Marque cada cenário como teste automatizado ou verificação na tela.
+  design:
+    - Registre só decisões e alternativas descartadas; não repita o proposal.
+  tasks:
+    - Cada tarefa mexe em no máximo 5 arquivos; se passar disso, divida em outra tarefa antes de gravar.
+    - Cada tarefa cita os requisitos ou cenários que cobre e só depende de tarefas anteriores.
+    - Escreva o teste primeiro, depois a implementação mínima.
+    - Inclua uma tarefa final de verificação (suíte completa e conferência dos cenários).
+
+operations:
+  apply:
+    guidance:
+      - Uma tarefa por vez, teste primeiro. Nunca marque a tarefa como concluída com teste falhando.
+      - Crie arquivos grandes em partes de até uns 300 linhas e confira se cada parte ficou completa.
+      - Se a tarefa precisar de mais de 5 arquivos, pare e proponha dividir.
+      - Ao terminar cada tarefa, resuma em até 5 linhas e marque-a no tasks.md.
+      - "Execute as tarefas pendentes da change em sequência. Pare e pergunte apenas para: decisão que altera spec/design, teste falhando sem correção local, ou fim do tasks.md."
+  archive:
+    guidance:
+      - Resuma o resultado do arquivamento em poucas linhas.

@@ -1,0 +1,169 @@
+// episodio-editavel · 1.4 · Estados `desatualizada` (voz), `imagem_desatualizada` e
+// `video_desatualizado` (render): arquivo presente + assinatura gravada não nula + diferente da atual.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
+import { abrir_banco } from '../backend/banco'
+import { pasta_cena } from '../backend/caminhos'
+import { criar_projeto, obter_projeto, type Projeto } from '../backend/modulos/projetos'
+import { criar_personagem } from '../backend/modulos/personagens'
+import {
+  assinatura_imagem_atual,
+  assinatura_video_atual,
+  assinatura_voz_atual,
+} from '../backend/modulos/assinatura_cena'
+import { estado_render_cenas, estado_voz_cenas } from '../backend/modulos/servico_estado_projeto'
+import { criar_manipulador_render_video } from '../backend/modulos/job_video_ken_burns'
+import { rodar_job } from './apoio/rodar_job'
+
+const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
+let pasta: string
+let banco: DatabaseSync
+let workspace: string
+
+beforeAll(() => {
+  pasta = mkdtempSync(path.join(tmpdir(), 'gangoy-desatualizado-'))
+  banco = abrir_banco(path.join(pasta, 'teste.sqlite'))
+  workspace = path.join(pasta, 'ws')
+})
+afterAll(() => {
+  banco.close()
+  rmSync(pasta, { recursive: true, force: true })
+})
+
+function montar() {
+  const projeto = criar_projeto(banco, {
+    titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
+    descricao: 'teste',
+    modelo: 'm',
+    estilo: null,
+    resolucao: '720p',
+    duracao_cena_s: 5,
+    num_cenas: 2,
+    modo_voz: 'personagens',
+    voz_narrador: 'pf_dora',
+    checkpoint: 'ckpt.safetensors',
+  })
+  const ana = criar_personagem(banco, projeto.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_dora' })
+  const beto = criar_personagem(banco, projeto.id, { nome: 'Beto', descricao_visual: 'alto', voz: 'pm_alex' })
+  banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('red hair', ana.id)
+  banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('tall', beto.id)
+  const ins = banco.prepare(
+    'INSERT INTO cenas (id, projeto_id, ordem, descricao, texto_fala, falante, presentes, seed, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+  ins.run(`c-${projeto.id}-1`, projeto.id, 1, 'Cena 1', 'Olá!', 'Ana', JSON.stringify(['Ana']), 'a'.repeat(16), Date.now())
+  ins.run(`c-${projeto.id}-2`, projeto.id, 2, 'Cena 2', 'Oi!', 'Beto', JSON.stringify(['Beto']), 'b'.repeat(16), Date.now())
+  return { projeto, ana, beto }
+}
+
+function fake(projeto: Projeto, ordem: number, nome: string): void {
+  const dir = pasta_cena(workspace, projeto.alias, ordem)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(path.join(dir, nome), 'x')
+}
+
+function gravar(projeto_id: string, ordem: number, coluna: 'assinatura_voz' | 'assinatura_imagem' | 'assinatura_video', valor: string | null) {
+  banco.prepare(`UPDATE cenas SET ${coluna} = ? WHERE projeto_id = ? AND ordem = ?`).run(valor, projeto_id, ordem)
+}
+
+const voz = (p: Projeto) => estado_voz_cenas(banco, p, workspace).map((c) => c.desatualizada)
+const render = (p: Projeto) => estado_render_cenas(p, workspace, banco, {})
+
+describe('voz desatualizada', () => {
+  it('fala editada desatualiza; sintetizar de novo (gravar a atual) volta a false', () => {
+    const { projeto } = montar()
+    fake(projeto, 1, 'audio.wav')
+    gravar(projeto.id, 1, 'assinatura_voz', assinatura_voz_atual(banco, projeto, 1))
+    expect(voz(projeto)).toEqual([false, false])
+
+    banco.prepare('UPDATE cenas SET texto_fala = ? WHERE projeto_id = ? AND ordem = ?').run('Tchau!', projeto.id, 1)
+    expect(voz(projeto)).toEqual([true, false])
+
+    gravar(projeto.id, 1, 'assinatura_voz', assinatura_voz_atual(banco, projeto, 1))
+    expect(voz(projeto)).toEqual([false, false])
+  })
+
+  it('assinatura nula (áudio antigo) e áudio ausente não desatualizam', () => {
+    const { projeto } = montar()
+    fake(projeto, 1, 'audio.wav')
+    banco.prepare('UPDATE cenas SET texto_fala = ? WHERE projeto_id = ? AND ordem = ?').run('Mudou', projeto.id, 1)
+    expect(voz(projeto)).toEqual([false, false])
+    gravar(projeto.id, 2, 'assinatura_voz', 'antiga')
+    expect(voz(projeto)).toEqual([false, false]) // cena 2 sem audio.wav
+  })
+})
+
+describe('imagem desatualizada', () => {
+  it('ficha do personagem presente desatualiza só as cenas onde ele está', () => {
+    const { projeto, ana } = montar()
+    for (const o of [1, 2]) {
+      fake(projeto, o, 'imagem.png')
+      gravar(projeto.id, o, 'assinatura_imagem', assinatura_imagem_atual(banco, projeto, o, PESOS))
+    }
+    expect(render(projeto).map((c) => c.imagem_desatualizada)).toEqual([false, false])
+
+    banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('blonde hair', ana.id)
+    expect(render(projeto).map((c) => c.imagem_desatualizada)).toEqual([true, false])
+  })
+
+  it('mídia antiga com assinatura nula → false', () => {
+    const { projeto, ana } = montar()
+    fake(projeto, 1, 'imagem.png')
+    fake(projeto, 1, 'video.mp4')
+    banco.prepare('UPDATE personagens SET descricao_visual = ? WHERE id = ?').run('loira', ana.id)
+    const [c1] = render(projeto)
+    expect(c1.imagem_desatualizada).toBe(false)
+    expect(c1.video_desatualizado).toBe(false)
+  })
+
+  it('checkpoint nulo no projeto compara com o primeiro instalado (como o job)', () => {
+    const { projeto } = montar()
+    banco.prepare('UPDATE projetos SET checkpoint = NULL WHERE id = ?').run(projeto.id)
+    const sem_ckpt = obter_projeto(banco, projeto.id)!
+    fake(sem_ckpt, 1, 'imagem.png')
+    gravar(projeto.id, 1, 'assinatura_imagem', assinatura_imagem_atual(banco, sem_ckpt, 1, { checkpoint: null, lora: null }))
+    // Sem nenhum checkpoint instalado (catálogo vazio), o pesos.checkpoint é nulo: continua atual.
+    expect(estado_render_cenas(sem_ckpt, workspace, banco, { catalogo: [] })[0].imagem_desatualizada).toBe(false)
+  })
+})
+
+describe('vídeo desatualizado', () => {
+  it('desatualiza quando a assinatura_imagem gravada muda depois do vídeo', () => {
+    const { projeto } = montar()
+    fake(projeto, 1, 'imagem.png')
+    fake(projeto, 1, 'video.mp4')
+    gravar(projeto.id, 1, 'assinatura_imagem', 'img-v1')
+    gravar(projeto.id, 1, 'assinatura_video', assinatura_video_atual(banco, projeto, 1, workspace))
+    expect(render(projeto)[0].video_desatualizado).toBe(false)
+
+    gravar(projeto.id, 1, 'assinatura_imagem', 'img-v2') // imagem regerada depois do vídeo
+    expect(render(projeto)[0].video_desatualizado).toBe(true)
+
+    gravar(projeto.id, 1, 'assinatura_video', assinatura_video_atual(banco, projeto, 1, workspace))
+    expect(render(projeto)[0].video_desatualizado).toBe(false)
+  })
+
+  it('o job Ken Burns grava a assinatura_video igual à atual', async () => {
+    const { projeto } = montar()
+    fake(projeto, 1, 'imagem.png')
+    gravar(projeto.id, 1, 'assinatura_imagem', 'img-v1')
+    const manipulador = criar_manipulador_render_video({
+      ffmpeg_binario: () => 'ffmpeg-falso',
+      banco,
+      executar_ffmpeg: async (args) => { writeFileSync(args[args.length - 1], 'mp4-falso') },
+    })
+    const job = await rodar_job(
+      banco,
+      'render_video',
+      manipulador,
+      { alias: projeto.alias, ordem: 1, workspace, seed: 'abc123', duracao_cena_s: 5, resolucao: '720p' },
+      { projeto_id: projeto.id },
+    )
+    expect(job.status).toBe('concluido')
+    const gravada = (banco.prepare('SELECT assinatura_video AS a FROM cenas WHERE projeto_id = ? AND ordem = 1').get(projeto.id) as { a: string | null }).a
+    expect(gravada).toBe(assinatura_video_atual(banco, projeto, 1, workspace))
+    expect(render(projeto)[0].video_desatualizado).toBe(false)
+  })
+})

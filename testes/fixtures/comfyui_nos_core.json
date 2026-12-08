@@ -1,0 +1,48 @@
+{
+  "_origem": "Escrito a partir de ferramentas/comfyui/nodes.py (INPUT_TYPES obrigatórios e RETURN_TYPES). Tipos literais: INT, FLOAT, STRING, COMBO.",
+  "CheckpointLoaderSimple": {
+    "entradas": { "ckpt_name": "COMBO" },
+    "saidas": ["MODEL", "CLIP", "VAE"]
+  },
+  "LoraLoader": {
+    "entradas": {
+      "model": "MODEL",
+      "clip": "CLIP",
+      "lora_name": "COMBO",
+      "strength_model": "FLOAT",
+      "strength_clip": "FLOAT"
+    },
+    "saidas": ["MODEL", "CLIP"]
+  },
+  "CLIPTextEncode": {
+    "entradas": { "text": "STRING", "clip": "CLIP" },
+    "saidas": ["CONDITIONING"]
+  },
+  "EmptyLatentImage": {
+    "entradas": { "width": "INT", "height": "INT", "batch_size": "INT" },
+    "saidas": ["LATENT"]
+  },
+  "KSampler": {
+    "entradas": {
+      "model": "MODEL",
+      "seed": "INT",
+      "steps": "INT",
+      "cfg": "FLOAT",
+      "sampler_name": "COMBO",
+      "scheduler": "COMBO",
+      "positive": "CONDITIONING",
+      "negative": "CONDITIONING",
+      "latent_image": "LATENT",
+      "denoise": "FLOAT"
+    },
+    "saidas": ["LATENT"]
+  },
+  "VAEDecode": {
+    "entradas": { "samples": "LATENT", "vae": "VAE" },
+    "saidas": ["IMAGE"]
+  },
+  "SaveImage": {
+    "entradas": { "images": "IMAGE", "filename_prefix": "STRING" },
+    "saidas": []
+  }
+}

@@ -1,0 +1,95 @@
+// executor-jobs · D-5 · Registro dos manipuladores reais por nome de job. Cada `job_*.ts`
+// exporta o seu manipulador recebendo `deps`; o servidor junta este registro com os
+// manipuladores injetados pelos testes (`DepsServidor.manipuladores` prevalece).
+import type { DatabaseSync } from 'node:sqlite'
+import type { ManipuladorJob } from './ciclo_job'
+import { chat_ollama } from './servico_ollama'
+import type { FuncaoChatOllama } from './enredo'
+import { criar_manipulador_reescrever_cena } from './reescrever_cena'
+import { criar_manipulador_memoria_episodio } from './memoria_episodio'
+import { criar_manipulador_traduzir_campo } from './traduzir_campo'
+import { criar_manipulador_traduzir_prompts } from './traduzir_prompts'
+import { criar_manipulador_replanejar_plano } from './replanejar_plano'
+import { criar_manipulador_gerar_cenas_episodio, criar_manipulador_gerar_enredo, type DepsJobEnredo } from './job_enredo'
+import { criar_manipulador_render_imagem } from './job_render_imagem'
+import { criar_manipulador_render_video, type DepsVideoKenBurns } from './job_video_ken_burns'
+import { criar_manipulador_render_movimento } from './job_movimento'
+import type { Gpu } from './perfil_recursos'
+import { enfileirar_video_cena } from './enfileirar_video'
+import { obter_projeto } from './projetos'
+import type { ExecutorJobs } from './executor_jobs'
+import { criar_manipulador_sintetizar_voz } from './job_sintetizar_voz'
+import type { FuncaoListarVozes, FuncaoSintetizar } from './servico_tts'
+import { criar_manipulador_exportar, type FuncaoFfmpeg } from './job_exportar'
+import type { Relogio } from './relogio'
+import { probes_reais } from './ferramentas'
+
+export type NomeJob = 'gerar_enredo' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'exportar'
+
+export interface DepsManipuladores {
+  banco: DatabaseSync
+  relogio: Relogio
+  url_ollama: string
+  url_comfyui: string
+  // Opcional: os testes podem trocar o chat do Ollama sem servidor HTTP.
+  chat?: FuncaoChatOllama
+  // Opcional: motor de voz injetável (testes usam um fake no lugar do Kokoro).
+  funcao_sintetizar?: FuncaoSintetizar
+  // projetos-e-cast · D-6 · Opcional: banco de vozes injetável para o cast do enredo.
+  listar_vozes?: FuncaoListarVozes
+  // Opcional: ffmpeg injetável (testes usam um fake no lugar do processo real).
+  ffmpeg?: FuncaoFfmpeg
+  // video-ken-burns · Opcional: ffmpeg do vídeo Ken Burns (testes injetam um fake).
+  deps_video?: Partial<DepsVideoKenBurns>
+  // video-ken-burns · D-5 · O executor nasce depois dos manipuladores; é lido sob demanda para
+  // encadear o vídeo ao fim do job de imagem.
+  obter_executor?: () => ExecutorJobs
+  // movimento-real-comfyui · D10/D13 · GPUs do perfil e GPU efetiva do ComfyUI, para a checagem de VRAM.
+  listar_gpus?: () => Gpu[]
+  gpu_comfyui?: string | (() => string)
+}
+
+export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<NomeJob, ManipuladorJob>> {
+  const chat: FuncaoChatOllama = deps.chat ?? ((pedido, signal) => chat_ollama(pedido, deps.url_ollama, signal))
+  const imagem = criar_manipulador_render_imagem({ url_comfyui: deps.url_comfyui, relogio: deps.relogio, banco: deps.banco })
+  // video-ken-burns · D-5 · Ao concluir a imagem com sucesso, enfileira o vídeo da mesma cena (nos
+  // dois modos: `enfileirar_video_cena` escolhe `render_video` ou `render_movimento`). Erro ou cancelamento da imagem propagam e não enfileiram nada.
+  const imagem_encadeada: ManipuladorJob = async (apoio) => {
+    await imagem(apoio)
+    if (apoio.signal.aborted || !deps.obter_executor) return
+    const p = apoio.parametros as { alias?: string; ordem?: number; workspace?: string; encadear_video?: boolean } | null
+    const projeto_id = apoio.job.projeto_id
+    if (p?.encadear_video === false) return
+    if (!projeto_id || typeof p?.ordem !== 'number' || typeof p.workspace !== 'string') return
+    const projeto = obter_projeto(deps.banco, projeto_id)
+    if (!projeto) return
+    enfileirar_video_cena(deps.banco, deps.obter_executor(), projeto, p.ordem, apoio.job.prioridade, p.workspace)
+  }
+  // episodios-e-documento · D2 · Enredo em cadeia: plano (`gerar_enredo`) → episódio 1 → … → N.
+  const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, listar_vozes: deps.listar_vozes, obter_executor: deps.obter_executor }
+  return {
+    gerar_enredo: criar_manipulador_gerar_enredo(deps_enredo),
+    gerar_cenas_episodio: criar_manipulador_gerar_cenas_episodio(deps_enredo),
+    reescrever_cena: criar_manipulador_reescrever_cena({ banco: deps.banco, chat }),
+    memoria_episodio: criar_manipulador_memoria_episodio({ banco: deps.banco, chat }),
+    replanejar_plano: criar_manipulador_replanejar_plano({ banco: deps.banco, chat }),
+    traduzir_campo: criar_manipulador_traduzir_campo({ banco: deps.banco, chat }),
+    traduzir_prompts: criar_manipulador_traduzir_prompts({ banco: deps.banco, chat }),
+    render_imagem: imagem_encadeada,
+    render_video: criar_manipulador_render_video(deps_video_efetivas(deps.deps_video, deps.banco)),
+    render_movimento: criar_manipulador_render_movimento({
+      ...deps_video_efetivas(deps.deps_video, deps.banco),
+      url_comfyui: deps.url_comfyui,
+      relogio: deps.relogio,
+      listar_gpus: deps.listar_gpus ?? (() => []),
+      gpu_comfyui: deps.gpu_comfyui ?? '0',
+    }),
+    sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, funcao_sintetizar: deps.funcao_sintetizar }),
+    exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
+  }
+}
+
+// Padrão: ffmpeg do app (`probes_reais`), resolvido a cada job.
+function deps_video_efetivas(deps: Partial<DepsVideoKenBurns> | undefined, banco: DatabaseSync): DepsVideoKenBurns {
+  return { ffmpeg_binario: () => probes_reais().ffmpeg_binario(), banco, ...deps }
+}

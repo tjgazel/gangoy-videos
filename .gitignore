@@ -1,0 +1,21 @@
+node_modules/
+out/
+GangoyVideosWorkspace/
+ferramentas/
+*.log
+.DS_Store
+.vite/
+testes/.tmp/
+
+dist/
+
+# Saídas geradas e estado local (não fazem parte do código)
+graphify-out/
+comparacao-voz/
+comparacao-video/
+comparacao-estilo/
+dados/
+.pytest_cache/
+.playwright-mcp/
+torchinductor_tjgazel/
+

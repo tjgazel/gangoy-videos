@@ -1,0 +1,10 @@
+# Tasks
+
+## 1. Edição idempotente do _pth (D-2)
+- [x] 1.1 Teste em `testes/instalar_ferramentas.test.ts` (estender): `editar_pth(diretorio_python, caminho_relativo)` contra um `python311._pth` real em diretório temporário — (a) acrescenta a linha do caminho relativo quando ausente; (b) segunda chamada não altera o arquivo (idempotente, sem duplicar a entrada); (c) sem `_pth` no diretório → `Error` em pt-BR. Rode (falha — função ainda não existe), implemente `editar_pth` exportada em `backend/modulos/instalar_ferramentas.ts`, confira passando. (Cobre o cenário "Repo importável no Python embutido".)
+
+## 2. Wiring na instalação do ComfyUI (D-3, D-4)
+- [x] 2.1 Teste: fake que registra a chamada — `instalar_comfyui` em diretório temporário → `garantir_path_comfyui` é chamado com o destino do ComfyUI; e a implementação real (`deps_reais().garantir_path_comfyui`) omite a edição sem falhar quando a pasta do Python não existe (cenário D-4) e acrescenta a linha quando o Python + `_pth` existem. Acrescente o método `garantir_path_comfyui` à interface `DepsInstalarFerramentas` + implementação real em `deps_reais` (deriva a pasta do Python, calcula `path.relative`, chama `editar_pth`, omite sem Python) e faça `instalar_comfyui` chamá-lo após o `desaninhar`, antes do pip. Atualize o fake `fakes()` e a asserção de chaves de `deps_reais` no teste. Rode (falha), implemente, confira a suíte + typecheck. (Cobre os cenários "Instalar o ComfyUI", "Repo importável no Python embutido" e "Instalação sem Python embutido".)
+
+## 3. Verificação final
+- [x] 3.1 Rode a suíte completa (`npm test`) e o typecheck; verificação na tela: restaure um `python311._pth` real sem o repo, rode a implementação real `deps_reais().garantir_path_comfyui(ferramentas/comfyui)` e confira que a linha relativa é acrescentada e que o Python embutido resolve `import comfy` a partir de `ferramentas/comfyui/`. Limpe os artefatos temporários (`python311._pth.bak`, `comfyui_boot.log`). (Cobre o cenário "Repo importável no Python embutido".)

@@ -1,0 +1,36 @@
+/* Tokens visuais do estúdio (design-estudio). Fonte única dos valores de cor, raio e fonte.
+   Os temas do Vuetify (vuetify.ts) usam as mesmas cores. */
+
+:root {
+  /* Cores de base (tema escuro, padrão) */
+  --cor-fundo: #0E0F13;
+  --cor-superficie: #16181E;
+  --cor-superficie-elevada: #1E2129;
+  --cor-borda: #2A2E38;
+  --cor-primaria: #F5A524;
+  --cor-acento: #22D3EE;
+  --cor-sucesso: #34D399;
+  --cor-aviso: #FBBF24;
+  --cor-erro: #F87171;
+  --cor-texto: #E7E9EE;
+  --cor-texto-secundario: #9AA1AE;
+
+  /* Forma e grade */
+  --raio: 10px;
+  --grade: 4px;
+
+  /* Tipografia: fontes empacotadas em main.ts (sem CDN, funciona offline) */
+  --fonte-texto: 'Inter Variable', 'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --fonte-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+}
+
+body {
+  font-family: var(--fonte-texto);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+}
+
+/* Seeds de cena e caminhos de arquivo. */
+.mono {
+  font-family: var(--fonte-mono);
+}

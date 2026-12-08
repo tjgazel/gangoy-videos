@@ -1,0 +1,87 @@
+// Exclusão de projeto: o DELETE apaga também a pasta `projetos/<alias>` do workspace.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { definir_config } from '../backend/banco'
+import { CHAVE_CAMINHO } from '../backend/modulos/workspace'
+
+const TOKEN = 'token-de-teste'
+let dir: string
+let workspace: string
+let inst: InstanciaServidor
+let base: string
+
+beforeEach(async () => {
+  dir = mkdtempSync(path.join(tmpdir(), 'gangoy-excluir-'))
+  workspace = path.join(dir, 'ws')
+  mkdirSync(workspace)
+  inst = criar_servidor({
+    caminho_banco: path.join(dir, 'gangoy.sqlite'),
+    porta: 0,
+    url_ollama: 'http://127.0.0.1:1',
+    url_comfyui: 'http://127.0.0.1:1',
+    seguranca: { token: TOKEN, origens: [] },
+  })
+  definir_config(inst.banco, CHAVE_CAMINHO, workspace)
+  await inst.iniciar()
+  base = `http://127.0.0.1:${inst.porta}`
+})
+
+afterEach(async () => {
+  await inst?.parar()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+async function criar(titulo: string): Promise<{ id: string; alias: string }> {
+  const res = await fetch(`${base}/api/projetos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
+    body: JSON.stringify({ titulo, modelo: 'm', num_cenas: 2 }),
+  })
+  expect(res.status).toBe(201)
+  return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto
+}
+
+const excluir = (id: string): Promise<Response> =>
+  fetch(`${base}/api/projetos/${id}`, { method: 'DELETE', headers: { 'X-Gangoy-Token': TOKEN } })
+
+describe('DELETE /api/projetos/:id', () => {
+  it('apaga a pasta do projeto e mantém a dos outros', async () => {
+    const a = await criar('Projeto A')
+    const b = await criar('Projeto B')
+    const pasta_a = path.join(workspace, 'projetos', a.alias)
+    const pasta_b = path.join(workspace, 'projetos', b.alias)
+    mkdirSync(path.join(pasta_a, 'cena_1'), { recursive: true })
+    writeFileSync(path.join(pasta_a, 'cena_1', 'imagem.png'), 'x')
+    mkdirSync(pasta_b, { recursive: true })
+
+    expect((await excluir(a.id)).status).toBe(200)
+    expect(existsSync(pasta_a)).toBe(false)
+    expect(existsSync(pasta_b)).toBe(true)
+  })
+
+  it('sem pasta no disco: exclui do banco e responde 200', async () => {
+    const a = await criar('Projeto sem pasta')
+    expect((await excluir(a.id)).status).toBe(200)
+    expect((await excluir(a.id)).status).toBe(404)
+  })
+
+  it('apaga as páginas e os episódios do projeto e mantém os de outro', async () => {
+    const a = await criar('Projeto com páginas')
+    const b = await criar('Projeto vizinho')
+    for (const p of [a, b]) {
+      inst.banco.prepare("INSERT INTO documento_paginas (projeto_id, numero, rotulo, texto) VALUES (?, 1, NULL, 'texto')").run(p.id)
+      inst.banco.prepare("INSERT INTO episodios (projeto_id, numero, titulo, resumo) VALUES (?, 1, 't', 'r')").run(p.id)
+    }
+    const contar = (tabela: string, id: string): number =>
+      (inst.banco.prepare(`SELECT COUNT(*) AS n FROM ${tabela} WHERE projeto_id = ?`).get(id) as { n: number }).n
+
+    expect((await excluir(a.id)).status).toBe(200)
+    expect(contar('documento_paginas', a.id)).toBe(0)
+    expect(contar('episodios', a.id)).toBe(0)
+    expect(contar('documento_paginas', b.id)).toBe(1)
+    expect(contar('episodios', b.id)).toBe(1)
+  })
+})
