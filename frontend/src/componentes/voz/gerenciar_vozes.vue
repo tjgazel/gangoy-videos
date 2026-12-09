@@ -1,15 +1,17 @@
 <script setup lang="ts">
 // vozes-padrao · 4.11 · Modal "Gerenciar vozes" da tela Sistema (spec telas-projeto "Vozes na tela
 // Sistema"): todas as vozes locais, padrão primeiro, com etiqueta, gênero e faixa; ouvir a prévia;
-// excluir com confirmação (voz em uso: o backend recusa e a mensagem aparece); "Restaurar vozes
-// padrão" quando falta alguma. Recarrega a lista depois de excluir ou restaurar e emite
-// `vozes-alteradas` para o pai.
+// renomear no próprio painel (lápis abre o campo na linha; Enter/Salvar grava, Esc/Cancelar desiste;
+// nome repetido: o backend recusa e a mensagem aparece); excluir com confirmação (voz em uso: o
+// backend recusa e a mensagem aparece); "Restaurar vozes padrão" quando falta alguma. Recarrega a
+// lista depois de renomear, excluir ou restaurar e emite `vozes-alteradas` para o pai.
 import { computed, onMounted, ref } from 'vue'
-import { mdiDelete, mdiPlay } from '@mdi/js'
+import { mdiDelete, mdiPencil, mdiPlay } from '@mdi/js'
 import {
   excluir_voz_local,
   listar_vozes_locais,
   obter_vozes_padrao,
+  renomear_voz_local,
   restaurar_vozes_padrao,
   type VozLocalApi,
 } from '../../api'
@@ -81,6 +83,36 @@ async function ouvir(id: string): Promise<void> {
   }
 }
 
+// Renomear: uma linha em edição por vez (abrir outra troca a anterior). Com erro, o campo fica
+// aberto com o texto digitado.
+const editando = ref<string | null>(null)
+const nome_editado = ref('')
+const salvando_nome = ref(false)
+function abrir_renomear(voz: VozSeletor): void {
+  editando.value = voz.id
+  nome_editado.value = voz.nome
+}
+function cancelar_renomear(): void {
+  editando.value = null
+  nome_editado.value = ''
+}
+async function salvar_renomear(): Promise<void> {
+  const id = editando.value
+  if (!id || salvando_nome.value) return
+  salvando_nome.value = true
+  erro.value = ''
+  try {
+    await renomear_voz_local(id.replace(/^voxcpm\//, ''), nome_editado.value)
+    cancelar_renomear()
+    emit('vozes-alteradas')
+    await carregar()
+  } catch (e) {
+    erro.value = mensagem_de(e, 'Não foi possível renomear a voz.')
+  } finally {
+    salvando_nome.value = false
+  }
+}
+
 // Exclusão: a voz escolhida fica aqui até o usuário confirmar ou cancelar.
 const a_excluir = ref<VozSeletor | null>(null)
 const excluindo = ref(false)
@@ -135,7 +167,24 @@ async function restaurar(): Promise<void> {
         </p>
         <v-list v-else density="compact">
           <v-list-item v-for="v in vozes" :key="v.id" data-testid="linha-voz">
-            <v-list-item-title>{{ v.nome }}</v-list-item-title>
+            <div v-if="editando === v.id" class="d-flex align-center ga-1">
+              <v-text-field
+                v-model="nome_editado"
+                density="compact"
+                variant="outlined"
+                hide-details
+                autofocus
+                :aria-label="`Novo nome de ${v.nome}`"
+                data-testid="campo-renomear-voz"
+                @keydown.enter.prevent="salvar_renomear"
+                @keydown.esc.stop.prevent="cancelar_renomear"
+              />
+              <v-btn size="small" variant="tonal" color="primary" :loading="salvando_nome" data-testid="salvar-renomear-voz" @click="salvar_renomear">
+                Salvar
+              </v-btn>
+              <v-btn size="small" variant="text" data-testid="cancelar-renomear-voz" @click="cancelar_renomear">Cancelar</v-btn>
+            </div>
+            <v-list-item-title v-else>{{ v.nome }}</v-list-item-title>
             <template #append>
               <v-chip size="x-small" variant="tonal" class="mr-1" :color="COR_ETIQUETA[etiqueta_voz(v)]" data-testid="origem-voz">
                 {{ etiqueta_voz(v) }}
@@ -156,6 +205,16 @@ async function restaurar(): Promise<void> {
                 @click="ouvir(v.id)"
               >
                 <v-icon :icon="mdiPlay" />
+              </v-btn>
+              <v-btn
+                icon
+                size="small"
+                variant="text"
+                :aria-label="`Renomear ${v.nome}`"
+                data-testid="renomear-voz-gerenciar"
+                @click="abrir_renomear(v)"
+              >
+                <v-icon :icon="mdiPencil" />
               </v-btn>
               <v-btn
                 icon

@@ -2,7 +2,7 @@
 // e "Autorização e exclusão"; design D3). Sem VoxCPM2, rede nem banco real: banco em tmpdir,
 // ffprobe e ffmpeg falsos e injetados.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
@@ -191,5 +191,34 @@ describe('vozes próprias do VoxCPM2', () => {
       erro = e
     }
     expect((erro as ErroOperacional).status).toBe(404)
+  })
+})
+
+// renomear-voz · 1.1 · Nome único de voz (sem diferenciar maiúsculas, acentos de caixa nem espaços das pontas).
+describe('nome único de voz', () => {
+  it('recusa criar uma voz desenhada com nome já usado e mantém uma só', () => {
+    vozes.criar_desenhada({ nome: 'Bruxa má', descricao: 'voz rouca', semente: 1 })
+    let erro: unknown
+    try {
+      vozes.criar_desenhada({ nome: ' bruxa MÁ ', descricao: 'outra voz', semente: 2 })
+    } catch (e) {
+      erro = e
+    }
+    expect(erro).toBeInstanceOf(ErroOperacional)
+    expect((erro as ErroOperacional).status).toBe(409)
+    expect((erro as ErroOperacional).mensagem).toBe('Já existe uma voz chamada bruxa MÁ.')
+    expect(vozes.listar().map((v) => v.nome)).toEqual(['Bruxa má'])
+  })
+
+  it('recusa clonar com nome já usado sem deixar arquivo de referência na pasta de vozes', async () => {
+    await vozes.clonar(dados_clone())
+    const pasta = path.join(workspace, 'vozes')
+    const antes = readdirSync(pasta)
+    const erro = await erro_de(vozes.clonar(dados_clone({ nome: 'VOVÓ LIA ' })))
+    expect(erro.status).toBe(409)
+    expect(erro.mensagem).toBe('Já existe uma voz chamada VOVÓ LIA.')
+    expect(readdirSync(pasta)).toEqual(antes)
+    expect(chamadas_ffmpeg).toHaveLength(1)
+    expect(total()).toBe(1)
   })
 })

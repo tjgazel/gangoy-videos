@@ -73,6 +73,8 @@ export interface VozesLocais {
   criar_desenhada(dados: DadosVozDesenhada): VozLocal
   clonar(dados: DadosVozClonada): Promise<VozLocal>
   excluir(id: string): void
+  // renomear-voz · 1.2 · Troca só o nome (id, tipo, descrição, semente, gênero e faixa ficam).
+  renomear(id: string, nome: string): VozLocal
   // vozes-padrao: cadastra as chaves ainda não semeadas neste workspace e devolve as inseridas.
   semear_padrao(): VozLocal[]
   // Recria as vozes padrão que faltam (mesmo id, descrição e semente) e devolve as recriadas.
@@ -102,9 +104,14 @@ function invalido(mensagem: string, sugestao: string): ErroOperacional {
   return new ErroOperacional(mensagem, sugestao, 400)
 }
 
-function validar_comuns(dados: Comuns): { nome: string; genero: GeneroVoz | null; faixa: FaixaEtariaVoz | null } {
-  const nome = String(dados.nome ?? '').trim()
+function validar_nome(bruto: unknown): string {
+  const nome = String(bruto ?? '').trim()
   if (!nome) throw invalido('Informe o nome da voz.', 'Dê um nome para reconhecer a voz no seletor.')
+  return nome
+}
+
+function validar_comuns(dados: Comuns): { nome: string; genero: GeneroVoz | null; faixa: FaixaEtariaVoz | null } {
+  const nome = validar_nome(dados.nome)
   const genero = dados.genero ?? null
   if (genero !== null && genero !== 'feminino' && genero !== 'masculino') {
     throw invalido('Gênero da voz inválido.', 'Use "feminino" ou "masculino", ou deixe em branco.')
@@ -189,9 +196,34 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
     ]
   }
 
+  // renomear-voz · 1.1 · Nome único: compara em JS (o lower do SQLite não trata acentos),
+  // sem diferenciar maiúsculas nem espaços das pontas.
+  const chave_nome = (nome: string): string => nome.trim().toLocaleLowerCase('pt-BR')
+
+  const nome_ocupado = (nome: string, id_ignorado?: string): boolean => {
+    const alvo = chave_nome(nome)
+    const linhas = banco.prepare('SELECT id, nome FROM vozes_locais').all() as { id: string; nome: string }[]
+    return linhas.some((l) => l.id !== id_ignorado && chave_nome(l.nome) === alvo)
+  }
+
+  const assegurar_nome_livre = (nome: string, id_ignorado?: string): void => {
+    if (nome_ocupado(nome, id_ignorado)) {
+      throw new ErroOperacional(`Já existe uma voz chamada ${nome.trim()}.`, 'Escolha outro nome para a voz.', 409)
+    }
+  }
+
+  // Semear e restaurar nunca falham por nome ocupado: "<nome> (padrão)", "(padrão 2)", ...
+  const nome_livre_padrao = (nome: string, id: string): string => {
+    if (!nome_ocupado(nome, id)) return nome
+    for (let n = 1; ; n++) {
+      const candidato = n === 1 ? `${nome} (padrão)` : `${nome} (padrão ${n})`
+      if (!nome_ocupado(candidato, id)) return candidato
+    }
+  }
+
   const inserir_padrao = (v: VozPadrao): VozLocal =>
     inserir({
-      id: id_voz_padrao(v.chave), nome: v.nome, tipo: 'desenhada', descricao: v.descricao, semente: v.semente,
+      id: id_voz_padrao(v.chave), nome: nome_livre_padrao(v.nome, id_voz_padrao(v.chave)), tipo: 'desenhada', descricao: v.descricao, semente: v.semente,
       arquivo_referencia: null, transcricao_referencia: null, genero: v.genero, faixa_etaria: v.faixa_etaria,
       autorizacao_em: null, criada_em: agora(),
     })
@@ -244,6 +276,7 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
 
     criar_desenhada(dados) {
       const { nome, genero, faixa } = validar_comuns(dados)
+      assegurar_nome_livre(nome)
       const descricao = String(dados.descricao ?? '').trim()
       if (!descricao) throw invalido('Descreva a voz desenhada.', 'Escreva como a voz soa (timbre, ritmo, idade).')
       if (!Number.isSafeInteger(dados.semente) || dados.semente < 0) {
@@ -258,6 +291,7 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
 
     async clonar(dados) {
       const { nome, genero, faixa } = validar_comuns(dados)
+      assegurar_nome_livre(nome)
       if (dados.autorizacao !== true) {
         throw invalido(
           `Confirme "${TEXTO_AUTORIZACAO}" para clonar a voz.`,
@@ -290,6 +324,15 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
         rmSync(destino, { force: true })
         throw erro
       }
+    },
+
+    // Ordem: nome vazio (400), voz inexistente (404), nome de outra voz (409).
+    renomear(id, nome_bruto) {
+      const nome = validar_nome(nome_bruto)
+      if (!obter(id)) throw new ErroOperacional('Voz não encontrada.', 'Atualize a lista de vozes.', 404)
+      assegurar_nome_livre(nome, id)
+      banco.prepare('UPDATE vozes_locais SET nome = ? WHERE id = ?').run(nome, id)
+      return obter(id)!
     },
 
     excluir(id) {

@@ -87,4 +87,16 @@ describe('vozes padrão', () => {
     const lista = vozes.listar()
     expect(lista[14]).toMatchObject({ nome: 'Aaa minha', padrao: false })
   })
+
+  // renomear-voz · 1.1 · Restaurar nunca falha por nome ocupado: usa "<nome> (padrão)", "(padrão 2)"...
+  it('restaurar uma padrão cujo nome foi ocupado usa "<nome> (padrão)" e mantém o id', () => {
+    vozes.semear_padrao()
+    vozes.excluir('padrao-narrador_m')
+    vozes.criar_desenhada({ nome: 'Narrador', descricao: 'minha voz de narrador', semente: 3 })
+    const restauradas = vozes.restaurar_padrao()
+    expect(restauradas.map((v) => [v.id, v.nome])).toEqual([['padrao-narrador_m', 'Narrador (padrão)']])
+    vozes.excluir('padrao-narrador_m')
+    vozes.criar_desenhada({ nome: 'narrador (PADRÃO)', descricao: 'outra', semente: 4 })
+    expect(vozes.restaurar_padrao().map((v) => v.nome)).toEqual(['Narrador (padrão 2)'])
+  })
 })

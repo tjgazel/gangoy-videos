@@ -204,6 +204,13 @@ export function registrar_rotas_vozes_locais(app: Express, ctx: ContextoRotasVoz
     }
   })
 
+  // renomear-voz · 1.2 · Só `nome` do corpo vale; os demais campos são ignorados.
+  app.patch('/api/vozes-locais/:id', (req, res) => {
+    const b = (req.body ?? {}) as Record<string, unknown>
+    const corpo: RespostaVozLocal = { voz: ctx.vozes().renomear(req.params.id, String(b.nome ?? '')) }
+    res.json(corpo)
+  })
+
   app.delete('/api/vozes-locais/:id', (req, res) => {
     ctx.vozes().excluir(req.params.id)
     res.status(204).end()

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { criar_vozes_locais } from '../backend/modulos/vozes_locais'
 import type { PedidoMotor } from '../backend/modulos/motor_voxcpm'
 import type { FuncaoChatOllama } from '../backend/modulos/enredo'
 import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
@@ -347,6 +348,77 @@ describe('rotas de vozes próprias', () => {
     const corpo = (await r.json()) as { erro: string; usos: string[] }
     expect(corpo.erro).toContain('está em uso')
     expect(corpo.usos).toEqual(['narrador do projeto "Projeto Narrado"'])
+  })
+
+  // renomear-voz · 1.2 · PATCH /api/vozes-locais/:id: só o nome muda.
+  describe('PATCH renomear', () => {
+    const patch = (id: string, corpo: unknown) =>
+      fetch(`${baseA}/api/vozes-locais/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+    const listar = async () => ((await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais).vozes
+    const criar = async (nome: string, semente = 5) => {
+      const r = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome, descricao: `voz de ${nome}`, semente }))
+      expect(r.status).toBe(201)
+      return ((await r.json()) as RespostaVozLocal).voz
+    }
+
+    beforeAll(async () => {
+      // As vozes padrão (inclusive "Narradora") passam a existir no workspace A.
+      expect((await fetch(`${baseA}/api/vozes-locais/padrao/restaurar`, { method: 'POST' })).status).toBe(200)
+    })
+
+    it('renomeia voz desenhada usada por personagem: 200, só o nome muda e o personagem segue com voxcpm/<id>', async () => {
+      const voz = await criar('Feiticeira', 77)
+      const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Bruxa', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5 }))
+      const { projeto } = (await p.json()) as { projeto: { id: string } }
+      instA!.banco
+        .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, criado_em, voz) VALUES ('pers-bruxa', ?, 'Bruxa', 'd', 's', 1, ?)")
+        .run(projeto.id, voz.voz_id)
+      const r = await patch(voz.id, { nome: '  Bruxa da floresta  ', descricao: 'ignorada', semente: 1 })
+      expect(r.status).toBe(200)
+      const { voz: nova } = (await r.json()) as RespostaVozLocal
+      expect(nova).toEqual({ ...voz, nome: 'Bruxa da floresta' })
+      const pers = instA!.banco.prepare("SELECT voz FROM personagens WHERE id = 'pers-bruxa'").get() as { voz: string }
+      expect(pers.voz).toBe(`voxcpm/${voz.id}`)
+    })
+
+    it('nome em branco: 400 em pt-BR e o nome antigo fica', async () => {
+      const voz = await criar('Nome firme')
+      const r = await patch(voz.id, { nome: '   ' })
+      expect(r.status).toBe(400)
+      expect(((await r.json()) as { erro: string }).erro).toBe('Informe o nome da voz.')
+      expect((await listar()).find((v) => v.id === voz.id)?.nome).toBe('Nome firme')
+    })
+
+    it('id inexistente: 404', async () => {
+      const r = await patch('nao-existe', { nome: 'Qualquer' })
+      expect(r.status).toBe(404)
+      expect(((await r.json()) as { erro: string }).erro).toBe('Voz não encontrada.')
+    })
+
+    it('voz padrão renomeada continua com o nome após semear e restaurar, sem duplicar', async () => {
+      const r = await patch('padrao-adulto_m1', { nome: 'Pastor' })
+      expect(r.status).toBe(200)
+      const antes = (await listar()).length
+      const vozes = criar_vozes_locais({ banco: instA!.banco, workspace: wsA, ffprobe: async () => 10, ffmpeg: ffmpeg_falso })
+      vozes.semear_padrao()
+      expect((await fetch(`${baseA}/api/vozes-locais/padrao/restaurar`, { method: 'POST' })).status).toBe(200)
+      const depois = await listar()
+      expect(depois.length).toBe(antes)
+      expect(depois.filter((v) => v.id === 'padrao-adulto_m1').map((v) => v.nome)).toEqual(['Pastor'])
+      expect(depois.filter((v) => v.nome === 'Homem confiante' || v.nome.startsWith('Homem confiante ('))).toEqual([])
+    })
+
+    it('nome de outra voz: 409 e o nome antigo fica; só mudar maiúsculas da própria voz: 200', async () => {
+      const lara = await criar('Lara')
+      expect((await listar()).some((v) => v.nome === 'Narradora')).toBe(true)
+      const r = await patch(lara.id, { nome: 'Narradora' })
+      expect(r.status).toBe(409)
+      expect(((await r.json()) as { erro: string }).erro).toBe('Já existe uma voz chamada Narradora.')
+      expect((await listar()).find((v) => v.id === lara.id)?.nome).toBe('Lara')
+      const r2 = await patch(lara.id, { nome: 'LARA' })
+      expect(r2.status).toBe(200)
+      expect(((await r2.json()) as RespostaVozLocal).voz.nome).toBe('LARA')
+    })
   })
 
   it('parar() encerra o motor', async () => {

@@ -446,6 +446,16 @@ export async function excluir_voz_local(id: string): Promise<void> {
   await request(`/api/vozes-locais/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+// renomear-voz · 2.1 · PATCH { nome } → { voz }. Nome vazio: 400; repetido: 409 (ErroApi com a mensagem).
+export async function renomear_voz_local(id: string, nome: string): Promise<VozLocalApi> {
+  const { voz } = await request<RespostaVozLocal>(`/api/vozes-locais/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome }),
+  });
+  return voz;
+}
+
 // vozes-padrao · 4.5 · Vozes padrão: quantas faltam e o estado do aviso de boas-vindas.
 export type { RespostaVozesPadrao };
 export async function obter_vozes_padrao(): Promise<RespostaVozesPadrao> {
