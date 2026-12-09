@@ -3,7 +3,11 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
 // Dois projetos: 'node' (lógica de backend) e 'ui' (componentes Vue em happy-dom).
-const alias = { '@compartilhado': path.resolve(__dirname, 'compartilhado') }
+// '@' → frontend/src (mesmo alias do renderer no electron.vite.config.ts; usado pelo kit shadcn-vue).
+const alias = {
+  '@compartilhado': path.resolve(__dirname, 'compartilhado'),
+  '@': path.resolve(__dirname, 'frontend/src'),
+}
 
 export default defineConfig({
   resolve: { alias },

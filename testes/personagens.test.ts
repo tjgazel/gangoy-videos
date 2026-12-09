@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { computar_seed } from '../backend/modulos/personagens'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -31,7 +32,7 @@ async function criar_projeto(titulo = 'Projeto teste'): Promise<string> {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo: 'llama3:8b' }),
+    body: JSON.stringify({ titulo, modelo: 'llama3:8b', canal_id: await canal_padrao(base) }),
   })
   expect(res.status, 'criar_projeto: POST /api/projetos deve devolver 201').toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string } }

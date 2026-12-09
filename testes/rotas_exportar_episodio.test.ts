@@ -8,6 +8,7 @@ import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { listar_jobs } from '../backend/modulos/fila_jobs'
 import { pasta_cena, pasta_projeto } from '../backend/caminhos'
 import type { EstadoMontagem } from '../compartilhado/contratos/montagem'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir: string
 let workspace: string
@@ -48,7 +49,7 @@ async function criar_projeto(episodios: number[]): Promise<{ id: string; alias: 
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Episódios', modelo: 'm', num_cenas: episodios.length }),
+    body: JSON.stringify({ titulo: 'Projeto Episódios', modelo: 'm', num_cenas: episodios.length, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }

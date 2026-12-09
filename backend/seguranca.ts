@@ -20,10 +20,12 @@ function tokens_iguais(recebido: string, esperado: string): boolean {
 
 // estudar-referencias · 4.2 · Os quadros da ficha também vão em <img>, que não manda header.
 const RE_QUADRO_REFERENCIA = /^\/api\/referencias\/[^/]+\/quadros\/[^/]+\/[^/]+$/
+// estudio-base · 4.1 · O logo do canal também é mostrado em <img>.
+const RE_LOGO_CANAL = /^\/api\/canais\/[^/]+\/logo$/
 
 function aceita_token_na_query(req: Request): boolean {
   if (req.method !== 'GET') return false
-  return req.path === '/api/eventos' || req.path.startsWith('/api/midia/') || RE_QUADRO_REFERENCIA.test(req.path)
+  return req.path === '/api/eventos' || req.path.startsWith('/api/midia/') || RE_QUADRO_REFERENCIA.test(req.path) || RE_LOGO_CANAL.test(req.path)
 }
 
 function extrair_token(req: Request): string | null {

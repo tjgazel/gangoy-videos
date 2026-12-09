@@ -1209,3 +1209,95 @@ export async function extrair_fatos(id: string): Promise<{ jobs: Array<{ id: str
     { method: 'POST' },
   );
 }
+
+// estudio-base · 4.1 · D9 · Canais: cadastro, marca (logo) e referências vinculadas.
+import type { Canal, CanalDetalhado, CanalNaLista, IdiomaCanal, MarcaCanal } from '@compartilhado/contratos/canal';
+export type { Canal, CanalDetalhado, CanalNaLista, IdiomaCanal, MarcaCanal, ReferenciaDoCanal } from '@compartilhado/contratos/canal';
+
+export interface DadosCanal {
+  nome?: string;
+  publico?: string;
+  feito_para_criancas?: boolean;
+  idioma?: IdiomaCanal;
+  marca?: Partial<Omit<MarcaCanal, 'logo'>>;
+}
+
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+function caminho_canal(id: string): string {
+  return `/api/canais/${encodeURIComponent(id)}`;
+}
+
+// GET /api/canais → { canais }
+export async function listar_canais(): Promise<CanalNaLista[]> {
+  const r = await request<{ canais: CanalNaLista[] }>('/api/canais');
+  return r.canais;
+}
+
+// GET /api/canais/:id → { canal } (com as referências vinculadas)
+export async function ler_canal(id: string): Promise<CanalDetalhado> {
+  const r = await request<{ canal: CanalDetalhado }>(caminho_canal(id));
+  return r.canal;
+}
+
+// POST /api/canais → 201 { canal }
+export async function criar_canal(dados: DadosCanal & { nome: string }): Promise<Canal> {
+  const r = await request<{ canal: Canal }>('/api/canais', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(dados),
+  });
+  return r.canal;
+}
+
+// PUT /api/canais/:id → { canal }
+export async function editar_canal(id: string, dados: DadosCanal): Promise<Canal> {
+  const r = await request<{ canal: Canal }>(caminho_canal(id), {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(dados),
+  });
+  return r.canal;
+}
+
+// DELETE /api/canais/:id → 204
+export async function excluir_canal(id: string): Promise<void> {
+  await request<void>(caminho_canal(id), { method: 'DELETE' });
+}
+
+// PUT /api/canais/:id/logo com os bytes do arquivo (D7: PNG, JPEG ou WebP até 2 MB) → { canal }
+export async function enviar_logo(id: string, arquivo: Blob | File): Promise<Canal> {
+  const r = await request<{ canal: Canal }>(`${caminho_canal(id)}/logo`, {
+    method: 'PUT',
+    headers: { 'Content-Type': arquivo.type || 'application/octet-stream' },
+    body: arquivo,
+  });
+  return r.canal;
+}
+
+// GET /api/canais/:id/logo para <img>: `versao` (ex.: `atualizado_em`) fura o cache; o token vai em
+// `?t=` porque <img> não manda header (mesmo padrão de `url_midia`).
+export function url_logo(id: string, versao?: number | string | null): string {
+  const base = `${API_BASE}${caminho_canal(id)}/logo`;
+  const token = obter_token();
+  const query = [versao === undefined || versao === null ? '' : `v=${versao}`, token ? `t=${encodeURIComponent(token)}` : '']
+    .filter(Boolean)
+    .join('&');
+  return query ? `${base}?${query}` : base;
+}
+
+// PUT /api/canais/:id/referencias { ids } → { canal }
+export async function vincular_referencias(id: string, ids: string[]): Promise<CanalDetalhado> {
+  const r = await request<{ canal: CanalDetalhado }>(`${caminho_canal(id)}/referencias`, {
+    method: 'PUT',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ ids }),
+  });
+  return r.canal;
+}
+
+// GET /api/canais/:id/series → { series }
+export async function listar_series(canal_id: string): Promise<Projeto[]> {
+  const r = await request<{ series: Projeto[] }>(`${caminho_canal(canal_id)}/series`);
+  return r.series;
+}

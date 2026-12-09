@@ -7,6 +7,7 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -35,6 +36,7 @@ let base: string
 const corpo = { titulo: 'Projeto Doc', modelo: 'm', num_cenas: 2 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
+  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }
   return fetch(`${base}${url}`, {
     method: metodo,
     headers: { 'Content-Type': 'application/json' },

@@ -30,6 +30,9 @@ export const esquema_projeto_resposta = z
     documento_pagina_fim: z.number().nullable(),
     alias: z.string(),
     enredo: z.string().nullable(),
+    // estudio-base · 1.5 · canal da série (null em projeto antigo sem canal) e o nome dele (LEFT JOIN).
+    canal_id: z.string().nullable(),
+    canal_nome: z.string().nullable(),
     criado_em: z.number(),
     atualizado_em: z.number(),
   })

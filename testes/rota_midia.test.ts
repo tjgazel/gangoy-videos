@@ -8,6 +8,7 @@ import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { pasta_cena, pasta_projeto } from '../backend/caminhos'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -59,7 +60,7 @@ beforeAll(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Midia', modelo: 'qwen3.8:27b', num_cenas: 2, duracao_cena_s: 5 }),
+    body: JSON.stringify({ titulo: 'Midia', modelo: 'qwen3.8:27b', num_cenas: 2, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string; alias: string } }

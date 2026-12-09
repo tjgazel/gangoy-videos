@@ -10,11 +10,15 @@ import { VISUAIS } from './visuais'
 import { obter_modelo } from './catalogo_modelos'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 import { assegurar_voz_narrador_livre } from './personagens'
+import { ErroOperacional } from './erros'
 
 // Entrada de criar/atualizar: `modo_video` é opcional aqui (a API sempre o preenche pelo default do
 // contrato); ausente = 'ken_burns' na criação e preserva o atual na atualização.
 export type ProjetoEntrada = Omit<ProjetoCriacao, 'modo_video' | 'modelo_movimento' | 'fallback_ken_burns'> &
-  Partial<Pick<ProjetoCriacao, 'modo_video' | 'modelo_movimento' | 'fallback_ken_burns'>>
+  Partial<Pick<ProjetoCriacao, 'modo_video' | 'modelo_movimento' | 'fallback_ken_burns'>> & {
+    // estudio-base · 1.5 · D8 · opcional no módulo (a rota o exige); só vale na criação.
+    canal_id?: string
+  }
 
 // resumo-fiel-documento · 1.2 · D1 · valores aceitos (o contrato Zod valida a entrada).
 export type ModoDocumento = 'integral' | 'resumo' | 'inspiracao'
@@ -36,6 +40,9 @@ export interface Projeto extends Omit<ProjetoCriacao, 'max_min_episodio' | 'modo
   alias: string
   enredo: string | null
   checkpoint: string | null
+  // estudio-base · 1.5 · canal da série (null em projeto sem canal) e o nome dele (LEFT JOIN canais).
+  canal_id: string | null
+  canal_nome: string | null
   criado_em: number
   atualizado_em: number
 }
@@ -97,6 +104,8 @@ function mapear(linha: Record<string, unknown>): Projeto {
     documento_pagina_inicio: (linha.documento_pagina_inicio ?? null) as number | null,
     documento_pagina_fim: (linha.documento_pagina_fim ?? null) as number | null,
     visual: (linha.visual ?? null) as string | null,
+    canal_id: (linha.canal_id ?? null) as string | null,
+    canal_nome: (linha.canal_nome ?? null) as string | null,
     criado_em: linha.criado_em as number,
     atualizado_em: linha.atualizado_em as number,
   }
@@ -120,11 +129,15 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
   const alias = gerar_alias(dados.titulo, banco)
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
   const visual = dados.visual ?? null
+  const canal_id = dados.canal_id ?? null
+  if (canal_id !== null && !banco.prepare('SELECT 1 FROM canais WHERE id = ?').get(canal_id)) {
+    throw new ErroOperacional('Canal não encontrado.', 'Verifique o ID do canal.', 404)
+  }
   banco.prepare(`
     INSERT INTO projetos
       (id, titulo, descricao, modelo, estilo, resolucao, duracao_cena_s, num_cenas,
-       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, criado_em, atualizado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, canal_id, criado_em, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     dados.titulo,
@@ -145,6 +158,7 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
     dados.modo_documento ?? 'resumo',
     dados.nivel_resumo ?? 'equilibrado',
     visual,
+    canal_id,
     agora,
     agora,
   )
@@ -153,17 +167,24 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
   return resultado
 }
 
+// estudio-base · 1.5 · Leitura com o nome do canal (LEFT JOIN: projeto sem canal traz null).
+const SELECT_PROJETO = `
+  SELECT p.*, length(p.documento_historia) AS documento_caracteres, c.nome AS canal_nome
+  FROM projetos p LEFT JOIN canais c ON c.id = p.canal_id`
+
 export function obter_projeto(banco: DatabaseSync, id: string): Projeto | null {
   const linha = banco
-    .prepare('SELECT *, length(documento_historia) AS documento_caracteres FROM projetos WHERE id = ?')
+    .prepare(`${SELECT_PROJETO} WHERE p.id = ?`)
     .get(id) as Record<string, unknown> | undefined
   return linha ? mapear(linha) : null
 }
 
-export function listar_projetos(banco: DatabaseSync): Projeto[] {
-  const linhas = banco
-    .prepare('SELECT *, length(documento_historia) AS documento_caracteres FROM projetos ORDER BY criado_em DESC')
-    .all() as Array<Record<string, unknown>>
+// `canal_id` presente = só as séries desse canal (GET /api/projetos?canal=<id>).
+export function listar_projetos(banco: DatabaseSync, canal_id?: string): Projeto[] {
+  const linhas = (canal_id === undefined
+    ? banco.prepare(`${SELECT_PROJETO} ORDER BY p.criado_em DESC`).all()
+    : banco.prepare(`${SELECT_PROJETO} WHERE p.canal_id = ? ORDER BY p.criado_em DESC`).all(canal_id)
+  ) as Array<Record<string, unknown>>
   return linhas.map(mapear)
 }
 

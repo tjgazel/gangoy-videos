@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { pasta_cena, pasta_projeto } from '../backend/caminhos'
 import { montar_prompt_memoria, texto_das_cenas } from '../backend/modulos/memoria_episodio'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let ollama: Server
@@ -57,7 +58,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Memória', modelo: 'm', num_cenas: 6 }),
+    body: JSON.stringify({ titulo: 'Projeto Memória', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id

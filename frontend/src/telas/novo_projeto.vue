@@ -1,92 +1,121 @@
 <!-- projetos-e-cast · 4.4 · Tela "Novo projeto": wizard de 2 passos (Ideia e Técnica). Ao criar:
      projeto → personagens-semente (só o nome) → enredo enfileirado → etapa Roteiro, onde a geração
      aparece ao vivo. Se as sementes ou o enredo falharem depois de criar o projeto, navega mesmo assim
-     para o Roteiro, onde há "Gerar de novo". -->
+     para o Roteiro, onde há "Gerar de novo".
+     estudio-base · 4.5 · D9 · vive em /canais/:id/series/nova: lê o canal da rota, mostra o nome no topo e
+     cria a série com o `canal_id`; canal inexistente mostra a mensagem e o link para /canais. -->
 <template>
   <v-container class="pb-16" max-width="760" data-testid="tela-novo-projeto">
-    <v-btn variant="text" to="/projetos" class="mb-2" data-testid="btn-voltar">
-      <v-icon :icon="mdiArrowLeft" size="16" class="me-1" />
-      Voltar
-    </v-btn>
+    <v-alert v-if="canal_inexistente" type="error" variant="tonal" data-testid="canal-inexistente">
+      Canal não encontrado.
+      <v-btn variant="text" to="/canais" class="ms-2" data-testid="link-canais">Voltar aos canais</v-btn>
+    </v-alert>
 
-    <h1 class="text-h4 mb-6">Novo projeto</h1>
+    <template v-else>
+      <v-btn variant="text" :to="`/canais/${canal_id}/series`" class="mb-2" data-testid="btn-voltar">
+        <v-icon :icon="mdiArrowLeft" size="16" class="me-1" />
+        Voltar
+      </v-btn>
 
-    <v-stepper v-model="passo" flat border hide-actions alt-labels data-testid="wizard-novo-projeto">
-      <v-stepper-header>
-        <v-stepper-item :value="1" title="Ideia" :complete="passo > 1" :color="'primary'" />
-        <v-divider />
-        <v-stepper-item :value="2" title="Técnica" :color="'primary'" />
-      </v-stepper-header>
+      <h1 class="text-h4 mb-6">{{ canal ? `Nova série em ${canal.nome}` : 'Nova série' }}</h1>
 
-      <v-stepper-window>
-        <v-stepper-window-item :value="1">
-          <passo-ideia v-model="ideia" :minutos="tecnica.max_min_episodio" @valido="ideia_valida = $event" />
-        </v-stepper-window-item>
-        <v-stepper-window-item :value="2">
-          <passo-tecnica
-            v-model="tecnica"
-            :modo-voz="modo_voz"
-            @update:modo-voz="modo_voz_escolhido = $event"
-            @valido="tecnica_valida = $event"
-          />
-        </v-stepper-window-item>
-      </v-stepper-window>
+      <v-stepper v-model="passo" flat border hide-actions alt-labels data-testid="wizard-novo-projeto">
+        <v-stepper-header>
+          <v-stepper-item :value="1" title="Ideia" :complete="passo > 1" :color="'primary'" />
+          <v-divider />
+          <v-stepper-item :value="2" title="Técnica" :color="'primary'" />
+        </v-stepper-header>
 
-      <v-alert
-        v-if="erro"
-        type="error"
-        variant="tonal"
-        density="compact"
-        class="mx-6 mb-4"
-        data-testid="alerta-erro"
-      >
-        {{ erro }}
-      </v-alert>
+        <v-stepper-window>
+          <v-stepper-window-item :value="1">
+            <passo-ideia v-model="ideia" :minutos="tecnica.max_min_episodio" @valido="ideia_valida = $event" />
+          </v-stepper-window-item>
+          <v-stepper-window-item :value="2">
+            <passo-tecnica
+              v-model="tecnica"
+              :modo-voz="modo_voz"
+              @update:modo-voz="modo_voz_escolhido = $event"
+              @valido="tecnica_valida = $event"
+            />
+          </v-stepper-window-item>
+        </v-stepper-window>
 
-      <div class="d-flex justify-space-between pa-6 pt-2">
-        <v-btn
-          v-if="passo === 2"
-          variant="text"
-          :disabled="enviando"
-          data-testid="btn-passo-anterior"
-          @click="passo = 1"
+        <v-alert
+          v-if="erro"
+          type="error"
+          variant="tonal"
+          density="compact"
+          class="mx-6 mb-4"
+          data-testid="alerta-erro"
         >
-          Voltar ao passo Ideia
-        </v-btn>
-        <v-spacer />
-        <v-btn
-          v-if="passo === 1"
-          color="primary"
-          :disabled="!ideia_valida"
-          data-testid="btn-continuar"
-          @click="passo = 2"
-        >
-          Continuar
-        </v-btn>
-        <v-btn
-          v-else
-          color="primary"
-          :loading="enviando"
-          :disabled="enviando || !ideia_valida || !tecnica_valida"
-          data-testid="btn-criar"
-          @click="submeter"
-        >
-          Criar
-        </v-btn>
-      </div>
-    </v-stepper>
+          {{ erro }}
+        </v-alert>
+
+        <div class="d-flex justify-space-between pa-6 pt-2">
+          <v-btn
+            v-if="passo === 2"
+            variant="text"
+            :disabled="enviando"
+            data-testid="btn-passo-anterior"
+            @click="passo = 1"
+          >
+            Voltar ao passo Ideia
+          </v-btn>
+          <v-spacer />
+          <v-btn
+            v-if="passo === 1"
+            color="primary"
+            :disabled="!ideia_valida"
+            data-testid="btn-continuar"
+            @click="passo = 2"
+          >
+            Continuar
+          </v-btn>
+          <v-btn
+            v-else
+            color="primary"
+            :loading="enviando"
+            :disabled="enviando || !ideia_valida || !tecnica_valida"
+            data-testid="btn-criar"
+            @click="submeter"
+          >
+            Criar
+          </v-btn>
+        </div>
+      </v-stepper>
+    </template>
   </v-container>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { mdiArrowLeft } from '@mdi/js'
 import { criar_projeto, criar_personagem, enviar_documento, gerar_enredo } from '../api'
 import PassoIdeia from '../componentes/projeto/passo_ideia.vue'
 import PassoTecnica from '../componentes/projeto/passo_tecnica.vue'
+import { useCanaisStore } from '../stores/canais'
 
 const router = useRouter()
+const route = useRoute()
+const canais = useCanaisStore()
+
+// Canal da rota: carregado pela store (o topo usa o mesmo `canais.atual` para a migalha).
+const canal_id = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
+const canal = computed(() => (canais.atual?.id === canal_id.value ? canais.atual : null))
+const canal_lido = ref(false)
+const canal_inexistente = computed(() => canal_lido.value && !canal.value)
+watch(
+  canal_id,
+  async (id) => {
+    if (!id) return
+    canal_lido.value = false
+    if (canais.atual?.id !== id) await canais.abrir(id)
+    if (id === canal_id.value) canal_lido.value = true
+  },
+  { immediate: true },
+)
+
 const passo = ref(1)
 const enviando = ref(false)
 const erro = ref<string | null>(null)
@@ -121,13 +150,14 @@ const ideia_valida = ref(false)
 const tecnica_valida = ref(false)
 
 async function submeter(): Promise<void> {
-  if (enviando.value) return
+  if (enviando.value || !canal.value) return
   erro.value = null
   enviando.value = true
   let id: string
   try {
     // Sem `num_cenas` nem `duracao_cena_s`: o modelo decide a estrutura (D-1).
     const projeto = await criar_projeto({
+      canal_id: canal_id.value,
       titulo: ideia.value.titulo.trim(),
       descricao: ideia.value.lore.trim(),
       modelo: tecnica.value.modelo,

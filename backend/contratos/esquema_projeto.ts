@@ -45,6 +45,20 @@ export const esquema_projeto = z
 
 export type ProjetoCriacao = z.infer<typeof esquema_projeto>
 
+// Edição (PUT): o esquema base, sem `canal_id`; por ser `.strict()`, mandar `canal_id` dá 400
+// (estudio-base · 1.5: o PUT não troca o canal da série).
 export function validar_projeto(json: unknown): ResultadoValidacao<ProjetoCriacao> {
   return validar(esquema_projeto, json)
+}
+
+// estudio-base · 1.5 · D8 · Criação (POST): a série nasce num canal, então `canal_id` é obrigatório
+// aqui no contrato da rota (o módulo `criar_projeto` o aceita opcional).
+export const esquema_projeto_criacao = esquema_projeto.extend({
+  canal_id: z.string().min(1),
+}).strict()
+
+export type ProjetoCriacaoComCanal = z.infer<typeof esquema_projeto_criacao>
+
+export function validar_projeto_criacao(json: unknown): ResultadoValidacao<ProjetoCriacaoComCanal> {
+  return validar(esquema_projeto_criacao, json)
 }

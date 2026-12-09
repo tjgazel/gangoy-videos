@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   MAX_SELECAO,
   MIN_SELECAO,
+  type CanalDaReferencia,
   PADRAO_OUTLIERS,
   PADRAO_RECENTES,
   type EstadoReferencia,
@@ -155,6 +156,11 @@ export function criar_referencias(deps: DepsReferencias): Referencias {
     (banco.prepare('SELECT * FROM referencias_videos WHERE referencia_id = ? ORDER BY rowid').all(id) as unknown as LinhaVideo[])
       .map(para_video)
 
+  const canais_de = (id: string): CanalDaReferencia[] =>
+    (banco.prepare(`SELECT c.id, c.nome FROM canal_referencias cr JOIN canais c ON c.id = cr.canal_id
+                    WHERE cr.referencia_id = ? ORDER BY c.nome`).all(id) as unknown as CanalDaReferencia[])
+      .map((c) => ({ id: c.id, nome: c.nome }))
+
   const para_ref = (l: LinhaRef): Referencia => ({
     id: l.id,
     tipo: l.tipo,
@@ -167,6 +173,7 @@ export function criar_referencias(deps: DepsReferencias): Referencias {
     criada_em: Number(l.criada_em),
     atualizada_em: Number(l.atualizada_em),
     videos: videos_de(l.id),
+    canais: canais_de(l.id),
   })
 
   const obter = (id: string): Referencia | null => {

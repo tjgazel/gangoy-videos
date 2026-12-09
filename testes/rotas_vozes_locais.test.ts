@@ -22,6 +22,7 @@ import type {
   RespostaPreviaVozLocal,
   RespostaVozLocal,
 } from '../compartilhado/contratos/vozes_locais'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const WAV_FALSO = Buffer.from('RIFF-wav-falso-do-motor')
 
@@ -339,7 +340,7 @@ describe('rotas de vozes próprias', () => {
   it('DELETE de voz em uso: 409 em pt-BR citando o projeto, com a lista de usos', async () => {
     const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Em uso', descricao: 'voz do narrador', semente: 11 }))
     const { voz } = (await criada.json()) as RespostaVozLocal
-    const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Narrado', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5 }))
+    const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Narrado', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }))
     expect(p.status).toBe(201)
     const { projeto } = (await p.json()) as { projeto: { id: string } }
     instA!.banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run(voz.voz_id, projeto.id)
@@ -368,7 +369,7 @@ describe('rotas de vozes próprias', () => {
 
     it('renomeia voz desenhada usada por personagem: 200, só o nome muda e o personagem segue com voxcpm/<id>', async () => {
       const voz = await criar('Feiticeira', 77)
-      const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Bruxa', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5 }))
+      const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Bruxa', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }))
       const { projeto } = (await p.json()) as { projeto: { id: string } }
       instA!.banco
         .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, criado_em, voz) VALUES ('pers-bruxa', ?, 'Bruxa', 'd', 's', 1, ?)")

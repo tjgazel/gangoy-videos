@@ -85,6 +85,12 @@ export interface Referencia {
   criada_em: number
   atualizada_em: number
   videos: VideoReferencia[]
+  canais: CanalDaReferencia[] // canais que esta referência inspira (estudio-base 4.6)
+}
+
+export interface CanalDaReferencia {
+  id: string
+  nome: string
 }
 
 export interface RespostaReferencia {

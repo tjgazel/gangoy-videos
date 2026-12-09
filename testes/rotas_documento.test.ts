@@ -6,6 +6,7 @@ import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { LIMITE_DOCUMENTO } from '../backend/modulos/documento'
 import { montar_pdf, texto_pagina } from './apoio/montar_pdf'
+import { canal_padrao } from './apoio/canal_padrao'
 
 // O limite do recorte é trocado por um mock do módulo (evita gerar 1 milhão de caracteres).
 const limites = vi.hoisted(() => ({ recorte: 1_000_000 }))
@@ -40,7 +41,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Documento', modelo: 'm', num_cenas: 2 }),
+    body: JSON.stringify({ titulo: 'Projeto Documento', modelo: 'm', num_cenas: 2, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id

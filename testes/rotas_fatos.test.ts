@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { gravar_fatos, type FatoNovo, type Importancia } from '../backend/modulos/fatos_documento'
 import { obter_job } from '../backend/modulos/fila_jobs'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 const CORPO_PROJETO = { titulo: 'Projeto Fatos', modelo: 'm', num_cenas: 6 }
@@ -30,7 +31,7 @@ beforeEach(async () => {
   })
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
-  const res = await req('POST', '/api/projetos', CORPO_PROJETO)
+  const res = await req('POST', '/api/projetos', { ...CORPO_PROJETO, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })

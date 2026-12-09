@@ -6,6 +6,7 @@
 import path from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
 import { plugin_meta_token } from './scripts/token_dev.cjs'
 
 export default defineConfig({
@@ -31,10 +32,17 @@ export default defineConfig({
   },
   renderer: {
     root: 'frontend',
-    plugins: [vue(), plugin_meta_token(process.env.GANGOY_TOKEN)],
+    // tailwindcss(): Tailwind v4 das telas novas (estudio.css importa sem preflight, D1).
+    plugins: [vue(), tailwindcss(), plugin_meta_token(process.env.GANGOY_TOKEN)],
     // Porta fixa: a origem do dev server entra na lista de origens permitidas da API.
     server: { port: 5173, strictPort: true },
-    resolve: { alias: { '@compartilhado': path.join(__dirname, 'compartilhado') } },
+    // '@' → frontend/src (padrão do shadcn-vue, D2).
+    resolve: {
+      alias: {
+        '@compartilhado': path.join(__dirname, 'compartilhado'),
+        '@': path.join(__dirname, 'frontend/src'),
+      },
+    },
     build: {
       // Caminho absoluto: o electron-vite resolve outDir relativo ao cwd, não à raiz 'frontend'.
       outDir: path.join(__dirname, 'out/renderer'),

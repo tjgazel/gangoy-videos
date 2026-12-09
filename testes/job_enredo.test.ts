@@ -29,6 +29,7 @@ import {
   resposta_fake_em_fases,
   type BancoTemporario,
 } from './auxiliar_enredo'
+import { canal_padrao } from './apoio/canal_padrao'
 
 function criar_ollama_fake(): Promise<{ server: Server; url: string }> {
   return new Promise((resolve, reject) => {
@@ -88,7 +89,7 @@ async function criar_projeto(modelo = 'modelo-ok'): Promise<string> {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto T-5', modelo, num_cenas: 2 }),
+    body: JSON.stringify({ titulo: 'Projeto T-5', modelo, num_cenas: 2, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   const { projeto } = (await res.json()) as { projeto: { id: string } }

@@ -11,10 +11,17 @@ import App from './App.vue'
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/500.css'
+// estudio-base · 4.3 · D6 · Fontes dos títulos da marca (peso 400). Famílias CSS em `lib/fontes.ts`.
+import '@fontsource/bebas-neue/400.css'
+import '@fontsource/oswald/400.css'
+import '@fontsource/playfair-display/400.css'
+import '@fontsource/cinzel/400.css'
 
 import 'vuetify/styles'
 import './estilos.css'
 import './estilos/tokens.css'
+// Telas novas (Tailwind v4 + tema shadcn-vue), depois do Vuetify (estudio-base, D1).
+import './estilos/estudio.css'
 
 const app = createApp(App)
 app.use(createPinia())

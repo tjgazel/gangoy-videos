@@ -14,6 +14,7 @@ import { pasta_cena } from '../backend/caminhos'
 import type { ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -105,7 +106,7 @@ async function subir(): Promise<void> {
 async function criar_projeto(extra: Record<string, unknown> = {}): Promise<{ id: string; alias: string }> {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Movimento', modelo: 'm', num_cenas: 2, modo_video: 'movimento', ...extra }),
+    body: JSON.stringify({ titulo: 'Projeto Movimento', modelo: 'm', num_cenas: 2, modo_video: 'movimento', ...extra, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -18,7 +19,7 @@ beforeAll(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto cast', modelo: 'llama3:8b' }),
+    body: JSON.stringify({ titulo: 'Projeto cast', modelo: 'llama3:8b', canal_id: await canal_padrao(base) }),
   })
   projeto_id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })

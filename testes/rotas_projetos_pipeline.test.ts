@@ -6,6 +6,7 @@ import path from 'node:path'
 import { esquema_pipeline } from '../compartilhado/contratos/pipeline'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let inst: InstanciaServidor
 let dir: string
@@ -34,7 +35,7 @@ afterAll(async () => {
 
 describe('GET /api/projetos/:id/pipeline', () => {
   it('devolve etapas válidas', async () => {
-    const criado = await pedir('/api/projetos', 'POST', { titulo: 'Pipe', modelo: 'modelo-fake', num_cenas: 2 })
+    const criado = await pedir('/api/projetos', 'POST', { titulo: 'Pipe', modelo: 'modelo-fake', num_cenas: 2, canal_id: await canal_padrao(base) })
     expect(criado.status).toBe(201)
     const r = await pedir(`/api/projetos/${criado.json.projeto.id}/pipeline`)
     expect(r.status).toBe(200)

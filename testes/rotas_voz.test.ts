@@ -26,6 +26,7 @@ import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
 import { listar_jobs } from '../backend/modulos/fila_jobs'
 import { criar_personagem } from '../backend/modulos/personagens'
 import { aguardar_cadeia_enredo, resposta_fake_em_fases } from './auxiliar_enredo'
+import { canal_padrao } from './apoio/canal_padrao'
 
 // Fake Ollama: devolve um enredo válido com N cenas (N lido do prompt
 // "Quantidade de cenas: N" de montar_prompt), todas com falante 'narrador'
@@ -143,7 +144,7 @@ async function criar_projeto(titulo: string, num_cenas = 2): Promise<{ id: strin
   const res = await fetch(`${baseA}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5 }),
+    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }),
   })
   expect(res.status, `criar projeto "${titulo}"`).toBe(201)
   return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto
@@ -275,7 +276,7 @@ async function criar_projeto_com_enredo(titulo: string, num_cenas = 2, base = ba
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5 }),
+    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
   })
   expect(res.status, `criar projeto "${titulo}"`).toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string; alias: string } }

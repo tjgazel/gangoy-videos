@@ -1,4 +1,5 @@
 // Tarefa 4.4 (projetos-e-cast) · wizard "Novo projeto": cria projeto, sementes e enfileira o enredo.
+// estudio-base · 4.5 · D9 · o wizard vive em /canais/:id/series/nova: recebe o canal pela rota e o mostra.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
@@ -9,6 +10,7 @@ const api = vi.hoisted(() => ({
   enviar_documento: vi.fn(),
   listar_modelos_ollama: vi.fn(),
   listar_loras: vi.fn(),
+  ler_canal: vi.fn(),
 }))
 // Valores extras que os stubs dos passos emitem (documento e minutos), por teste.
 const extra = vi.hoisted(() => ({ ideia: {} as Record<string, unknown>, tecnica: {} as Record<string, unknown> }))
@@ -62,8 +64,15 @@ vi.mock('../../frontend/src/componentes/projeto/passo_tecnica.vue', async () => 
 import NovoProjeto from '../../frontend/src/telas/novo_projeto.vue'
 import { montar } from './montar'
 
-async function abrir() {
-  const wrapper = montar(NovoProjeto)
+const ROTAS = [
+  { path: '/', component: { template: '<div />' } },
+  { path: '/canais/:id/series/nova', component: { template: '<div />' } },
+]
+
+// Monta o wizard na rota do canal c1 (o router de teste não tem router-view: o componente lê a rota atual).
+async function abrir(canal = 'c1') {
+  const wrapper = montar(NovoProjeto, { rotas: ROTAS })
+  await wrapper.vm.$router.push(`/canais/${canal}/series/nova`)
   await flushPromises()
   const push = vi.spyOn(wrapper.vm.$router, 'push').mockResolvedValue(undefined)
   return { wrapper, push }
@@ -84,15 +93,36 @@ describe('novo_projeto', () => {
     api.criar_projeto.mockResolvedValue({ id: 'p9' })
     api.criar_personagem.mockResolvedValue({})
     api.gerar_enredo.mockResolvedValue({ jobs: [{ id: 'j1', referencia: 'enredo:p9:final' }] })
+    api.ler_canal.mockImplementation(async (id: string) => {
+      if (id !== 'c1') throw Object.assign(new Error('Canal não encontrado.'), { status: 404 })
+      return { id: 'c1', nome: 'Gangoy Bíblia', referencias: [] }
+    })
   })
 
-  it('Criar: projeto sem num_cenas/duracao_cena_s, 2 sementes só com nome, enredo e navegação ao roteiro', async () => {
+  it('mostra o nome do canal no topo do wizard e o Voltar leva às séries do canal', async () => {
+    const { wrapper } = await abrir()
+    expect(api.ler_canal).toHaveBeenCalledWith('c1')
+    expect(wrapper.find('h1').text()).toBe('Nova série em Gangoy Bíblia')
+    expect(wrapper.find('[data-testid="btn-voltar"]').attributes('href')).toBe('/canais/c1/series')
+    wrapper.unmount()
+  })
+
+  it('canal inexistente: mensagem e link de volta para /canais, sem wizard', async () => {
+    const { wrapper } = await abrir('nao-existe')
+    expect(wrapper.find('[data-testid="canal-inexistente"]').text()).toContain('Canal não encontrado')
+    expect(wrapper.find('[data-testid="link-canais"]').attributes('href')).toBe('/canais')
+    expect(wrapper.find('[data-testid="wizard-novo-projeto"]').exists()).toBe(false)
+    expect(api.criar_projeto).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('Wizard cria e abre o roteiro: projeto com canal_id da rota, sem num_cenas/duracao_cena_s, 2 sementes só com nome, enredo e navegação ao roteiro', async () => {
     const { wrapper, push } = await abrir()
     await preencher_e_criar(wrapper)
 
     expect(api.criar_projeto).toHaveBeenCalledTimes(1)
     const corpo = api.criar_projeto.mock.calls[0][0]
-    expect(corpo).toMatchObject({ titulo: 'Lenda', modelo: 'llama3:8b', resolucao: '1080p', estilo: 'aquarela', visual: 'animacao_3d' })
+    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', modelo: 'llama3:8b', resolucao: '1080p', estilo: 'aquarela', visual: 'animacao_3d' })
     expect(corpo).not.toHaveProperty('num_cenas')
     expect(corpo).not.toHaveProperty('duracao_cena_s')
 

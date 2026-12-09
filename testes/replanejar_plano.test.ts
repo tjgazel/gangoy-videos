@@ -9,6 +9,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let ollama: Server
@@ -54,7 +55,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Replano', modelo: 'm', num_cenas: 6 }),
+    body: JSON.stringify({ titulo: 'Projeto Replano', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id

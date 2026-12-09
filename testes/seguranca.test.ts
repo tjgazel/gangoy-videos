@@ -37,6 +37,12 @@ beforeEach(async () => {
   app.get('/api/referencias/:id', (_req, res) => {
     res.json({})
   })
+  app.get('/api/canais/:id/logo', (_req, res) => {
+    res.send('logo')
+  })
+  app.get('/api/canais/:id', (_req, res) => {
+    res.json({})
+  })
   app.post('/api/ferramentas/ffmpeg/instalar', (_req, res) => {
     rotas_executadas.push('instalar')
     res.json({ ok: true })
@@ -96,6 +102,17 @@ describe('token na query só para eventos e mídia', () => {
     const r = await fetch(`${base}/api/referencias/r1/quadros/abc/quadro_001.jpg?t=${TOKEN}`)
     expect(r.status).toBe(200)
     expect(await r.text()).toBe('quadro')
+  })
+
+  it('logo_do_canal_com_t_servido', async () => {
+    const r = await fetch(`${base}/api/canais/c1/logo?v=2&t=${TOKEN}`)
+    expect(r.status).toBe(200)
+    expect(await r.text()).toBe('logo')
+  })
+
+  it('query_nao_vale_no_canal_fora_do_logo', async () => {
+    const r = await fetch(`${base}/api/canais/c1?t=${TOKEN}`)
+    expect(r.status).toBe(401)
   })
 
   it('query_nao_vale_na_referencia_fora_dos_quadros', async () => {

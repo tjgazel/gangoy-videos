@@ -2,8 +2,6 @@
 // cenário "Estudar pela tela"): cadastro pelo link, seleção editável, Estudar em ordem e erros.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, h, type Component } from 'vue'
-import { VApp } from 'vuetify/components'
 import { montar } from './montar'
 import type { Referencia, VideoReferencia } from '../../compartilhado/contratos/referencias'
 
@@ -28,7 +26,6 @@ vi.mock('../../frontend/src/api', () => {
 })
 
 import Referencias from '../../frontend/src/telas/referencias.vue'
-import RailApp from '../../frontend/src/componentes/rail_app.vue'
 
 function video(n: number, selecionado: boolean): VideoReferencia {
   return {
@@ -60,6 +57,7 @@ function referencia(videos: VideoReferencia[], estado: Referencia['estado'] = 'p
     criada_em: 0,
     atualizada_em: 0,
     videos,
+    canais: [],
   }
 }
 
@@ -82,6 +80,20 @@ describe('referencias', () => {
     const wrapper = montar(Referencias)
     await flushPromises()
     expect(wrapper.text()).toContain('antes de 04/11/2022')
+    wrapper.unmount()
+  })
+
+  // estudio-base · 4.6 · spec estudo-referencias, cenário "Canais vinculados na referência".
+  it('Canais vinculados na referência: a linha mostra o nome do canal', async () => {
+    const vinculada = { ...referencia([video(1, true)]), canais: [{ id: 'c1', nome: 'Gangoy Mistérios' }] }
+    const solta = { ...referencia([video(2, true)]), id: 'r2', nome: 'Outro Canal' }
+    api.listar_referencias.mockResolvedValue([vinculada, solta])
+    const wrapper = montar(Referencias)
+    await flushPromises()
+    const linhas = wrapper.findAll('[data-testid="linha-referencia"]')
+    expect(linhas[0].find('[data-testid="canais-referencia"]').text()).toContain('Usada em')
+    expect(linhas[0].text()).toContain('Gangoy Mistérios')
+    expect(linhas[1].find('[data-testid="canais-referencia"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -199,25 +211,5 @@ describe('referencias', () => {
     const depois = api.obter_referencia.mock.calls.length
     await vi.advanceTimersByTimeAsync(9000)
     expect(api.obter_referencia.mock.calls.length).toBe(depois)
-  })
-})
-
-describe('rail com Referências', () => {
-  function dentro_do_app(componente: Component): Component {
-    return defineComponent({ render: () => h(VApp, null, { default: () => h(componente) }) })
-  }
-  it('o rail tem o item Referências apontando para /referencias', async () => {
-    const wrapper = montar(dentro_do_app(RailApp), {
-      rotas: [
-        { path: '/', component: { template: '<div />' } },
-        { path: '/referencias', component: { template: '<div />' } },
-      ],
-    })
-    await flushPromises()
-    const item = wrapper.find('[data-testid="rail-referencias"]')
-    expect(item.exists()).toBe(true)
-    expect(item.attributes('aria-label')).toBe('Referências')
-    expect(wrapper.html()).toContain('/referencias')
-    wrapper.unmount()
   })
 })

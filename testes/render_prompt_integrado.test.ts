@@ -16,6 +16,7 @@ import { seed_de_hex } from '../backend/modulos/prompt_cena'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
 import { validar_grafo_comfyui } from './apoio/validar_grafo_comfyui'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -128,6 +129,7 @@ async function criar_projeto_com_ana(): Promise<{ id: string }> {
       titulo: 'Projeto Prompt',
       modelo: 'm',
       num_cenas: 2,
+      canal_id: await canal_padrao(base),
     }),
   })
   expect(res.status).toBe(201)

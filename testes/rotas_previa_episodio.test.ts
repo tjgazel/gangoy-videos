@@ -7,6 +7,7 @@ import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { pasta_cena } from '../backend/caminhos'
 import { montar_legendas, para_srt } from '../backend/modulos/legenda'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir: string
 let workspace: string
@@ -47,7 +48,7 @@ async function criar_projeto(falas: string[]): Promise<{ id: string; alias: stri
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Prévia', modelo: 'm', num_cenas: falas.length }),
+    body: JSON.stringify({ titulo: 'Projeto Prévia', modelo: 'm', num_cenas: falas.length, canal_id: await canal_padrao(base) }),
   })
   const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }
   const insere = inst.banco.prepare(

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { definir_config } from '../backend/banco'
 import { CHAVE_CAMINHO } from '../backend/modulos/workspace'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let dir: string
@@ -38,7 +39,7 @@ async function criar(titulo: string): Promise<{ id: string; alias: string }> {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo, modelo: 'm', num_cenas: 2 }),
+    body: JSON.stringify({ titulo, modelo: 'm', num_cenas: 2, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto

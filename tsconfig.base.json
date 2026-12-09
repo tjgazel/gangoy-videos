@@ -12,7 +12,9 @@
     "useDefineForClassFields": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "baseUrl": ".",
-    "paths": { "@compartilhado/*": ["compartilhado/*"] }
+    "paths": {
+      "@compartilhado/*": ["./compartilhado/*"],
+      "@/*": ["./frontend/src/*"]
+    }
   }
 }

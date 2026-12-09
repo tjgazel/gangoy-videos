@@ -1,4 +1,5 @@
-// Tarefa 3.1 · rail de navegação e topo com breadcrumb e chip de GPU (shell-workspace).
+// Tarefa 3.1 · topo com breadcrumb e chip de GPU (shell-workspace). A barra lateral
+// (antigo rail) é testada em barra_lateral.test.ts (estudio-base 3.4).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, type Component } from 'vue'
@@ -24,10 +25,9 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../frontend/src/api', () => api)
 
-import RailApp from '../../frontend/src/componentes/rail_app.vue'
 import TopoApp from '../../frontend/src/componentes/topo_app.vue'
 
-// v-navigation-drawer e v-app-bar precisam de um v-app (layout) por fora.
+// v-app-bar precisa de um v-app (layout) por fora.
 function dentro_do_app(componente: Component): Component {
   return defineComponent({ render: () => h(VApp, null, { default: () => h(componente) }) })
 }
@@ -43,30 +43,6 @@ const rotas = [
 afterEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
-})
-
-describe('rail_app', () => {
-  it('rail mostra Projetos, Sistema, Jobs e Configurações com Projetos ativo', async () => {
-    api.obter_tema.mockResolvedValue('escuro')
-    const wrapper = montar(dentro_do_app(RailApp), { rotas })
-    await wrapper.vm.$router.push('/projetos')
-    await flushPromises()
-
-    const html = wrapper.html()
-    for (const nome of ['Projetos', 'Sistema', 'Jobs', 'Configurações']) {
-      expect(html).toContain(`aria-label="${nome}"`)
-    }
-    expect(html).toContain('/projetos')
-    expect(html).toContain('/sistema')
-    expect(html).toContain('/jobs')
-    expect(html).toContain('/configuracoes')
-    expect(wrapper.find('[data-testid="rail-projetos"]').classes()).toContain('v-list-item--active')
-    expect(wrapper.find('[data-testid="rail-configuracoes"]').classes()).not.toContain('v-list-item--active')
-    const botao_tema = wrapper.find('[data-testid="alternar-tema"]')
-    expect(botao_tema.exists()).toBe(true)
-    expect(botao_tema.attributes('aria-label')).toBeTruthy()
-    wrapper.unmount()
-  })
 })
 
 describe('topo_app', () => {

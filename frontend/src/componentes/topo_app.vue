@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Topo (48 px): breadcrumb montado de `route.meta.migalha` e chip de GPU com a VRAM em uso.
+// Topo (48 px): breadcrumb montado de `route.meta.migalha` (ou do caminho do canal) e chip de GPU com a VRAM em uso.
 import { mdiChip } from '@mdi/js'
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { useCanaisStore } from '../stores/canais'
 import { useProjetoAtualStore } from '../stores/projeto_atual'
 import { useRecursosStore } from '../stores/recursos'
 
@@ -12,17 +13,42 @@ const ESPERA_NOVA_TENTATIVA_MS = 3000
 const route = useRoute()
 const recursos = useRecursosStore()
 const projeto_atual = useProjetoAtualStore()
+const canais = useCanaisStore()
 
-const migalhas = computed(() => {
+interface Migalha {
+  title: string
+  disabled: boolean
+  to?: string
+}
+
+const texto = (title: string): Migalha => ({ title, disabled: true })
+const link = (title: string, to: string): Migalha => ({ title, disabled: false, to })
+
+const migalhas = computed<Migalha[]>(() => {
   const meta = route.meta.migalha
-  let textos = Array.isArray(meta) ? meta : meta ? [meta] : []
-  // Rotas de projeto: "Projetos › <título do projeto_atual> › <etapa>".
+  const textos = Array.isArray(meta) ? meta : meta ? [meta] : []
+  // estudio-base · 4.5 · D9 · Rotas de projeto: "Canais › <canal> › <série> › <etapa>", com Canais e o
+  // canal como links. Projeto antigo sem canal: "Projetos › <título> › <etapa>".
   if (route.matched.some((r) => r.meta.projeto)) {
-    const titulo =
-      projeto_atual.projeto?.id === route.params.id ? projeto_atual.projeto.titulo : 'Projeto'
-    textos = ['Projetos', titulo, ...(meta && meta !== 'Projetos' ? [String(meta)] : [])]
+    const projeto = projeto_atual.projeto?.id === route.params.id ? projeto_atual.projeto : null
+    const etapa = meta && meta !== 'Projetos' ? [texto(String(meta))] : []
+    const titulo = texto(projeto?.titulo ?? 'Projeto')
+    if (projeto?.canal_id && projeto.canal_nome) {
+      return [
+        link('Canais', '/canais'),
+        link(projeto.canal_nome, `/canais/${projeto.canal_id}`),
+        titulo,
+        ...etapa,
+      ]
+    }
+    return [texto('Projetos'), titulo, ...etapa]
   }
-  return textos.map((title) => ({ title, disabled: true }))
+  // Wizard de série: "Canais › <nome do canal> › Nova série", com o canal carregado pelo wizard.
+  if (route.name === 'nova-serie' && canais.atual?.id === route.params.id) {
+    const id = String(route.params.id)
+    return [link('Canais', '/canais'), link(canais.atual.nome, `/canais/${id}`), texto('Nova série')]
+  }
+  return textos.map(texto)
 })
 
 // 9,5 em vez de 9.5; inteiros sem casa decimal.

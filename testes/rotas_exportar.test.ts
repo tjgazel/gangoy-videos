@@ -10,6 +10,7 @@ import { listar_jobs } from '../backend/modulos/fila_jobs'
 import { pasta_cena } from '../backend/caminhos'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
 import { criar_personagem } from '../backend/modulos/personagens'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir: string
 let workspace: string
@@ -49,7 +50,7 @@ async function criar_projeto_com_cenas(num_cenas: number): Promise<{ id: string;
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Exportar', modelo: 'm', num_cenas }),
+    body: JSON.stringify({ titulo: 'Projeto Exportar', modelo: 'm', num_cenas, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }

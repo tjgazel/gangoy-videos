@@ -63,7 +63,7 @@ import { fonte_sistema, type FonteRecursos } from './modulos/perfil_recursos'
 import { arquivos_checkpoint, primeiro_checkpoint_instalado } from './modulos/catalogo_modelos'
 import { criar_projeto, atualizar_projeto, obter_projeto, listar_projetos, excluir_projeto } from './modulos/projetos'
 import { criar_personagem, obter_personagem, listar_personagens, atualizar_voz_personagem } from './modulos/personagens'
-import { validar_projeto } from './contratos/esquema_projeto'
+import { validar_projeto, validar_projeto_criacao } from './contratos/esquema_projeto'
 import { validar_personagem, validar_voz_personagem } from './contratos/esquema_personagem'
 import { chat_ollama, listar_modelos } from './modulos/servico_ollama'
 import type { FuncaoChatOllama } from './modulos/enredo'
@@ -98,6 +98,7 @@ import { criar_executar_ffmpeg } from './modulos/executar_ffmpeg'
 import { gpu_voz_efetiva } from './modulos/agendador_gpu'
 import { registrar_rotas_vozes_locais } from './rotas/vozes_locais'
 import { registrar_rotas_referencias, type ContextoRotasReferencias } from './rotas/referencias'
+import { registrar_rotas_canais } from './rotas/canais'
 import { caminhos_download, sondar_download } from './modulos/instalar_download'
 import { criar_youtube_download } from './modulos/youtube_download'
 import { criar_router_projetos } from './rotas/projetos'
@@ -445,8 +446,10 @@ export function criar_servidor(
   registrar_rotas_recursos(app, fonte_recursos, { banco, config })
 
   // F1 · T-3 · Projetos CRUD (C-1): validação pelo contrato zod; efeito no banco.
-  app.get('/api/projetos', (_req, res) => {
-    res.json({ projetos: listar_projetos(banco) })
+  // estudio-base · 1.5 · `?canal=<id>` lista só as séries do canal.
+  app.get('/api/projetos', (req, res) => {
+    const canal = typeof req.query.canal === 'string' && req.query.canal !== '' ? req.query.canal : undefined
+    res.json({ projetos: listar_projetos(banco, canal) })
   })
 
   // imagem-real-por-cena · D3 · O checkpoint só pode ser o `arquivo` de um item do catálogo.
@@ -456,8 +459,9 @@ export function criar_servidor(
       ? `O checkpoint "${checkpoint}" não existe no catálogo de modelos.`
       : null
 
+  // estudio-base · 1.5 · D8 · A criação exige `canal_id` (400 sem); canal inexistente = 404 (módulo).
   app.post('/api/projetos', (req, res) => {
-    const resultado = validar_projeto(req.body)
+    const resultado = validar_projeto_criacao(req.body)
     if (!resultado.valido) {
       res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
       return
@@ -685,6 +689,7 @@ export function criar_servidor(
   registrar_rotas_voz(app, { banco, executor, resolver_workspace, sintetizar_previa: deps_voz?.sintetizar, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
   registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, chat: voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal)) })
   registrar_rotas_personagens(app, { banco })
+  registrar_rotas_canais(app, { banco, resolver_workspace })
   registrar_rotas_referencias(app, {
     banco,
     resolver_workspace,

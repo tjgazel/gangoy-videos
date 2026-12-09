@@ -1,13 +1,16 @@
 // F0 · T-1 · Rotas do app. Hash history: funciona com file:// no build empacotado.
-// F1 · T-6 · Rotas de projetos (C-6): /projetos (lista) e /projetos/novo (formulário).
-// /projetos/:id (detalhe) é adicionado em T-7.
+// estudio-base · 3.5 · Rotas do estúdio (D4, D9): /inicio, /canais, /canais/:id/:aba, /descobrir,
+// /fila e /modelos. A lista /projetos e /projetos/novo redirecionam para /canais; /projetos/:id continua.
 import { createRouter, createWebHashHistory } from 'vue-router'
 import Sistema from './telas/sistema.vue'
 import Jobs from './telas/jobs.vue'
 import Configuracoes from './telas/configuracoes.vue'
-import Projetos from './telas/projetos.vue'
 import Referencias from './telas/referencias.vue'
 import NovoProjeto from './telas/novo_projeto.vue'
+import Inicio from './telas/inicio.vue'
+import Canais from './telas/canais.vue'
+import LayoutCanal from './telas/canal/layout_canal.vue'
+import Modelos from './telas/modelos.vue'
 import AbaEpisodios from './telas/projeto/aba_episodios.vue'
 import AbaPlano from './telas/projeto/aba_plano.vue'
 import EtapaPersonagens from './telas/projeto/etapa_personagens.vue'
@@ -26,21 +29,41 @@ declare module 'vue-router' {
   }
 }
 
+// Abas do canal (layout_canal.vue); a primeira é o destino padrão.
+export const ABAS_CANAL = ['visao-geral', 'series', 'identidade', 'referencias'] as const
+
 export const roteador = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', redirect: '/projetos' },
-    { path: '/sistema', name: 'sistema', component: Sistema, meta: { migalha: 'Sistema' } },
-    { path: '/jobs', name: 'jobs', component: Jobs, meta: { migalha: 'Jobs' } },
-    { path: '/configuracoes', name: 'configuracoes', component: Configuracoes, meta: { migalha: 'Configurações' } },
-    { path: '/projetos', name: 'projetos', component: Projetos, meta: { migalha: 'Projetos' } },
-    { path: '/referencias', name: 'referencias', component: Referencias, meta: { migalha: 'Referências' } },
+    { path: '/', redirect: '/inicio' },
+    { path: '/inicio', name: 'inicio', component: Inicio, meta: { migalha: 'Início' } },
+    { path: '/canais', name: 'canais', component: Canais, meta: { migalha: 'Canais' } },
+    // O wizard vem antes das abas do canal (rota estática ganha de qualquer forma, mas fica explícito).
     {
-      path: '/projetos/novo',
-      name: 'novo-projeto',
+      path: '/canais/:id/series/nova',
+      name: 'nova-serie',
       component: NovoProjeto,
-      meta: { migalha: ['Projetos', 'Novo projeto'] },
+      meta: { migalha: ['Canais', 'Nova série'] },
     },
+    // /canais/:id/:aba? : sem aba ou com aba inválida -> visao-geral.
+    { path: '/canais/:id', redirect: (to) => `/canais/${to.params.id}/visao-geral` },
+    {
+      path: `/canais/:id/:aba(${ABAS_CANAL.join('|')})`,
+      name: 'canal',
+      component: LayoutCanal,
+      meta: { migalha: 'Canais' },
+    },
+    { path: '/canais/:id/:aba', redirect: (to) => `/canais/${to.params.id}/visao-geral` },
+    { path: '/descobrir', name: 'descobrir', component: Referencias, meta: { migalha: 'Descobrir' } },
+    { path: '/fila', name: 'fila', component: Jobs, meta: { migalha: 'Fila e GPU' } },
+    { path: '/modelos', name: 'modelos', component: Modelos, meta: { migalha: 'Modelos' } },
+    { path: '/sistema', name: 'sistema', component: Sistema, meta: { migalha: 'Sistema' } },
+    { path: '/configuracoes', name: 'configuracoes', component: Configuracoes, meta: { migalha: 'Configurações' } },
+    // Rotas antigas (redirect não deixa a antiga no histórico, como replace).
+    { path: '/jobs', redirect: (to) => ({ path: '/fila', query: to.query }) },
+    { path: '/referencias', redirect: '/descobrir' },
+    { path: '/projetos', redirect: '/canais' },
+    { path: '/projetos/novo', redirect: '/canais' },
     // Projeto com etapas (estudio-shell-ui 6.3): o pai carrega o projeto e mostra as abas.
     {
       path: '/projetos/:id',

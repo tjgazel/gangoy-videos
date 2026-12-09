@@ -11,6 +11,7 @@ import { criar_projeto, obter_projeto } from '../backend/modulos/projetos'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { esquema_projeto_resposta } from '../compartilhado/contratos/projeto'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir: string
 let inst: InstanciaServidor | null
@@ -55,7 +56,7 @@ describe('migration 011_modo_video', () => {
   })
 
   it('modo_video_persiste: PUT com movimento volta no GET', async () => {
-    const criado = await fetch(`${base}/api/projetos`, { method: 'POST', headers: json_headers, body: JSON.stringify(entrada) })
+    const criado = await fetch(`${base}/api/projetos`, { method: 'POST', headers: json_headers, body: JSON.stringify({ ...entrada, canal_id: await canal_padrao(base) }) })
     expect(criado.status).toBe(201)
     const { projeto: novo } = (await criado.json()) as { projeto: { id: string; modo_video: string } }
     expect(novo.modo_video).toBe('ken_burns')
@@ -68,7 +69,7 @@ describe('migration 011_modo_video', () => {
   })
 
   it('modo_video_invalido_400: valor fora do enum cita o campo modo_video', async () => {
-    const resp = await fetch(`${base}/api/projetos`, { method: 'POST', headers: json_headers, body: JSON.stringify({ ...entrada, modo_video: 'xyz' }) })
+    const resp = await fetch(`${base}/api/projetos`, { method: 'POST', headers: json_headers, body: JSON.stringify({ ...entrada, modo_video: 'xyz', canal_id: await canal_padrao(base) }) })
     expect(resp.status).toBe(400)
     const corpo = (await resp.json()) as { problemas: Array<{ campo: string }> }
     expect(corpo.problemas.some((p) => p.campo === 'modo_video')).toBe(true)

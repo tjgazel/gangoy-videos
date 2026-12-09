@@ -8,6 +8,7 @@ import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { definir_config } from '../backend/banco'
 import { CHAVE_CAMINHO } from '../backend/modulos/workspace'
 import { pasta_cena } from '../backend/caminhos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let dir: string
@@ -42,7 +43,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Vozes', modelo: 'm', num_cenas: 6 }),
+    body: JSON.stringify({ titulo: 'Projeto Vozes', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   const projeto = ((await res.json()) as { projeto: { id: string; alias: string } }).projeto
   id = projeto.id

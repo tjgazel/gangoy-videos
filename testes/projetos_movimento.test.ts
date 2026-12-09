@@ -7,6 +7,7 @@ import path from 'node:path'
 import { abrir_banco } from '../backend/banco'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -28,6 +29,7 @@ async function subir(): Promise<void> {
 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
+  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }
   return fetch(`${base}${url}`, {
     method: metodo,
     headers: { 'Content-Type': 'application/json' },
@@ -98,14 +100,18 @@ describe('migration 014 sobre projetos existentes', () => {
        VALUES ('p1', 'Antigo', '', 'm', NULL, '720p', 5, 2, 'antigo', NULL, 1, 1)`,
     ).run()
     antigo.close()
+    // Até a 040: a 041 (estudio-base) apaga os projetos antigos.
+    for (const nome of readdirSync(origem).filter((n) => n.endsWith('.sql') && n >= '014' && n < '041')) {
+      copyFileSync(path.join(origem, nome), path.join(dir_mig, nome))
+    }
 
-    const completo = abrir_banco(caminho, { dir_migrations: origem })
+    const completo = abrir_banco(caminho, { dir_migrations: dir_mig })
     const linha = completo.prepare('SELECT modo_video, modelo_movimento, fallback_ken_burns FROM projetos WHERE id = ?')
       .get('p1') as Record<string, unknown>
     expect(linha).toMatchObject({ modo_video: 'ken_burns', modelo_movimento: 'ltx', fallback_ken_burns: 1 })
     completo.close()
 
-    const de_novo = abrir_banco(caminho, { dir_migrations: origem })
+    const de_novo = abrir_banco(caminho, { dir_migrations: dir_mig })
     expect(de_novo.prepare('SELECT COUNT(*) AS n FROM projetos').get()).toMatchObject({ n: 1 })
     de_novo.close()
   })

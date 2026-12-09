@@ -21,6 +21,7 @@ import { pasta_modelo, type ModeloCatalogo } from '../backend/modulos/catalogo_m
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { listar_jobs } from '../backend/modulos/fila_jobs'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const PNG_FAKE = Buffer.from('PNG_F2_E2E')
 const MP4_FAKE = Buffer.from('MP4_F2_E2E')
@@ -152,7 +153,7 @@ async function criar_projeto(titulo: string, num_cenas = 2): Promise<{ id: strin
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5 }),
+    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string; alias: string } }

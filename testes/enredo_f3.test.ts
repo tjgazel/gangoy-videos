@@ -20,6 +20,7 @@ import type { Personagem } from '../backend/modulos/personagens'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 // episodios-e-documento · 4.4 · espera a cadeia do enredo (plano + episódios).
 import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from './auxiliar_enredo'
+import { canal_padrao } from './apoio/canal_padrao'
 
 // ── Ollama fake ─────────────────────────────────────────────────────────────
 // modelo-ze    → falante "Zé" (nem "narrador" nem personagem) → rejeitado
@@ -112,7 +113,7 @@ async function criar_projeto(modelo: string, titulo = 'Projeto F3'): Promise<str
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo, num_cenas: 2 }),
+    body: JSON.stringify({ titulo, modelo, num_cenas: 2, canal_id: await canal_padrao(base) }),
   })
   expect(res.status, `criar_projeto → ${res.status}`).toBe(201)
   const { projeto } = (await res.json()) as { projeto: { id: string } }

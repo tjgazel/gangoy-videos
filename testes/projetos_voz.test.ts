@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { canal_padrao } from './apoio/canal_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -40,7 +41,7 @@ async function criar_projeto(corpo: unknown): Promise<string> {
   const resp = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: json_headers(),
-    body: JSON.stringify(corpo),
+    body: JSON.stringify({ ...(corpo as object), canal_id: await canal_padrao(base) }),
   })
   expect(resp.status).toBe(201)
   const dados = (await resp.json()) as { projeto: { id: string } }

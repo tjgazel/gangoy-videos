@@ -20,6 +20,7 @@ import {
   esquema_personagem,
   esquema_projeto_resposta,
 } from '../compartilhado/contratos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 // Ollama fake: sempre devolve um enredo de 2 cenas.
 function criar_ollama_fake(): Promise<{ server: Server; url: string }> {
@@ -75,7 +76,7 @@ beforeAll(async () => {
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
 
-  const p = await pedir('/api/projetos', 'POST', { titulo: 'Contratos', modelo: 'modelo-fake', num_cenas: 2 })
+  const p = await pedir('/api/projetos', 'POST', { titulo: 'Contratos', modelo: 'modelo-fake', num_cenas: 2, canal_id: await canal_padrao(base) })
   expect(p.status).toBe(201)
   projeto_id = p.json.projeto.id
   expect((await pedir(`/api/projetos/${projeto_id}/personagens`, 'POST', { nome: 'Ana', descricao_visual: 'Garota ruiva' })).status).toBe(201)

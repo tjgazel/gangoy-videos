@@ -25,6 +25,7 @@ import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 // episodios-e-documento · 4.4 · espera a cadeia do enredo (plano + episódios).
 import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from './auxiliar_enredo'
+import { canal_padrao } from './apoio/canal_padrao'
 
 // Constrói um fake Ollama: quando modelo === 'modelo-erro', devolve JSON inválido
 // (sem chave "cenas"); caso contrário, JSON válido com 3 cenas ordenadas.
@@ -138,7 +139,7 @@ describe('F1 T-4 — enredo válido (C-3 happy path)', () => {
     const res_proj = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Enredo', modelo: 'modelo-ok', num_cenas: 3 }),
+      body: JSON.stringify({ titulo: 'Projeto Enredo', modelo: 'modelo-ok', num_cenas: 3, canal_id: await canal_padrao(base) }),
     })
     expect(res_proj.status, 'criar_projeto deve devolver 201').toBe(201)
     const { projeto } = (await res_proj.json()) as { projeto: { id: string } }
@@ -194,7 +195,7 @@ describe('F1 T-4 — enredo inválido (C-4 error path)', () => {
     const res_proj = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Erro', modelo: 'modelo-erro' }),
+      body: JSON.stringify({ titulo: 'Projeto Erro', modelo: 'modelo-erro', canal_id: await canal_padrao(base) }),
     })
     expect(res_proj.status).toBe(201)
     const { projeto } = (await res_proj.json()) as { projeto: { id: string } }

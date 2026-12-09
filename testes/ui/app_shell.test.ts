@@ -38,16 +38,16 @@ afterEach(() => {
 })
 
 describe('shell no App.vue', () => {
-  it('rota raiz redireciona para /projetos', async () => {
+  it('rota raiz redireciona para /inicio', async () => {
     await roteador.push('/')
 
-    expect(roteador.currentRoute.value.path).toBe('/projetos')
+    expect(roteador.currentRoute.value.path).toBe('/inicio')
   })
 
   it('/sistema existe com name sistema e as rotas trazem meta.migalha', async () => {
     const rotas = roteador.getRoutes()
     expect(rotas.find((r) => r.name === 'sistema')?.path).toBe('/sistema')
-    expect(rotas.find((r) => r.name === 'projetos')?.meta.migalha).toBe('Projetos')
+    expect(rotas.find((r) => r.name === 'canais')?.meta.migalha).toBe('Canais')
   })
 
   it('debug console oculto fora de DEV', async () => {

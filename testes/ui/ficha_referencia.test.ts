@@ -75,6 +75,7 @@ function ref(ficha_canal: FichaCanal | null, videos: VideoReferencia[]): Referen
     criada_em: 1,
     atualizada_em: 1,
     videos,
+    canais: [],
   }
 }
 

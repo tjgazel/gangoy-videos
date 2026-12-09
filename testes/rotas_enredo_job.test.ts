@@ -16,6 +16,7 @@ import { criar_executor } from '../backend/modulos/executor_jobs'
 import { relogio_real } from '../backend/modulos/relogio'
 import { calcular_pipeline } from '../backend/modulos/servico_estado_projeto'
 import { aguardar_cadeia_enredo, projeto_de_teste, resposta_fake_em_fases } from './auxiliar_enredo'
+import { canal_padrao } from './apoio/canal_padrao'
 
 interface OllamaFake {
   server: Server
@@ -114,7 +115,7 @@ async function criar_projeto(modelo: string): Promise<string> {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`, modelo, num_cenas: 2 }),
+    body: JSON.stringify({ titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`, modelo, num_cenas: 2, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: { id: string } }).projeto.id

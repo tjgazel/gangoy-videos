@@ -11,6 +11,7 @@ import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { listar_cenas } from '../backend/modulos/enredo'
 import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
 import { hash_par } from '../backend/modulos/pares_traducao'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let ollama: Server
@@ -56,7 +57,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Tradução', modelo: 'm', num_cenas: 6 }),
+    body: JSON.stringify({ titulo: 'Projeto Tradução', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id

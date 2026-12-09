@@ -13,6 +13,7 @@ import {
 } from '../backend/modulos/catalogo_modelos'
 import { ErroOperacional } from '../backend/modulos/erros'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { canal_padrao } from './apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -57,6 +58,7 @@ async function subir(): Promise<void> {
 const corpo = { titulo: 'Projeto CK', modelo: 'm', num_cenas: 2 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
+  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }
   return fetch(`${base}${url}`, {
     method: metodo,
     headers: { 'Content-Type': 'application/json' },

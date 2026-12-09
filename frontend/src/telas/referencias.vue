@@ -79,6 +79,10 @@
           <div class="text-body-2 text-medium-emphasis">
             {{ TIPOS[ref.tipo] }} · {{ ref.idioma ?? 'idioma ?' }} · {{ estudados(ref) }} de {{ selecionados(ref) }} estudados · {{ ref.videos.length }} vídeos
           </div>
+          <!-- estudio-base · 4.6 · canais que esta referência inspira -->
+          <div v-if="ref.canais?.length" class="text-body-2 text-medium-emphasis mt-1" data-testid="canais-referencia">
+            Usada em: {{ ref.canais.map((c) => c.nome).join(', ') }}
+          </div>
         </div>
         <v-chip size="small" :color="ui_estado(ref.estado).cor" :prepend-icon="ui_estado(ref.estado).icone">
           {{ ui_estado(ref.estado).texto }}

@@ -45,7 +45,7 @@ describe('migration 040 · resumo fiel', () => {
     aplicar_migracoes(banco, dir_mig)
     inserir_projeto('p1', 1)
     inserir_projeto('p0', 0)
-    copiar((n) => n >= '040')
+    copiar((n) => n >= '040' && n < '041') // a 041 apaga os projetos antigos
     aplicar_migracoes(banco, dir_mig)
 
     const modo = (id: string) =>
