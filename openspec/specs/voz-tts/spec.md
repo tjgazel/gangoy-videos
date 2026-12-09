@@ -80,7 +80,7 @@ A narração sem travessão SHALL ficar igual.
 
 ### Requirement: Troca das vozes antigas
 Na inicialização, depois de semear as vozes padrão, o backend SHALL trocar toda voz de narrador ou de personagem que não comece com `voxcpm/` por uma voz padrão.
-- O personagem SHALL receber a voz pela regra "Rodízio de vozes por gênero e faixa", só entre as vozes padrão.
+- O personagem SHALL receber a voz pela regra "Voz exclusiva e adequada do personagem", só entre as vozes padrão; depois, "Ajuste das vozes dos projetos existentes" resolve as repetições.
 - O narrador SHALL receber `voxcpm/padrao-narrador_m` quando a voz antiga for masculina pelo id Kokoro (`pm_...`). Em qualquer outro caso, SHALL receber `voxcpm/padrao-narrador_f`.
 
 A troca SHALL NOT apagar áudio nem mexer em `cenas.voz_audio`, e SHALL ser idempotente.

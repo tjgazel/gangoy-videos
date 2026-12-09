@@ -108,7 +108,7 @@ O prompt da fase 1 SHALL pedir, em `personagens`, todos os personagens que falam
 - **THEN** os dois prompts pedem `faixa_etaria`, e "Léo" é criado como criança
 
 ### Requirement: Personagens novos e presentes na fase 2
-A resposta da fase 2 SHALL aceitar `personagens`, `objetos` e `cenarios` novos e, em cada cena, `presentes` (até 4 personagens e 2 objetos) e `cenario` (um nome). Personagens novos SHALL ser criados com visual e gênero e voz pelo rodízio; objetos e cenários novos, com visual. A cena SHALL gravar em `presentes` e `cenario` só os nomes que existem nas fichas do tipo certo depois do sync, incluindo o falante quando ele é personagem.
+A resposta da fase 2 SHALL aceitar `personagens`, `objetos` e `cenarios` novos e, em cada cena, `presentes` (até 4 personagens e 2 objetos) e `cenario` (um nome). Personagens novos SHALL ser criados com visual e gênero e voz pela regra "Voz exclusiva e adequada do personagem"; objetos e cenários novos, com visual. A cena SHALL gravar em `presentes` e `cenario` só os nomes que existem nas fichas do tipo certo depois do sync, incluindo o falante quando ele é personagem.
 
 #### Scenario: Falante inventado ganha ficha (teste automatizado)
 - **WHEN** a fase 2 devolve a falante nova "Rosa" em `personagens`, com visual e gênero feminino, e uma cena com `presentes: ["Rosa", "Bia", "Zé"]`

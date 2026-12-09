@@ -89,7 +89,7 @@ Cada ficha do projeto SHALL ter um tipo: `personagem` (padrão, inclusive nas fi
 
 #### Scenario: Criar objeto pela API (teste automatizado)
 - **WHEN** o cliente cria a ficha "Ovo" com tipo `objeto` e visual
-- **THEN** a resposta traz o tipo `objeto`, sem gênero nem voz, e o objeto não entra no rodízio de vozes
+- **THEN** a resposta traz o tipo `objeto`, sem gênero nem voz, e o objeto não entra na escolha automática de voz
 
 #### Scenario: Nome repetido entre tipos (teste automatizado)
 - **WHEN** já existe o personagem "Léo" e o cliente cria o cenário "Léo"
@@ -117,7 +117,7 @@ Todo personagem criado ou completado pelo enredo sem voz SHALL receber uma voz d
 - **WHEN** o enredo cria o personagem masculino "Léo" com `faixa_etaria: "crianca"` e o workspace tem as vozes padrão
 - **THEN** "Léo" é criado com uma voz `voxcpm/padrao-crianca_m*`
 
-#### Scenario: Voz criada pelo usuário entra no rodízio (teste automatizado)
+#### Scenario: Voz criada pelo usuário entra na escolha automática (teste automatizado)
 - **WHEN** o workspace tem só uma voz desenhada pelo usuário, feminina e idosa, e o enredo cria a avó "Dita"
 - **THEN** "Dita" recebe essa voz
 
