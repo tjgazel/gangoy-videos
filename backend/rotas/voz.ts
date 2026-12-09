@@ -42,7 +42,7 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
   const { banco, executor, resolver_workspace } = ctx
 
   function enfileirar_cena(projeto_id: string, ordem: number, prioridade: PrioridadeJob, workspace: string) {
-    return enfileirar_voz_cena(executor, projeto_id, ordem, prioridade, workspace)
+    return enfileirar_voz_cena(banco, executor, projeto_id, ordem, prioridade, workspace)
   }
 
   // Listagem do painel (vozes-padrao · 3.4): catálogo `{ vozes, avisos }` só do VoxCPM2.

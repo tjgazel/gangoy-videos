@@ -7,9 +7,11 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { mdiChevronLeft, mdiChevronRight } from '@mdi/js'
 import AvisoSemIngles from './aviso_sem_ingles.vue'
+import AvisoSemVoz from './aviso_sem_voz.vue'
 import PlayerEpisodio from './player_episodio.vue'
 import { gerar_episodio, gerar_pendente_episodio, type EpisodioApi } from '../../api'
 import { useFilaStore } from '../../stores/fila'
+import { useProjetoAtualStore } from '../../stores/projeto_atual'
 
 type Tipo = 'voz' | 'imagem' | 'video'
 interface Progresso {
@@ -32,6 +34,10 @@ const props = defineProps<{
 
 const router = useRouter()
 const fila = useFilaStore()
+const projeto_atual = useProjetoAtualStore()
+// voz-exclusiva-personagem · 5.1 · Sem voz para algum personagem, áudio e vídeo ficam bloqueados (409).
+const sem_voz = computed<string[]>(() => projeto_atual.personagens_sem_voz ?? [])
+const motivo_sem_voz = computed(() => (sem_voz.value.length ? `Falta voz para: ${sem_voz.value.join(', ')}` : undefined))
 
 const ocupado = ref(false)
 const erro = ref<string | null>(null)
@@ -125,9 +131,18 @@ async function gerar_cenas(): Promise<void> {
         · vídeo final: {{ estado_final }}
       </p>
       <div class="d-flex ga-2 flex-wrap">
-        <v-btn color="primary" variant="flat" size="small" :disabled="ocupado" data-testid="gerar-episodio-inteiro" @click="gerar()">
-          Gerar episódio inteiro
-        </v-btn>
+        <span :title="motivo_sem_voz">
+          <v-btn
+            color="primary"
+            variant="flat"
+            size="small"
+            :disabled="ocupado || !!motivo_sem_voz"
+            data-testid="gerar-episodio-inteiro"
+            @click="gerar()"
+          >
+            Gerar episódio inteiro
+          </v-btn>
+        </span>
         <v-btn variant="tonal" size="small" data-testid="assistir-episodio" @click="assistindo = true">Assistir episódio</v-btn>
         <v-btn variant="text" size="small" :disabled="ocupado" data-testid="regerar-episodio" @click="confirmando = true">
           Gerar de novo este episódio
@@ -138,19 +153,25 @@ async function gerar_cenas(): Promise<void> {
           <v-expansion-panel-title data-testid="avancado">Avançado</v-expansion-panel-title>
           <v-expansion-panel-text>
             <div class="d-flex ga-2 flex-wrap">
-              <v-btn variant="tonal" size="small" :disabled="ocupado" data-testid="gerar-vozes" @click="gerar(['voz'])">Gerar vozes</v-btn>
+              <span :title="motivo_sem_voz">
+                <v-btn variant="tonal" size="small" :disabled="ocupado || !!motivo_sem_voz" data-testid="gerar-vozes" @click="gerar(['voz'])">
+                  Gerar vozes
+                </v-btn>
+              </span>
               <v-btn variant="tonal" size="small" :disabled="ocupado" data-testid="gerar-imagens" @click="gerar(['imagem'])">
                 Gerar imagens
               </v-btn>
-              <v-btn
-                variant="tonal"
-                size="small"
-                :disabled="ocupado || !pode_videos"
-                data-testid="gerar-videos"
-                @click="gerar(['video'])"
-              >
-                Gerar vídeos
-              </v-btn>
+              <span :title="motivo_sem_voz">
+                <v-btn
+                  variant="tonal"
+                  size="small"
+                  :disabled="ocupado || !pode_videos || !!motivo_sem_voz"
+                  data-testid="gerar-videos"
+                  @click="gerar(['video'])"
+                >
+                  Gerar vídeos
+                </v-btn>
+              </span>
             </div>
           </v-expansion-panel-text>
         </v-expansion-panel>
@@ -193,6 +214,7 @@ async function gerar_cenas(): Promise<void> {
       </template>
     </template>
 
+    <aviso-sem-voz class="mt-3" />
     <aviso-sem-ingles v-if="sem_ingles" class="mt-3" :projeto_id="projeto_id" :mensagem="sem_ingles" @concluido="sem_ingles = null" />
     <v-alert v-if="erro" type="error" variant="tonal" density="compact" class="mt-3" data-testid="ep-erro">{{ erro }}</v-alert>
 

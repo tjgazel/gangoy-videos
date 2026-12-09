@@ -4,7 +4,7 @@
 // aqui o valor é aplicado de forma otimista e volta ao anterior (rollback) se o salvamento falhar.
 // vozes-padrao · 4.5 · Ao lado de "Criar voz": o aviso das vozes padrão (fechar marca como visto)
 // e "Restaurar vozes padrão", habilitado só quando falta alguma.
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   fechar_aviso_vozes_padrao,
   obter_vozes_padrao,
@@ -15,7 +15,7 @@ import {
 } from '../../api'
 import SeletorVoz from './seletor_voz.vue'
 import CriarVoz from './criar_voz.vue'
-import { mesma_voz } from './ordem_vozes'
+import { mesma_voz, vozes_em_uso } from './ordem_vozes'
 
 type ModoVoz = 'narrado' | 'personagens'
 
@@ -41,6 +41,13 @@ const vozes_personagens = ref<Record<string, string>>({})
 // Última voz gravada de cada personagem (null = nenhuma); a exibida pode ser só o padrão da lista.
 const vozes_salvas = ref<Record<string, string | null>>({})
 const erro = ref<string | null>(null)
+
+// voz-exclusiva-personagem · 5.3 · Vozes salvas no projeto (narrador e personagens): no seletor de cada
+// dono, as dos outros ficam desativadas com "em uso por <nome>".
+const personagens_salvos = computed(() => props.personagens.map((p) => ({ ...p, voz: vozes_salvas.value[p.id] ?? null })))
+function em_uso_de(dono: string): Record<string, string> {
+  return vozes_em_uso(personagens_salvos.value, narrador_local.value, dono)
+}
 
 watch(() => props.modo, (v) => { modo_local.value = v })
 watch(() => props.voz_narrador, (v) => { narrador_local.value = v })
@@ -178,6 +185,7 @@ async function restaurar_padrao(): Promise<void> {
           label="Voz do narrador"
           :dono="{ chave: 'narrador', nome: 'Narrador' }"
           :uso="uso"
+          :em_uso="em_uso_de('narrador')"
           style="max-width: 360px; flex: 1"
           data-testid="select-voz-narrador"
           excluir
@@ -195,6 +203,7 @@ async function restaurar_padrao(): Promise<void> {
             :label="personagem.nome"
             :dono="{ chave: personagem.id, nome: personagem.nome }"
             :uso="uso"
+            :em_uso="em_uso_de(personagem.id)"
             :genero="personagem.genero"
             style="max-width: 360px; flex: 1"
             :data-testid="`select-voz-p-${indice}`"

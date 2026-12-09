@@ -89,7 +89,7 @@ function inserir_cena(projeto_id: string, ordem: number, texto_fala: string | nu
 describe('assinaturas atuais (banco)', () => {
   it('voz: muda com texto_fala e com a voz do falante; null sem fala', () => {
     const projeto = montar_projeto()
-    const ana = criar_personagem(banco, projeto.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_dora' })
+    const ana = criar_personagem(banco, projeto.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_ana' })
     inserir_cena(projeto.id, 1, 'Olá, mundo!', 'Ana', null)
     const a = assinatura_voz_atual(banco, projeto, 1)
     expect(a).toMatch(/^[0-9a-f]{64}$/)
@@ -104,6 +104,19 @@ describe('assinaturas atuais (banco)', () => {
 
     banco.prepare("UPDATE cenas SET texto_fala = '', descricao = '' WHERE projeto_id = ? AND ordem = ?").run(projeto.id, 1)
     expect(assinatura_voz_atual(banco, projeto, 1)).toBeNull()
+  })
+
+  it('voz: personagem sem voz não lança e dá uma assinatura própria de "sem voz"', () => {
+    const projeto = montar_projeto()
+    const rui = criar_personagem(banco, projeto.id, { nome: 'Rui', descricao_visual: 'barba', voz: 'voxcpm/pm_alex' })
+    inserir_cena(projeto.id, 1, 'Olá!', 'Rui', null)
+    const com_voz = assinatura_voz_atual(banco, projeto, 1)
+    banco.prepare('UPDATE personagens SET voz = NULL WHERE id = ?').run(rui.id)
+    const sem_voz = assinatura_voz_atual(banco, projeto, 1)
+    expect(sem_voz).toBe(assinatura_voz('Olá!', ''))
+    expect(sem_voz).not.toBe(com_voz)
+    // Nem cai na voz do narrador.
+    expect(sem_voz).not.toBe(assinatura_voz('Olá!', projeto.voz_narrador))
   })
 
   it('imagem: muda com a ficha de personagem presente e não com a de ausente', () => {

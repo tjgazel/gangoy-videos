@@ -316,3 +316,43 @@ describe('voz_config · botão Criar voz', () => {
     wrapper.unmount()
   })
 })
+
+// voz-exclusiva-personagem · 5.2 · "Criar voz pelo cartão": `genero_inicial` e `faixa_inicial` preenchem
+// gênero e faixa nas duas abas; salvar a desenhada envia esses valores.
+describe('criar_voz · gênero e faixa iniciais', () => {
+  beforeEach(() => {
+    corpo_documento().innerHTML = ''
+    n = 0
+    api.previa_voz_desenhada.mockReset().mockImplementation(async (corpo: { semente?: number; descricao: string }) => {
+      n++
+      return { semente: corpo.semente ?? 100 + n, wav_base64: `W${n}`, descricao_modelo: descricao_modelo_de(corpo.descricao) }
+    })
+    api.criar_voz_desenhada.mockReset().mockResolvedValue({ id: 'rui', voz_id: 'voxcpm/rui' })
+  })
+
+  const selecionados = (w: VueWrapper) =>
+    w.findAllComponents({ name: 'VSelect' }).filter((s) => ['Gênero', 'Faixa etária'].includes(s.props('label') as string)).map((s) => s.props('modelValue'))
+
+  it('abre com masculino e idoso nas abas Desenhar e Clonar e salva com eles', async () => {
+    const wrapper = montar_dom(CriarVoz, { genero_inicial: 'masculino', faixa_inicial: 'idoso' })
+    await flushPromises()
+    expect(selecionados(wrapper)).toEqual(['masculino', 'idoso'])
+    await desenhar_gerar()
+    await clicar('[data-testid="btn-salvar-desenhada"]')
+    expect(api.criar_voz_desenhada.mock.calls[0][0]).toMatchObject({ genero: 'masculino', faixa_etaria: 'idoso' })
+    wrapper.unmount()
+
+    const outro = montar_dom(CriarVoz, { genero_inicial: 'feminino', faixa_inicial: 'crianca' })
+    await flushPromises()
+    await clicar('[data-testid="aba-clonar"]')
+    expect(selecionados(outro)).toEqual(['feminino', 'crianca'])
+    outro.unmount()
+  })
+
+  it('sem as props mantém o padrão (sem gênero, adulto)', async () => {
+    const wrapper = montar_dom(CriarVoz)
+    await flushPromises()
+    expect(selecionados(wrapper)).toEqual([null, 'adulto'])
+    wrapper.unmount()
+  })
+})

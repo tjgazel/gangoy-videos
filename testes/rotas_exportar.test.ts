@@ -9,6 +9,7 @@ import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { listar_jobs } from '../backend/modulos/fila_jobs'
 import { pasta_cena } from '../backend/caminhos'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
+import { criar_personagem } from '../backend/modulos/personagens'
 
 let dir: string
 let workspace: string
@@ -116,5 +117,29 @@ describe('voz-e-montagem-na-tela 3.3 — rota de export', () => {
     expect(final.status).toBe('erro')
     expect(final.mensagem as string).toContain('cena_1')
     expect(final.sugestao).toBeTruthy()
+  })
+})
+
+// voz-exclusiva-personagem · 3.1 · Exportação bloqueada sem voz (spec voz-tts).
+describe('voz-exclusiva-personagem 3.1 — exportação sem voz de personagem', () => {
+  it('Rui sem voz no modo personagens: 409 citando Rui e nenhum job; com voz: 202', async () => {
+    const p = await criar_projeto_com_cenas(2)
+    for (const ordem of [1, 2]) {
+      gravar(p.alias, ordem, 'video.mp4')
+      gravar(p.alias, ordem, 'audio.wav')
+    }
+    inst.banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(p.id)
+    criar_personagem(inst.banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
+    const res = await fetch(`${base}/api/exportar/${p.id}`, { method: 'POST' })
+    expect(res.status).toBe(409)
+    const corpo = (await res.json()) as { erro: string; sugestao: string }
+    expect(corpo.erro).toBe('Falta voz para: Rui.')
+    expect(corpo.sugestao).toContain('Personagens')
+    expect(listar_jobs(inst.banco).filter((j) => j.nome === 'exportar')).toHaveLength(0)
+
+    inst.banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ?").run(p.id)
+    const ok = await fetch(`${base}/api/exportar/${p.id}`, { method: 'POST' })
+    expect(ok.status).toBe(202)
+    await aguardar_jobs(inst, ((await ok.json()) as RespostaJobs).jobs)
   })
 })

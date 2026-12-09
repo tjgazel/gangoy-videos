@@ -7,6 +7,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { listar_jobs, type StatusJob } from './fila_jobs'
 import { obter_projeto } from './projetos'
 import { listar_personagens, so_personagens } from './personagens'
+import { pendencias_voz } from './voz'
 import { listar_cenas } from './enredo'
 import { ORDEM_ETAPAS, type Etapa, type IdEtapa, type Pipeline } from '../../compartilhado/contratos/pipeline'
 import { pasta_cena, pasta_projeto } from '../caminhos'
@@ -195,7 +196,10 @@ export function calcular_pipeline(banco: DatabaseSync, projeto_id: string, works
 
   const lista_cenas = listar_cenas(banco, projeto.id)
   const cenas_banco = lista_cenas.length
-  const personagens = so_personagens(listar_personagens(banco, projeto.id)).length
+  const fichas_personagem = so_personagens(listar_personagens(banco, projeto.id))
+  const personagens = fichas_personagem.length
+  // voz-exclusiva-personagem · D1 · mesma regra do bloqueio das rotas (`assegurar_vozes`).
+  const personagens_sem_voz = pendencias_voz(fichas_personagem, projeto.modo_voz)
   const render = estado_render_cenas(projeto, workspace)
   const voz = estado_voz_cenas(banco, projeto, workspace)
   // D12: uma regra só para "final presente/desatualizado" (a mesma de GET /montagem), por episódio.
@@ -301,8 +305,12 @@ export function calcular_pipeline(banco: DatabaseSync, projeto_id: string, works
 
   if (bloqueio_cenas) {
     etapas.set('montagem', bloqueada('montagem', bloqueio_cenas, finais.length))
-  } else if (!render_pronta || !voz_pronta) {
-    etapas.set('montagem', bloqueada('montagem', motivo_montagem(render_pronta, voz_pronta), finais.length))
+  } else if (!render_pronta || !voz_pronta || personagens_sem_voz.length > 0) {
+    const motivos = [
+      ...(!render_pronta || !voz_pronta ? [motivo_montagem(render_pronta, voz_pronta)] : []),
+      ...(personagens_sem_voz.length > 0 ? [`Falta voz para: ${personagens_sem_voz.join(', ')}.`] : []),
+    ]
+    etapas.set('montagem', bloqueada('montagem', motivos.join(' '), finais.length))
   } else {
     const feitas = finais.filter((f) => f.presente && !f.desatualizado).length
     const pronta = feitas === finais.length
@@ -315,7 +323,7 @@ export function calcular_pipeline(banco: DatabaseSync, projeto_id: string, works
     })
   }
 
-  return { etapas: ORDEM_ETAPAS.map((id) => etapas.get(id) as Etapa) }
+  return { etapas: ORDEM_ETAPAS.map((id) => etapas.get(id) as Etapa), personagens_sem_voz }
 }
 
 // Alguma cena tem falante que não é o narrador (então o projeto precisa de personagens).

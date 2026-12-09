@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { criar_vuetify } from '../../frontend/src/vuetify'
 import { useFilaStore } from '../../frontend/src/stores/fila'
+import { useProjetoAtualStore } from '../../frontend/src/stores/projeto_atual'
 import CardCenaEdicao from '../../frontend/src/componentes/projeto/card_cena_edicao.vue'
 
 const { traduzir_campo, gerar_midia_cena } = vi.hoisted(() => ({ traduzir_campo: vi.fn(), gerar_midia_cena: vi.fn() }))
@@ -246,6 +247,21 @@ describe('card_cena_edicao', () => {
     await w.vm.$nextTick()
     expect(w.find('[data-testid="cena-2-movimento-traduzindo"]').exists()).toBe(true)
     expect(w.find('[data-testid="cena-2-visual-traduzindo"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('Rui sem voz: gerar cena, voz e vídeo desativados com o motivo; imagem ativa', async () => {
+    const w = montar({ estado: { ...estado_ok, video: 'pendente' } })
+    const store = useProjetoAtualStore()
+    store.projeto = { id: 'p1', modo_voz: 'personagens' } as never
+    store.personagens = [{ id: 'r', nome: 'Rui', voz: null }] as never
+    await w.vm.$nextTick()
+    expect(botao(w, 'btn-gerar-cena').attributes('disabled')).toBeDefined()
+    await abrir_avancado(w)
+    expect(botao(w, 'btn-gerar-voz').attributes('disabled')).toBeDefined()
+    expect(botao(w, 'btn-gerar-video').attributes('disabled')).toBeDefined()
+    expect(botao(w, 'btn-gerar-imagem').attributes('disabled')).toBeUndefined()
+    expect(w.html()).toContain('title="Falta voz para: Rui"')
     w.unmount()
   })
 })

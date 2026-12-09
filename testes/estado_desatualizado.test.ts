@@ -46,7 +46,7 @@ function montar() {
     voz_narrador: 'pf_dora',
     checkpoint: 'ckpt.safetensors',
   })
-  const ana = criar_personagem(banco, projeto.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_dora' })
+  const ana = criar_personagem(banco, projeto.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_ana' })
   const beto = criar_personagem(banco, projeto.id, { nome: 'Beto', descricao_visual: 'alto', voz: 'pm_alex' })
   banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('red hair', ana.id)
   banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('tall', beto.id)

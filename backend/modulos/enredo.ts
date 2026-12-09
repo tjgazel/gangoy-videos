@@ -520,7 +520,8 @@ function gravar_cast(
   voz_narrador?: string,
   fichas: FichasPlano = { objetos: [], cenarios: [] },
 ): void {
-  // Cast (só adição). `em_uso` acompanha o rodízio dentro do projeto (só personagens têm voz).
+  // Cast (só adição). voz-exclusiva-personagem · 1.2 · `em_uso` traz as vozes dos personagens e cresce a
+  // cada voz atribuída; a voz do narrador vai como `voz_narrador`. Sem candidata, o personagem fica sem voz.
   const em_uso = so_personagens(personagens).map((p) => p.voz).filter((v): v is string => !!v)
   const voz_para = (genero: GeneroPersonagem, faixa?: FaixaEtaria | null): string | null => {
     const voz = escolher_voz(vozes, genero, em_uso, voz_narrador, faixa)

@@ -4,13 +4,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import SeletorVoz from '../../frontend/src/componentes/voz/seletor_voz.vue'
 import CardPersonagem from '../../frontend/src/componentes/projeto/card_personagem.vue'
+import CriarVoz from '../../frontend/src/componentes/voz/criar_voz.vue'
+import { useProjetoAtualStore } from '../../frontend/src/stores/projeto_atual'
+import type { Pinia } from 'pinia'
+import type { VueWrapper } from '@vue/test-utils'
 import { montar } from './montar'
 
-const { previa_voz, traduzir_campo } = vi.hoisted(() => ({ previa_voz: vi.fn(), traduzir_campo: vi.fn() }))
+const { previa_voz, traduzir_campo, listar_modelos_ollama } = vi.hoisted(() => ({
+  previa_voz: vi.fn(),
+  traduzir_campo: vi.fn(),
+  listar_modelos_ollama: vi.fn(async () => []),
+}))
 vi.mock('../../frontend/src/api', async (original) => ({
   ...(await original<object>()),
   previa_voz,
   traduzir_campo,
+  listar_modelos_ollama,
 }))
 
 const personagem = {
@@ -154,5 +163,81 @@ describe('card_personagem', () => {
   it('objeto não mostra a faixa etária', () => {
     const { w } = montar_card({ personagem: { ...personagem, tipo: 'objeto' } })
     expect(w.find('[data-testid="personagem-faixa"]').exists()).toBe(false)
+  })
+
+  // voz-exclusiva-personagem · 5.2 · "Criar voz pelo cartão" (spec telas-projeto, "Alerta de personagem sem voz").
+  const rui = { ...personagem, id: 'p3', nome: 'Rui', genero: 'masculino' as const, faixa_etaria: 'idoso' as const, tipo: 'personagem' as const }
+  function com_modo(w: VueWrapper, modo_voz: 'personagens' | 'narrado') {
+    const store = useProjetoAtualStore((w.vm as unknown as { $pinia: Pinia }).$pinia)
+    store.projeto = { id: 'proj', modelo: 'qwen-teste', modo_voz } as never
+    return store
+  }
+
+  it('sem voz no modo personagens mostra o chip "Sem voz" e o botão "Criar voz"', async () => {
+    const { w } = montar_card({ personagem: rui })
+    expect(w.find('[data-testid="chip-sem-voz"]').exists()).toBe(false)
+    com_modo(w, 'personagens')
+    await w.vm.$nextTick()
+    expect(w.get('[data-testid="chip-sem-voz"]').text()).toContain('Sem voz')
+    expect(w.find('[data-testid="btn-criar-voz-personagem"]').exists()).toBe(true)
+
+    await w.setProps({ personagem: { ...rui, voz: 'voxcpm/rui' } })
+    expect(w.find('[data-testid="chip-sem-voz"]').exists()).toBe(false)
+    expect(w.find('[data-testid="btn-criar-voz-personagem"]').exists()).toBe(false)
+  })
+
+  it('no modo narrado, ou para objeto, não mostra o chip nem o botão', async () => {
+    const { w } = montar_card({ personagem: rui })
+    com_modo(w, 'narrado')
+    await w.vm.$nextTick()
+    expect(w.find('[data-testid="chip-sem-voz"]').exists()).toBe(false)
+    const obj = montar_card({ personagem: { ...rui, tipo: 'objeto' } }).w
+    com_modo(obj, 'personagens')
+    await obj.vm.$nextTick()
+    expect(obj.find('[data-testid="chip-sem-voz"]').exists()).toBe(false)
+    expect(obj.find('[data-testid="btn-criar-voz-personagem"]').exists()).toBe(false)
+  })
+
+  it('Criar voz abre o modal com gênero e faixa do personagem; salvar atribui voxcpm/<id> e recarrega', async () => {
+    const { w, salvar } = montar_card({ personagem: rui })
+    com_modo(w, 'personagens')
+    await w.vm.$nextTick()
+    expect(w.findComponent(CriarVoz).exists()).toBe(false)
+    await w.get('[data-testid="btn-criar-voz-personagem"]').trigger('click')
+    const modal = w.findComponent(CriarVoz)
+    expect(modal.props()).toMatchObject({ genero_inicial: 'masculino', faixa_inicial: 'idoso' })
+
+    modal.vm.$emit('salva', { id: 'rui', voz_id: 'voxcpm/rui' })
+    modal.vm.$emit('fechar')
+    await flushPromises()
+    expect(salvar).toHaveBeenCalledWith({ voz: 'voxcpm/rui' })
+    expect(w.emitted('vozes-alteradas')).toHaveLength(1)
+    expect(w.findComponent(CriarVoz).exists()).toBe(false)
+  })
+
+  it('erro ao atribuir a voz criada (409) aparece no card', async () => {
+    const salvar = vi.fn().mockRejectedValue(new Error('A voz já é usada por "Ana".'))
+    const { w } = montar_card({ personagem: rui, salvar })
+    com_modo(w, 'personagens')
+    await w.vm.$nextTick()
+    await w.get('[data-testid="btn-criar-voz-personagem"]').trigger('click')
+    w.findComponent(CriarVoz).vm.$emit('salva', { id: 'rui', voz_id: 'voxcpm/rui' })
+    await flushPromises()
+    expect(w.get('[data-testid="personagem-erro"]').text()).toContain('já é usada por')
+  })
+  // voz-exclusiva-personagem · 5.3 · "Voz em uso indisponível no seletor": o card monta o mapa pelo store.
+  it('o seletor recebe as vozes do narrador e dos outros personagens como em uso', async () => {
+    const { w } = montar_card({ personagem: { ...personagem, voz: 'voxcpm/minha' } })
+    const store = com_modo(w, 'personagens')
+    store.projeto = { ...store.projeto, voz_narrador: 'padrao-narrador_m1' } as never
+    store.personagens = [
+      { ...personagem, voz: 'voxcpm/minha' },
+      { ...rui, voz: 'voxcpm/padrao-adulto_f1', nome: 'Bia' },
+    ] as never
+    await w.vm.$nextTick()
+    expect((w.findComponent(SeletorVoz).props() as { em_uso?: unknown }).em_uso).toEqual({
+      'voxcpm/padrao-narrador_m1': 'em uso pelo narrador',
+      'voxcpm/padrao-adulto_f1': 'em uso por Bia',
+    })
   })
 })

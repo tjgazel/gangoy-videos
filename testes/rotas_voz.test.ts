@@ -23,6 +23,8 @@ import { fonte_sistema } from '../backend/modulos/perfil_recursos'
 import { AVISO_SEM_PROVEDOR } from '../backend/modulos/provedores_voz'
 import type { PedidoSintese } from '../backend/modulos/servico_tts'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
+import { listar_jobs } from '../backend/modulos/fila_jobs'
+import { criar_personagem } from '../backend/modulos/personagens'
 import { aguardar_cadeia_enredo, resposta_fake_em_fases } from './auxiliar_enredo'
 
 // Fake Ollama: devolve um enredo válido com N cenas (N lido do prompt
@@ -286,3 +288,35 @@ async function criar_projeto_com_enredo(titulo: string, num_cenas = 2, base = ba
   expect(job.status, `enredo de "${titulo}" concluído`).toBe('concluido')
   return corpo.projeto
 }
+
+// voz-exclusiva-personagem · 3.1 · Bloqueio de áudio sem voz (spec voz-tts).
+describe('voz-exclusiva-personagem 3.1 — áudio bloqueado sem voz de personagem', () => {
+  it('Rui sem voz no modo personagens: 409 citando Rui e nenhum job; narrado e depois da voz: 202', async () => {
+    const projeto = await criar_projeto_com_enredo('Projeto Rui sem voz')
+    const banco = instA!.banco
+    banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(projeto.id)
+    criar_personagem(banco, projeto.id, { nome: 'Rui', descricao_visual: 'menino' })
+    const jobs_voz = () => listar_jobs(banco).filter((j) => j.projeto_id === projeto.id && j.nome === 'sintetizar_voz')
+
+    for (const url of [`${baseA}/api/voz/${projeto.id}`, `${baseA}/api/voz/${projeto.id}/cena/1`]) {
+      const res = await fetch(url, { method: 'POST' })
+      expect(res.status, url).toBe(409)
+      const corpo = (await res.json()) as { erro: string; sugestao: string }
+      expect(corpo.erro).toBe('Falta voz para: Rui.')
+      expect(corpo.sugestao).toBe('Crie ou escolha uma voz para cada personagem na etapa Personagens.')
+    }
+    expect(jobs_voz()).toEqual([])
+
+    banco.prepare("UPDATE projetos SET modo_voz = 'narrado' WHERE id = ?").run(projeto.id)
+    const narrado = await fetch(`${baseA}/api/voz/${projeto.id}/cena/1`, { method: 'POST' })
+    expect(narrado.status, 'modo narrado não bloqueia').toBe(202)
+    await aguardar_jobs(instA!, ((await narrado.json()) as RespostaJobs).jobs)
+
+    banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(projeto.id)
+    banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ? AND nome = 'Rui'").run(projeto.id)
+    const liberado = await fetch(`${baseA}/api/voz/${projeto.id}/cena/1`, { method: 'POST' })
+    expect(liberado.status, 'Rui com voz').toBe(202)
+    await aguardar_jobs(instA!, ((await liberado.json()) as RespostaJobs).jobs)
+    expect(jobs_voz()).toHaveLength(2)
+  })
+})

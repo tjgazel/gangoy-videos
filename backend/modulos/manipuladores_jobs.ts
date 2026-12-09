@@ -16,6 +16,7 @@ import { criar_manipulador_render_video, type DepsVideoKenBurns } from './job_vi
 import { criar_manipulador_render_movimento } from './job_movimento'
 import type { Gpu } from './perfil_recursos'
 import { enfileirar_video_cena } from './enfileirar_video'
+import { personagens_sem_voz } from './pendencias_voz'
 import { obter_projeto } from './projetos'
 import type { ExecutorJobs } from './executor_jobs'
 import { criar_manipulador_sintetizar_voz } from './job_sintetizar_voz'
@@ -64,6 +65,8 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     if (!projeto_id || typeof p?.ordem !== 'number' || typeof p.workspace !== 'string') return
     const projeto = obter_projeto(deps.banco, projeto_id)
     if (!projeto) return
+    // voz-exclusiva-personagem · D2 · imagem segue liberada: sem voz de personagem, só não encadeia o vídeo.
+    if (personagens_sem_voz(deps.banco, projeto.id).length > 0) return
     enfileirar_video_cena(deps.banco, deps.obter_executor(), projeto, p.ordem, apoio.job.prioridade, p.workspace)
   }
   // episodios-e-documento · D2 · Enredo em cadeia: plano (`gerar_enredo`) → episódio 1 → … → N.

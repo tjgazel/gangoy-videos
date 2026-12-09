@@ -49,15 +49,15 @@ type Ficha = Record<string, unknown> & { id: string }
 
 describe('vozes-por-idade 1.3', () => {
   it('Fichas existentes sem faixa: faixa nula e voz intacta', async () => {
-    const res = await postar({ nome: 'Sem faixa', genero: 'masculino', voz: 'am_adam' })
+    const res = await postar({ nome: 'Sem faixa', genero: 'masculino', voz: 'am_sem' })
     expect(res.status).toBe(201)
     const { personagem } = (await res.json()) as { personagem: Ficha }
     expect(personagem.faixa_etaria).toBeNull()
-    expect(personagem.voz).toBe('am_adam')
+    expect(personagem.voz).toBe('am_sem')
     const lista = (await (await fetch(`${base}/api/projetos/${projeto_id}/personagens`)).json()) as { personagens: Ficha[] }
     const achado = lista.personagens.find((p) => p.id === personagem.id)
     expect(achado?.faixa_etaria).toBeNull()
-    expect(achado?.voz).toBe('am_adam')
+    expect(achado?.voz).toBe('am_sem')
     expect(esquema_resposta.safeParse(achado).success).toBe(true)
   })
 

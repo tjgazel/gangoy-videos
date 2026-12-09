@@ -10,6 +10,7 @@ import { resolver_pesos_render, type DepsModelos } from './catalogo_modelos'
 import { audio_exigido } from './montagem'
 import { estado_render_cenas, estado_voz_cenas } from './servico_estado_projeto'
 import { exigir_ingles } from './traduzir_prompts'
+import { assegurar_vozes } from './pendencias_voz'
 
 export type TipoMidia = 'voz' | 'imagem' | 'video'
 
@@ -49,6 +50,9 @@ export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
   const { banco, executor, projeto, workspace } = o
   const tipos = o.tipos ?? new Set<TipoMidia>(['voz', 'imagem', 'video'])
   const plano = planejar_midia(o)
+  // voz-exclusiva-personagem · D2 · voz, vídeo ou imagem que encadeia o vídeo sem voz de personagem → 409
+  // antes de qualquer job; só imagens (sem vídeo encadeado) continuam liberadas.
+  if (plano.some((p) => p.fazer_voz || p.fazer_video || (p.fazer_imagem && tipos.has('video')))) assegurar_vozes(banco, projeto.id)
   // tarefa 1.9 · antes de qualquer job: imagem (ou vídeo de movimento) sem o inglês → 409.
   for (const p of plano) {
     if (p.fazer_imagem) exigir_ingles(banco, projeto.id, p.ordem)
@@ -60,7 +64,7 @@ export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
     : null
   const jobs: JobEnfileirado[] = []
   for (const p of plano) {
-    if (p.fazer_voz) jobs.push(enfileirar_voz_cena(executor, projeto.id, p.ordem, 'batch', workspace))
+    if (p.fazer_voz) jobs.push(enfileirar_voz_cena(banco, executor, projeto.id, p.ordem, 'batch', workspace))
     if (p.fazer_imagem && pesos) {
       jobs.push(enfileirar_imagem_cena(banco, executor, projeto, p.ordem, pesos, 'batch', workspace, tipos.has('video')))
     }

@@ -14,6 +14,7 @@ import type { FuncaoSondar } from '../modulos/executar_ffmpeg'
 import { esquema_pedido_exportar, type EstadoMontagem } from '../../compartilhado/contratos/montagem'
 import { pasta_cena, pasta_projeto } from '../caminhos'
 import { obter_projeto } from '../modulos/projetos'
+import { assegurar_vozes } from '../modulos/pendencias_voz'
 
 export interface ContextoRotasExportar {
   banco: DatabaseSync
@@ -33,6 +34,8 @@ export function registrar_rotas_exportar(app: Express, ctx: ContextoRotasExporta
       res.status(404).json({ erro: 'Projeto não encontrado.' })
       return
     }
+    // voz-exclusiva-personagem · D2 · personagem sem voz no modo "personagens" → 409, sem job.
+    assegurar_vozes(banco, projeto.id)
     const workspace = resolver_workspace()
     const pedido = esquema_pedido_exportar.safeParse(req.body ?? {})
     if (!pedido.success) {

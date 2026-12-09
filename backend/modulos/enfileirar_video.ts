@@ -7,6 +7,7 @@ import type { Projeto } from './projetos'
 import { computar_seed_cena } from './enredo'
 import type { ParametrosRenderVideo } from './job_video_ken_burns'
 import { prompt_da_cena } from './prompt_cena'
+import { assegurar_vozes } from './pendencias_voz'
 import { obter_config } from '../banco'
 import { NEGATIVO_MOVIMENTO, RESOLUCOES_LTX, RESOLUCAO_LTX_PADRAO } from './workflow_movimento'
 
@@ -22,6 +23,8 @@ export function enfileirar_video_cena(
   workspace: string,
   duracao_s?: number,                   // pedido explícito: vence a duração da cena
 ): { id: string; referencia: string } {
+  // voz-exclusiva-personagem · D2 · 409 antes de enfileirar se algum personagem estiver sem voz.
+  assegurar_vozes(banco, projeto.id)
   const linha = banco
     .prepare('SELECT seed, duracao_s, prompt_movimento FROM cenas WHERE projeto_id = ? AND ordem = ?')
     .get(projeto.id, ordem) as { seed?: string | null; duracao_s?: number | null; prompt_movimento?: string | null } | undefined

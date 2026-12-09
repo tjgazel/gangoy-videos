@@ -10,7 +10,7 @@ import { listar_cenas } from './enredo'
 import { listar_personagens } from './personagens'
 import type { Projeto } from './projetos'
 import { prompt_da_cena } from './prompt_cena'
-import { id_para_assinatura, resolver_voz } from './voz'
+import { id_para_assinatura, voz_da_cena } from './voz'
 import { limpar_rubrica } from './fala'
 import { duracao_clipe } from './duracao_clipe'
 import { faixa_duracao } from './visuais'
@@ -65,11 +65,13 @@ export function assinatura_voz_atual(banco: DatabaseSync, projeto: Projeto, orde
   const cena = listar_cenas(banco, projeto.id).find((c) => c.ordem === ordem)
   if (!cena) return null
   if ((cena.texto_fala ?? cena.descricao).trim() === '') return null
-  const voz = resolver_voz(
+  // voz-exclusiva-personagem · 1.3 · Não lança: personagem sem voz assina com voz vazia ("sem voz"),
+  // que difere de qualquer voz real e deixa a cena desatualizada até ele ganhar uma voz.
+  const voz = voz_da_cena(
     { modo_voz: projeto.modo_voz, voz_narrador: projeto.voz_narrador },
     listar_personagens(banco, projeto.id).map((p) => ({ nome: p.nome, voz: p.voz })),
     { falante: cena.falante },
-  )
+  ) ?? ''
   return assinatura_voz(texto_falado(cena), voz)
 }
 

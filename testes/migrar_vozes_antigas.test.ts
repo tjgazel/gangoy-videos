@@ -62,7 +62,7 @@ describe('troca das vozes antigas', () => {
 
   it('a segunda execução não muda nada', () => {
     const p = projeto_de_teste(tmp.banco)
-    criar_personagem(tmp.banco, p, { nome: 'Ana', descricao_visual: 'x', genero: 'feminino', voz: 'pf_dora' })
+    criar_personagem(tmp.banco, p, { nome: 'Ana', descricao_visual: 'x', genero: 'feminino', voz: 'pf_ana' })
     expect(migrar_vozes_antigas(tmp.banco)).toBe(2)
     expect(migrar_vozes_antigas(tmp.banco)).toBe(0)
   })

@@ -54,3 +54,20 @@ export function vozes_do_seletor<T extends VozSeletor>(
   const extra = genero ? vozes.filter((v) => v.genero !== genero && mesma_voz(v.id, selecionada)) : []
   return [...ordenar(do_genero), ...extra]
 }
+
+// voz-exclusiva-personagem · 5.3 · Mapa das vozes já usadas no projeto, para o seletor desativá-las:
+// id normalizado → "em uso por <nome>" ou "em uso pelo narrador". `dono` é o id do personagem do
+// seletor (fica fora do mapa) ou 'narrador' (o mapa leva só os personagens).
+export function vozes_em_uso(
+  personagens: ReadonlyArray<{ id: string; nome: string; voz?: string | null }>,
+  voz_narrador: string | null | undefined,
+  dono: string,
+): Record<string, string> {
+  const mapa: Record<string, string> = {}
+  if (dono !== 'narrador' && voz_narrador?.trim()) mapa[normalizar_id_voz(voz_narrador)] = 'em uso pelo narrador'
+  for (const p of personagens) {
+    if (p.id === dono || !p.voz?.trim()) continue
+    mapa[normalizar_id_voz(p.voz)] ??= `em uso por ${p.nome}`
+  }
+  return mapa
+}

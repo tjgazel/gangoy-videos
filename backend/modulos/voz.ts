@@ -5,8 +5,9 @@
 //   1) modo "narrado"                 → voz do narrador (sempre)
 //   2) falante "narrador"/vazio/null  → voz do narrador
 //   3) falante = personagem com voz   → voz desse personagem
-//   4) personagem sem voz / falante desconhecido → voz do narrador (defensivo)
-// NUNCA lança: qualquer falha ou dado ausente cai na voz do narrador.
+//   4) falante desconhecido            → voz do narrador (defensivo)
+//   5) personagem sem voz (modo "personagens") → lança "<nome> está sem voz." (voz-exclusiva-personagem
+//      1.3), sem cair no narrador. `voz_da_cena` é a versão que não lança (devolve null nesse caso).
 // Tipos estruturais próprios (o campo `voz` ainda não existe em `personagens`).
 
 import { e_narrador_padrao } from '../../compartilhado/contratos/vozes_padrao'
@@ -34,12 +35,13 @@ function qualificar_voz(voz: string): string {
   return voz.trim()
 }
 
-// D-5: resolve, para uma cena, o id de voz a usar conforme modo + falante.
-export function resolver_voz(
+// D-5: voz da cena conforme modo + falante, sem lançar. null = o falante é um personagem do projeto
+// sem voz (modo "personagens"); quem chama decide o que fazer (assinatura, listagem de uso).
+export function voz_da_cena(
   projeto: Pick<VozProjetoInput, 'modo_voz' | 'voz_narrador'>,
   personagens: VozPersonagemInput[],
   cena: CenaVoz,
-): string {
+): string | null {
   // R1: modo "narrado" usa a voz do narrador, independentemente do falante.
   if (projeto.modo_voz === 'narrado') return qualificar_voz(projeto.voz_narrador)
 
@@ -48,12 +50,25 @@ export function resolver_voz(
   // R2: falante "narrador" (ou ausente/vazio/whitespace) usa a voz do narrador.
   if (falante === '' || falante === 'narrador') return qualificar_voz(projeto.voz_narrador)
 
-  // R3: falante é um personagem existente (nome, trim) com voz não vazia → voz dele.
+  // R3/R5: falante é um personagem existente (nome, trim): a voz dele, ou null se não tiver.
   const personagem = personagens.find((p) => p.nome.trim() === falante)
-  if (personagem && (personagem.voz ?? '').trim() !== '') return qualificar_voz(personagem.voz as string)
+  if (personagem) return (personagem.voz ?? '').trim() !== '' ? qualificar_voz(personagem.voz as string) : null
 
-  // R4: personagem sem voz ou falante desconhecido → fallback defensivo no narrador.
+  // R4: falante desconhecido → voz do narrador (defensivo).
   return qualificar_voz(projeto.voz_narrador)
+}
+
+// D-5 + voz-exclusiva-personagem · D2 · Como `voz_da_cena`, mas o personagem sem voz lança
+// `ErroOperacional` (última defesa da síntese: nunca gera a fala com a voz do narrador).
+export function resolver_voz(
+  projeto: Pick<VozProjetoInput, 'modo_voz' | 'voz_narrador'>,
+  personagens: VozPersonagemInput[],
+  cena: CenaVoz,
+): string {
+  const voz = voz_da_cena(projeto, personagens, cena)
+  if (voz !== null) return voz
+  const nome = (cena.falante ?? '').trim()
+  throw new ErroOperacional(`${nome} está sem voz.`, `Crie ou escolha uma voz para ${nome} na etapa Personagens.`)
 }
 
 // projetos-e-cast · D-6 · Escolha em round-robin por gênero e faixa (função pura).
@@ -101,23 +116,28 @@ export interface VozBanco {
   faixa_etaria: FaixaEtaria | null
 }
 
-// Candidatos = vozes do mesmo gênero e da mesma faixa (nula = adulto); sem voz da faixa, as adultas;
-// sem gênero ou sem candidato, o banco inteiro (da faixa, senão adultas, senão tudo). O índice é
-// `k mod n`, com k = quantas vozes em uso estão entre os candidatos. Banco vazio → null.
+// voz-exclusiva-personagem · D4 · Candidatas = vozes do mesmo gênero e da mesma faixa (faixa nula da voz
+// e do personagem conta como adulto), fora as já usadas por outros personagens do projeto, a voz do
+// narrador e as vozes padrão de narrador. Devolve a primeira candidata na ordem recebida (catálogo,
+// padrão primeiro). Sem candidata, sem gênero ou banco vazio → null: não cai em outra faixa, outro
+// gênero nem no banco inteiro, e o personagem fica sem voz.
 export function escolher_voz(vozes: VozBanco[], genero: GeneroVoz | null, vozes_em_uso: string[], voz_narrador?: string, faixa?: FaixaEtaria | null): string | null {
-  if (vozes.length === 0) return null
-  const faixa_de = (v: VozBanco): FaixaEtaria => v.faixa_etaria ?? 'adulto'
+  if (vozes.length === 0 || !genero) return null
   const alvo: FaixaEtaria = faixa ?? 'adulto'
-  const da_faixa = vozes.filter((v) => faixa_de(v) === alvo)
-  const adultas = vozes.filter((v) => faixa_de(v) === 'adulto')
-  const por_genero = (base: VozBanco[]) => (genero ? base.filter((v) => v.genero === genero) : [])
-  const do_genero = por_genero(da_faixa).length > 0 ? por_genero(da_faixa) : por_genero(adultas)
-  const banco = da_faixa.length > 0 ? da_faixa : adultas.length > 0 ? adultas : vozes
-  let candidatos = (do_genero.length > 0 ? do_genero : banco).map((v) => v.id)
-  // O narrador do projeto e as vozes padrão de narrador ficam fora do rodízio quando sobra outro candidato.
   const narrador = voz_narrador?.trim()
-  const sem_narrador = candidatos.filter((id) => id !== narrador && !e_narrador_padrao(id))
-  if (sem_narrador.length > 0) candidatos = sem_narrador
-  const k = vozes_em_uso.filter((id) => candidatos.includes(id)).length
-  return candidatos[k % candidatos.length]
+  const em_uso = new Set(vozes_em_uso)
+  const livre = vozes.find((v) =>
+    v.genero === genero &&
+    (v.faixa_etaria ?? 'adulto') === alvo &&
+    !em_uso.has(v.id) &&
+    v.id !== narrador &&
+    !e_narrador_padrao(v.id))
+  return livre?.id ?? null
+}
+
+// voz-exclusiva-personagem · D1 · Nomes dos personagens sem voz (nula ou vazia) no modo "personagens";
+// no modo "narrado" nunca há pendência.
+export function pendencias_voz(personagens: { nome: string; voz: string | null }[], modo_voz: string): string[] {
+  if (modo_voz !== 'personagens') return []
+  return personagens.filter((p) => !p.voz?.trim()).map((p) => p.nome)
 }

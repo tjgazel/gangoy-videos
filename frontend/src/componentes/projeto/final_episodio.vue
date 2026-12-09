@@ -7,6 +7,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { mdiAlert, mdiDownload, mdiFolderOpen } from '@mdi/js'
 import { ErroApi, exportar_mp4, obter_montagem, url_midia, type EpisodioApi, type EstadoMontagem } from '../../api'
 import { useFilaStore, type JobFila } from '../../stores/fila'
+import { useProjetoAtualStore } from '../../stores/projeto_atual'
 import ProgressoJob from '../base/progresso_job.vue'
 import MontagemTimeline from '../montagem/montagem_timeline.vue'
 
@@ -14,6 +15,12 @@ const props = defineProps<{ projeto_id: string; episodio: EpisodioApi; multi: bo
 const emit = defineEmits<{ exportado: [] }>()
 
 const fila = useFilaStore()
+// voz-exclusiva-personagem · 5.1 · Sem voz para algum personagem, a exportação responde 409: botão desativado.
+const projeto_atual = useProjetoAtualStore()
+const motivo_sem_voz = computed(() => {
+  const nomes = projeto_atual.personagens_sem_voz ?? []
+  return nomes.length ? `Falta voz para: ${nomes.join(', ')}` : undefined
+})
 const montagem = ref<EstadoMontagem | null>(null)
 const enfileirando = ref(false)
 const erro = ref<{ mensagem: string; sugestao: string | null; problemas: string[] } | null>(null)
@@ -148,10 +155,19 @@ async function abrir_pasta(): Promise<void> {
     <div class="d-flex align-center ga-3 flex-wrap mb-3">
       <span class="text-body-2 text-medium-emphasis">{{ Math.round(duracao_s) }} s</span>
       <v-spacer />
-      <v-btn color="primary" size="small" :loading="exportando" :disabled="exportando" data-testid="btn-exportar-episodio" @click="exportar">
-        <v-icon :icon="mdiDownload" size="18" class="me-2" />
-        {{ existe ? 'Exportar episódio de novo' : 'Exportar episódio' }}
-      </v-btn>
+      <span :title="motivo_sem_voz">
+        <v-btn
+          color="primary"
+          size="small"
+          :loading="exportando"
+          :disabled="exportando || !!motivo_sem_voz"
+          data-testid="btn-exportar-episodio"
+          @click="exportar"
+        >
+          <v-icon :icon="mdiDownload" size="18" class="me-2" />
+          {{ existe ? 'Exportar episódio de novo' : 'Exportar episódio' }}
+        </v-btn>
+      </span>
     </div>
 
     <ProgressoJob v-if="job && job.status !== 'concluido'" class="mb-3" :job="job" @cancelar="cancelar" />

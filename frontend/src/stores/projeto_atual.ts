@@ -86,6 +86,12 @@ export const useProjetoAtualStore = defineStore('projeto_atual', {
       }
       return resultado
     },
+    // voz-exclusiva-personagem · 5.1 · Nomes dos personagens sem voz no modo "personagens" (vazio no
+    // narrado). Mesma regra de `pendencias_voz` do backend; reage na hora à edição dos personagens.
+    personagens_sem_voz(state): string[] {
+      if (state.projeto?.modo_voz !== 'personagens') return []
+      return state.personagens.filter((p) => !p.voz?.trim()).map((p) => p.nome)
+    },
     // D10 · Imagem da cena: presença e versão (`mtimeMs`) para a URL da prévia. Sem estado, ausente.
     imagem_cena(state): (ordem: number) => { presente: boolean; atualizado_em: number | null } {
       return (ordem: number) => {

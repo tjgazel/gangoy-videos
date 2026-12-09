@@ -102,16 +102,32 @@ describe('F3 T-3.1 — CRUD com voz (HTTP)', () => {
     expect(corpo.problemas.some((p) => p.campo === 'modo_voz')).toBe(true)
   })
 
+  it('voz_na_criacao com voz já usada no projeto (narrador ou outro personagem) → 409', async () => {
+    const pid = await criar_projeto(corpo_projeto_completo())
+    const criar = (nome: string, voz: string) => fetch(`${base}/api/projetos/${pid}/personagens`, {
+      method: 'POST',
+      headers: json_headers(),
+      body: JSON.stringify({ nome, descricao_visual: 'x', voz }),
+    })
+    const do_narrador = await criar('Ana', 'pf_dora')
+    expect(do_narrador.status).toBe(409)
+    expect(((await do_narrador.json()) as { erro: string }).erro).toContain('narrador')
+    expect((await criar('Bia', 'pf_bia')).status).toBe(201)
+    const repetida = await criar('Cris', 'pf_bia')
+    expect(repetida.status).toBe(409)
+    expect(((await repetida.json()) as { erro: string }).erro).toContain('Bia')
+  })
+
   it('voz_na_criacao: personagem com voz → 201 traz a voz; sem campo → voz nula', async () => {
     projeto_id = await criar_projeto(corpo_projeto_completo())
     const ana = await fetch(`${base}/api/projetos/${projeto_id}/personagens`, {
       method: 'POST',
       headers: json_headers(),
-      body: JSON.stringify({ nome: 'Ana', descricao_visual: 'loira', voz: 'pf_dora' }),
+      body: JSON.stringify({ nome: 'Ana', descricao_visual: 'loira', voz: 'pf_ana' }),
     })
     expect(ana.status).toBe(201)
     const ana_dados = (await ana.json()) as { personagem: { id: string; voz: string | null } }
-    expect(ana_dados.personagem.voz).toBe('pf_dora')
+    expect(ana_dados.personagem.voz).toBe('pf_ana')
     ana_id = ana_dados.personagem.id
 
     const bruno = await fetch(`${base}/api/projetos/${projeto_id}/personagens`, {
@@ -176,5 +192,43 @@ describe('F3 T-3.1 — CRUD com voz (HTTP)', () => {
     const corpo = (await resp.json()) as { erro: string }
     expect(typeof corpo.erro).toBe('string')
     expect(corpo.erro.length).toBeGreaterThan(0)
+  })
+})
+
+// voz-exclusiva-personagem · 2.1 · Trocar o narrador para a voz de um personagem do projeto é recusado.
+describe('voz-exclusiva-personagem 2.1 — troca do narrador', () => {
+  it('narrador para a voz de um personagem do projeto → 409 citando o personagem; narrador não muda', async () => {
+    const pid = await criar_projeto(corpo_projeto_completo({ voz_narrador: 'voxcpm/narra' }))
+    const res_c = await fetch(`${base}/api/projetos/${pid}/personagens`, {
+      method: 'POST',
+      headers: json_headers(),
+      body: JSON.stringify({ nome: 'Caio', descricao_visual: 'x', voz: 'voxcpm/voz-caio' }),
+    })
+    expect(res_c.status).toBe(201)
+    const resp = await fetch(`${base}/api/projetos/${pid}`, {
+      method: 'PUT',
+      headers: json_headers(),
+      body: JSON.stringify(corpo_projeto_completo({ voz_narrador: 'voxcpm/voz-caio' })),
+    })
+    expect(resp.status).toBe(409)
+    expect(((await resp.json()) as { erro: string }).erro).toBe('A voz já é de Caio neste projeto.')
+    const ler = (await (await fetch(`${base}/api/projetos/${pid}`)).json()) as { projeto: { voz_narrador: string } }
+    expect(ler.projeto.voz_narrador).toBe('voxcpm/narra')
+  })
+
+  it('narrador para a voz de um personagem de outro projeto → aceito', async () => {
+    const p1 = await criar_projeto(corpo_projeto_completo({ voz_narrador: 'voxcpm/narra' }))
+    await fetch(`${base}/api/projetos/${p1}/personagens`, {
+      method: 'POST',
+      headers: json_headers(),
+      body: JSON.stringify({ nome: 'Duda', descricao_visual: 'x', voz: 'voxcpm/voz-duda' }),
+    })
+    const p2 = await criar_projeto(corpo_projeto_completo({ voz_narrador: 'voxcpm/narra' }))
+    const resp = await fetch(`${base}/api/projetos/${p2}`, {
+      method: 'PUT',
+      headers: json_headers(),
+      body: JSON.stringify(corpo_projeto_completo({ voz_narrador: 'voxcpm/voz-duda' })),
+    })
+    expect(resp.status).toBe(200)
   })
 })

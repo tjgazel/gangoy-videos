@@ -107,6 +107,43 @@ describe('projetos-e-cast T-5.1', () => {
     expect(ok.status).toBe(200)
   })
 
+  // voz-exclusiva-personagem · 2.1 · PATCH recusa voz de outro personagem ou do narrador do projeto.
+  it('PATCH com a voz de outro personagem do projeto dá 409 citando o dono; voz não muda', async () => {
+    await criar({ nome: 'Rui', voz: 'voxcpm/voz-rui' })
+    const s = await criar({ nome: 'Sol', voz: 'voxcpm/voz-sol' })
+    const res = await patch(s.id as string, { voz: 'voxcpm/voz-rui' })
+    expect(res.status).toBe(409)
+    const corpo = (await res.json()) as { erro: string; sugestao: string }
+    expect(corpo.erro).toBe('A voz já é de Rui neste projeto.')
+    expect(corpo.sugestao).toBe('Escolha outra voz ou crie uma nova para este personagem.')
+    const banco = new DatabaseSync(arquivo_banco)
+    const linha = banco.prepare('SELECT voz FROM personagens WHERE id = ?').get(s.id as string) as { voz: string }
+    banco.close()
+    expect(linha.voz).toBe('voxcpm/voz-sol')
+  })
+
+  it('PATCH com a voz do narrador dá 409; mesma voz em outro projeto é aceita', async () => {
+    const proj = (await (await fetch(`${base}/api/projetos/${projeto_id}`)).json()) as { projeto: { voz_narrador: string } }
+    const t = await criar({ nome: 'Teo', voz: 'voxcpm/voz-teo' })
+    const res = await patch(t.id as string, { voz: proj.projeto.voz_narrador })
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { erro: string }).erro).toBe('A voz já é do narrador deste projeto.')
+    const outro = await fetch(`${base}/api/projetos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titulo: 'Outro projeto', modelo: 'llama3:8b' }),
+    })
+    const outro_id = ((await outro.json()) as { projeto: { id: string } }).projeto.id
+    const res_u = await fetch(`${base}/api/projetos/${outro_id}/personagens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome: 'Uri', descricao_visual: 'x', voz: 'voxcpm/voz-uri' }),
+    })
+    const u = ((await res_u.json()) as Resp).personagem
+    expect((await patch(u.id as string, { voz: 'voxcpm/voz-teo' })).status).toBe(200)
+    expect((await patch(t.id as string, { voz: 'voxcpm/voz-teo' })).status).toBe(200)
+  })
+
   it('atualizar_personagem envia PATCH /api/personagens/:id e devolve o personagem', async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true, status: 200, statusText: '',

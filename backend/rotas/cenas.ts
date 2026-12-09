@@ -11,7 +11,7 @@ import { listar_personagens } from '../modulos/personagens'
 import { obter_projeto } from '../modulos/projetos'
 import type { ExecutorJobs } from '../modulos/executor_jobs'
 import { enfileirar_reescrita } from '../modulos/reescrever_cena'
-import { resolver_voz } from '../modulos/voz'
+import { voz_da_cena } from '../modulos/voz'
 import { pasta_cena } from '../caminhos'
 import { enfileirar_plano_midia, type TipoMidia } from '../modulos/plano_midia_cena'
 import type { DepsModelos } from '../modulos/catalogo_modelos'
@@ -177,22 +177,25 @@ export function registrar_rotas_cenas(
     )
     for (const cena of listar_cenas(banco, projeto.id)) {
       if ((cena.texto_fala ?? cena.descricao).trim() === '') continue
-      const voz = resolver_voz(
+      // voz-exclusiva-personagem · 1.3 · Mesma regra da síntese (`voz_da_cena`): personagem sem voz não
+      // usa voz nenhuma (nem a do narrador), então a cena dele fica fora da lista.
+      const voz = voz_da_cena(
         { modo_voz: projeto.modo_voz, voz_narrador: projeto.voz_narrador },
         personagens.map((p) => ({ nome: p.nome, voz: p.voz })),
         { falante: cena.falante },
       )
-      // Dono: o personagem só quando a voz dele é a que a cena usa; senão, o narrador.
+      if (voz === null) continue
+      // Dono: o personagem falante (com voz) no modo "personagens"; senão, o narrador.
       const falante = (cena.falante ?? '').trim()
       const personagem = projeto.modo_voz === 'personagens' && falante !== '' && falante !== 'narrador'
-        ? personagens.find((p) => p.nome.trim() === falante && (p.voz ?? '').trim() !== '')
+        ? personagens.find((p) => p.nome.trim() === falante)
         : undefined
       const dono = personagem ? personagem.id : 'narrador'
       if (!donos.has(dono)) {
         donos.set(dono, {
           dono,
           nome: personagem ? personagem.nome.trim() : 'Narrador',
-          voz: personagem ? (personagem.voz as string) : projeto.voz_narrador,
+          voz,
           episodios: new Set(),
           vozes_audio: new Set(),
         })

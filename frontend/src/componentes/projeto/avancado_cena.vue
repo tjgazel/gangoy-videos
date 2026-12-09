@@ -16,6 +16,8 @@ defineProps<{
   voz_bloqueada: boolean
   imagem_bloqueada: boolean
   video_bloqueado: boolean
+  // voz-exclusiva-personagem · 5.1 · "Falta voz para: ..." no title dos botões de voz e vídeo.
+  motivo_sem_voz?: string
 }>()
 const prompt_pt = defineModel<string>('prompt_pt', { required: true })
 const prompt = defineModel<string>('prompt', { required: true })
@@ -67,15 +69,19 @@ const emit = defineEmits<{
           data-testid="campo-duracao"
         />
         <div class="d-flex flex-wrap ga-2">
-          <v-btn variant="tonal" :disabled="voz_bloqueada" data-testid="btn-gerar-voz" @click="emit('gerar', 'voz')">
-            Gerar voz
-          </v-btn>
+          <span :title="motivo_sem_voz">
+            <v-btn variant="tonal" :disabled="voz_bloqueada" data-testid="btn-gerar-voz" @click="emit('gerar', 'voz')">
+              Gerar voz
+            </v-btn>
+          </span>
           <v-btn variant="tonal" :disabled="imagem_bloqueada" data-testid="btn-gerar-imagem" @click="emit('gerar', 'imagem')">
             Gerar imagem
           </v-btn>
-          <v-btn variant="tonal" :disabled="video_bloqueado" data-testid="btn-gerar-video" @click="emit('gerar', 'video')">
-            Gerar vídeo
-          </v-btn>
+          <span :title="motivo_sem_voz">
+            <v-btn variant="tonal" :disabled="video_bloqueado" data-testid="btn-gerar-video" @click="emit('gerar', 'video')">
+              Gerar vídeo
+            </v-btn>
+          </span>
         </div>
       </v-expansion-panel-text>
     </v-expansion-panel>

@@ -4,12 +4,13 @@
 // vão os campos alterados e, se o salvamento falhar, os campos voltam ao valor salvo (rollback).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { mdiAccount, mdiCube, mdiImageFilterHdr } from '@mdi/js'
-import { traduzir_campo, type FaixaEtaria, type Personagem, type UsoVoz, type Voz } from '../../api'
+import { traduzir_campo, type FaixaEtaria, type Personagem, type UsoVoz, type Voz, type VozLocalApi } from '../../api'
 import { useFilaStore } from '../../stores/fila'
 import { useProjetoAtualStore } from '../../stores/projeto_atual'
 import CampoBilingue from './campo_bilingue.vue'
-import { vozes_do_seletor } from '../voz/ordem_vozes'
+import { vozes_do_seletor, vozes_em_uso } from '../voz/ordem_vozes'
 import SeletorVoz from '../voz/seletor_voz.vue'
+import CriarVoz from '../voz/criar_voz.vue'
 
 type Genero = 'feminino' | 'masculino' | null
 export interface AlteracoesPersonagem {
@@ -27,6 +28,8 @@ const props = defineProps<{
   uso?: UsoVoz[]
   salvar: (alteracoes: AlteracoesPersonagem) => Promise<void>
 }>()
+// `vozes-alteradas`: uma voz foi criada aqui; o pai recarrega o catálogo de vozes.
+const emit = defineEmits<{ (e: 'vozes-alteradas'): void }>()
 
 const nome = ref(props.personagem.nome)
 const descricao = ref(props.personagem.descricao_visual)
@@ -131,6 +134,33 @@ const icone_tipo = computed(() =>
   props.personagem.tipo === 'objeto' ? mdiCube : props.personagem.tipo === 'cenario' ? mdiImageFilterHdr : mdiAccount,
 )
 
+// voz-exclusiva-personagem · 5.2 · D6 · No modo "personagens", personagem sem voz salva mostra "Sem voz"
+// e "Criar voz": o modal abre com gênero e faixa do personagem e a voz salva (`voxcpm/<id>`) é atribuída
+// pela mesma prop `salvar` da troca de voz (o pai persiste e recarrega os personagens).
+const projeto_atual = useProjetoAtualStore()
+const sem_voz = computed(
+  () => eh_personagem.value && projeto_atual.projeto?.modo_voz === 'personagens' && !props.personagem.voz?.trim(),
+)
+const criando_voz = ref(false)
+
+// voz-exclusiva-personagem · 5.3 · Vozes dos outros personagens e do narrador ficam desativadas no seletor.
+const em_uso = computed(() =>
+  vozes_em_uso(projeto_atual.personagens, projeto_atual.projeto?.voz_narrador, props.personagem.id),
+)
+
+async function atribuir_voz_criada(nova: VozLocalApi): Promise<void> {
+  emit('vozes-alteradas')
+  salvando.value = true
+  erro.value = null
+  try {
+    await props.salvar({ voz: nova.voz_id })
+  } catch (e: unknown) {
+    erro.value = e instanceof Error && e.message ? e.message : 'Não foi possível atribuir a voz criada.'
+  } finally {
+    salvando.value = false
+  }
+}
+
 defineExpose({ vozes_ordenadas, genero, faixa })
 </script>
 
@@ -152,6 +182,7 @@ defineExpose({ vozes_ordenadas, genero, faixa })
       >
         {{ personagem.origem === 'modelo' ? 'Modelo' : 'Você' }}
       </v-chip>
+      <v-chip v-if="sem_voz" size="small" variant="tonal" color="error" data-testid="chip-sem-voz">Sem voz</v-chip>
     </div>
 
     <v-text-field
@@ -206,12 +237,32 @@ defineExpose({ vozes_ordenadas, genero, faixa })
         label="Voz"
         :dono="{ chave: personagem.id, nome: personagem.nome }"
         :uso="uso"
+        :em_uso="em_uso"
         clearable
         :disabled="salvando || vozes.length === 0"
         style="min-width: 160px; flex: 1"
         data-testid="personagem-voz"
       />
     </div>
+    <div v-if="sem_voz" class="d-flex justify-end mb-3">
+      <v-btn
+        variant="tonal"
+        color="primary"
+        size="small"
+        :disabled="salvando"
+        data-testid="btn-criar-voz-personagem"
+        @click="criando_voz = true"
+      >
+        Criar voz
+      </v-btn>
+    </div>
+    <criar-voz
+      v-if="criando_voz"
+      :genero_inicial="personagem.genero"
+      :faixa_inicial="personagem.faixa_etaria ?? null"
+      @salva="atribuir_voz_criada"
+      @fechar="criando_voz = false"
+    />
 
     <v-alert v-if="erro" type="error" variant="tonal" density="compact" class="mb-3" data-testid="personagem-erro">
       {{ erro }}

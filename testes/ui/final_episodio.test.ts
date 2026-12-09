@@ -19,6 +19,7 @@ vi.mock('../../frontend/src/api', () => api)
 
 import FinalEpisodio from '../../frontend/src/componentes/projeto/final_episodio.vue'
 import { useFilaStore } from '../../frontend/src/stores/fila'
+import { useProjetoAtualStore } from '../../frontend/src/stores/projeto_atual'
 
 const sem_arquivos = { legenda_srt: null, legenda_vtt: null, audio: null }
 const cena = (ordem: number, video = true) => ({ ordem, video, duracao_s: 4, audio: true, audio_exigido: true, miniatura: null })
@@ -109,6 +110,17 @@ describe('Vídeo final do episódio', () => {
     expect(w.find('[data-testid="clipe-1"]').exists()).toBe(false)
     expect(w.find('[data-testid="clipe-4"] [data-testid="clipe-faltante"]').exists()).toBe(true)
     expect(w.find('[data-testid="clipe-5"] [data-testid="clipe-faltante"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('Rui sem voz: Exportar episódio desativado com o motivo', async () => {
+    const w = await montar()
+    const store = useProjetoAtualStore()
+    store.projeto = { id: 'p1', modo_voz: 'personagens' } as never
+    store.personagens = [{ id: 'r', nome: 'Rui', voz: '' }] as never
+    await flushPromises()
+    expect(w.find('[data-testid="btn-exportar-episodio"]').attributes('disabled')).toBeDefined()
+    expect(w.html()).toContain('title="Falta voz para: Rui"')
     w.unmount()
   })
 })

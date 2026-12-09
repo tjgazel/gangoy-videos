@@ -22,7 +22,9 @@ type Genero = 'feminino' | 'masculino'
 type Faixa = 'crianca' | 'adulto' | 'idoso'
 
 // `escolher_modelo` (tela Sistema): sempre mostra "Modelo para traduzir", mesmo com um projeto aberto.
-const props = defineProps<{ escolher_modelo?: boolean }>()
+// voz-exclusiva-personagem · 5.2 · `genero_inicial` e `faixa_inicial` (cartão do personagem) preenchem
+// gênero e faixa das duas abas ao abrir.
+const props = defineProps<{ escolher_modelo?: boolean; genero_inicial?: Genero | null; faixa_inicial?: Faixa | null }>()
 
 const emit = defineEmits<{
   (e: 'salva', voz: VozLocalApi): void
@@ -47,8 +49,8 @@ const ocupado = ref(false)
 // Desenhar
 const nome_desenhada = ref('')
 const descricao = ref('')
-const genero_desenhada = ref<Genero | null>(null)
-const faixa_desenhada = ref<Faixa | null>('adulto')
+const genero_desenhada = ref<Genero | null>(props.genero_inicial ?? null)
+const faixa_desenhada = ref<Faixa | null>(props.faixa_inicial ?? 'adulto')
 const frase = ref(FRASE_PADRAO)
 // Últimas variações geradas: valem só para a descrição com que foram geradas.
 const LETRAS = ['A', 'B', 'C'] as const
@@ -84,8 +86,8 @@ const pode_salvar_desenhada = computed(() => !ocupado.value && nome_desenhada.va
 const nome_clonada = ref('')
 const arquivo = ref<File | File[] | null>(null)
 const transcricao = ref('')
-const genero_clonada = ref<Genero | null>(null)
-const faixa_clonada = ref<Faixa | null>('adulto')
+const genero_clonada = ref<Genero | null>(props.genero_inicial ?? null)
+const faixa_clonada = ref<Faixa | null>(props.faixa_inicial ?? 'adulto')
 const autorizado = ref(false)
 
 const arquivo_escolhido = computed<File | null>(() =>

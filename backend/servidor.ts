@@ -87,6 +87,7 @@ import { definir_provedor_voxcpm, provedor_voxcpm_atual, type FuncaoSintetizar }
 // vozes-gratis · 2.5 · Vozes próprias e VoxCPM2 (motor residente, provedor e rotas).
 import { criar_vozes_locais } from './modulos/vozes_locais'
 import { migrar_vozes_antigas } from './modulos/migrar_vozes_antigas'
+import { ajustar_vozes_exclusivas } from './modulos/ajustar_vozes_exclusivas'
 import { criar_motor_voxcpm, type MotorVoxcpm } from './modulos/motor_voxcpm'
 import { criar_provedor_voxcpm } from './modulos/provedor_voxcpm'
 import { caminhos_voz_local, deps_voz_local_reais, sondar_transcritor, sondar_voxcpm } from './modulos/instalar_voz_local'
@@ -267,6 +268,8 @@ export function criar_servidor(
   if (voz_local.semear_padrao) {
     vozes_locais().semear_padrao()
     migrar_vozes_antigas(banco)
+    // voz-exclusiva-personagem · 4.1 · D5 · Aplica a voz exclusiva aos projetos existentes.
+    ajustar_vozes_exclusivas(banco)
   }
   if (voxcpm_ligado) definir_provedor_voxcpm(provedor_voxcpm)
   // vozes-gratis · 3.3 · D5 · Transcritor real: abre o Python a cada chamada; o ffmpeg do app é

@@ -18,6 +18,8 @@ export const esquema_etapa = z
 export const esquema_pipeline = z
   .object({
     etapas: z.array(esquema_etapa),
+    // voz-exclusiva-personagem · 3.1 · nomes dos personagens sem voz no modo "personagens" (vazio no narrado).
+    personagens_sem_voz: z.array(z.string()).optional(),
   })
   .strict()
 

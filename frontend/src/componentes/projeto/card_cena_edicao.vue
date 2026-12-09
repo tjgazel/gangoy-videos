@@ -115,13 +115,21 @@ const rotulo_selo = computed(() => {
   return { desatualizada: 'Desatualizada', falta: 'Falta gerar', pronta: 'Pronta' }[selo.value]
 })
 
+// voz-exclusiva-personagem · 5.1 · Sem voz para algum personagem, voz, vídeo e mídia da cena ficam
+// bloqueados (409 no backend); a imagem continua liberada.
+const projeto_atual = useProjetoAtualStore()
+const motivo_sem_voz = computed(() => {
+  const nomes = projeto_atual.personagens_sem_voz ?? []
+  return nomes.length ? `Falta voz para: ${nomes.join(', ')}` : undefined
+})
 const voz_bloqueada = computed(
-  () => props.estado.voz === 'sem_fala' || props.estado.voz === 'gerando' || tem_alteracoes.value,
+  () => props.estado.voz === 'sem_fala' || props.estado.voz === 'gerando' || tem_alteracoes.value || !!motivo_sem_voz.value,
 )
 // Gerar com edições não salvas usaria o texto/prompt antigo do banco: salve antes.
 const imagem_bloqueada = computed(() => props.estado.imagem === 'gerando' || tem_alteracoes.value)
 const video_bloqueado = computed(
-  () => props.estado.imagem !== 'pronta' || props.estado.video === 'gerando' || tem_alteracoes.value,
+  () =>
+    props.estado.imagem !== 'pronta' || props.estado.video === 'gerando' || tem_alteracoes.value || !!motivo_sem_voz.value,
 )
 
 // Tradução (4.3): o job `traducao:<projeto>:cena:<ordem>:<campo>` aparece na fila; enquanto estiver
@@ -157,7 +165,9 @@ async function traduzir(campo: CampoTraducao, direcao: 'pt_en' | 'en_pt') {
 // Gerar cena (2.5): enfileira o que falta; com tudo em dia vira "Gerar de novo" e pede confirmação.
 const confirmando = ref(false)
 const gerando_cena = ref(false)
-const gerar_cena_bloqueado = computed(() => tem_alteracoes.value || selo.value === 'gerando' || gerando_cena.value)
+const gerar_cena_bloqueado = computed(
+  () => tem_alteracoes.value || selo.value === 'gerando' || gerando_cena.value || !!motivo_sem_voz.value,
+)
 const rotulo_gerar_cena = computed(() =>
   tem_alteracoes.value ? 'Salve para gerar' : selo.value === 'pronta' ? 'Gerar de novo' : 'Gerar cena',
 )
@@ -252,6 +262,7 @@ defineExpose({ tem_alteracoes })
             :voz_bloqueada="voz_bloqueada"
             :imagem_bloqueada="imagem_bloqueada"
             :video_bloqueado="video_bloqueado"
+            :motivo_sem_voz="motivo_sem_voz"
             @traduzir="traduzir"
             @gerar="emit('gerar', $event)"
           />
@@ -270,16 +281,18 @@ defineExpose({ tem_alteracoes })
       </v-btn>
       <v-btn variant="tonal" data-testid="btn-pedir-ia" @click="emit('pedir_ia')">Pedir à IA</v-btn>
       <v-spacer />
-      <v-btn
-        color="primary"
-        variant="tonal"
-        :disabled="gerar_cena_bloqueado"
-        :loading="gerando_cena"
-        data-testid="btn-gerar-cena"
-        @click="pedir_gerar_cena"
-      >
-        {{ rotulo_gerar_cena }}
-      </v-btn>
+      <span :title="motivo_sem_voz">
+        <v-btn
+          color="primary"
+          variant="tonal"
+          :disabled="gerar_cena_bloqueado"
+          :loading="gerando_cena"
+          data-testid="btn-gerar-cena"
+          @click="pedir_gerar_cena"
+        >
+          {{ rotulo_gerar_cena }}
+        </v-btn>
+      </span>
     </v-card-actions>
     <v-dialog v-model="confirmando" max-width="420">
       <v-card title="Gerar de novo?">

@@ -99,7 +99,8 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
       return
     }
 
-    // Voz: modo do projeto + personagens + falante da cena (resolver_voz não lança).
+    // Voz: modo do projeto + personagens + falante da cena. Personagem sem voz lança ErroOperacional
+    // ("<nome> está sem voz."), que vira a falha do job com a mensagem (voz-exclusiva-personagem 1.3).
     const personagens = listar_personagens(banco, projeto_id)
     const voz = resolver_voz(
       { modo_voz: projeto.modo_voz, voz_narrador: projeto.voz_narrador },

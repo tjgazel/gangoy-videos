@@ -1,29 +1,30 @@
-// projetos-e-cast · T-1.3 · Round-robin por gênero (voz.ts, função pura).
-// vozes-padrao · 2.1 · O banco são vozes do VoxCPM2 com gênero e faixa salvos.
+// projetos-e-cast · T-1.3 · Escolha de voz por gênero (voz.ts, função pura).
+// voz-exclusiva-personagem · 1.1 · Primeira candidata livre do mesmo gênero e faixa, sem rodízio;
+// sem candidata, null. `pendencias_voz` lista os personagens sem voz no modo "personagens".
 import { describe, expect, it } from 'vitest'
-import { escolher_voz, type VozBanco } from '../backend/modulos/voz'
+import { escolher_voz, pendencias_voz, type VozBanco } from '../backend/modulos/voz'
 
 const voz = (id: string, genero: VozBanco['genero']): VozBanco => ({ id: `voxcpm/${id}`, genero, faixa_etaria: 'adulto' })
 
 describe('escolher_voz', () => {
   const banco = [voz('dora', 'feminino'), voz('ana', 'feminino'), voz('alex', 'masculino')]
 
-  it('feminino: round-robin entre as femininas', () => {
+  it('feminino: primeira livre na ordem do banco; sem livre, null (sem rodízio)', () => {
     expect(escolher_voz(banco, 'feminino', [])).toBe('voxcpm/dora')
     expect(escolher_voz(banco, 'feminino', ['voxcpm/dora'])).toBe('voxcpm/ana')
-    expect(escolher_voz(banco, 'feminino', ['voxcpm/dora', 'voxcpm/ana'])).toBe('voxcpm/dora')
+    expect(escolher_voz(banco, 'feminino', ['voxcpm/dora', 'voxcpm/ana'])).toBeNull()
   })
 
-  it('vozes em uso fora dos candidatos não contam', () => {
+  it('vozes em uso fora dos candidatos não atrapalham', () => {
     expect(escolher_voz(banco, 'feminino', ['voxcpm/alex', 'pf_dora'])).toBe('voxcpm/dora')
   })
 
-  it('narrador fora do rodízio quando sobra outro candidato', () => {
+  it('a voz do narrador do projeto fica fora; se era a única, null', () => {
     expect(escolher_voz(banco, 'feminino', [], 'voxcpm/dora')).toBe('voxcpm/ana')
-    expect(escolher_voz(banco, 'feminino', ['voxcpm/ana'], 'voxcpm/dora')).toBe('voxcpm/ana')
+    expect(escolher_voz(banco, 'feminino', ['voxcpm/ana'], 'voxcpm/dora')).toBeNull()
   })
 
-  it('narrador de outro gênero não muda o rodízio', () => {
+  it('narrador de outro gênero não muda a escolha', () => {
     expect(escolher_voz(banco, 'feminino', [], 'voxcpm/alex')).toBe('voxcpm/dora')
     expect(escolher_voz(banco, 'feminino', ['voxcpm/dora'], 'voxcpm/alex')).toBe('voxcpm/ana')
   })
@@ -32,20 +33,35 @@ describe('escolher_voz', () => {
     expect(escolher_voz(banco, 'masculino', [], 'pf_dora')).toBe('voxcpm/alex')
   })
 
-  it('os narradores padrão ficam fora do rodízio dos personagens adultos', () => {
-    const padrao = [voz('padrao-narrador_m', 'masculino'), voz('padrao-adulto_m1', 'masculino'), voz('padrao-adulto_m2', 'masculino')]
-    const escolhidas = [0, 1, 2, 3].map((n) =>
-      escolher_voz(padrao, 'masculino', Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'voxcpm/padrao-adulto_m1' : 'voxcpm/padrao-adulto_m2'))))
-    expect(escolhidas).not.toContain('voxcpm/padrao-narrador_m')
-    expect(escolhidas).toEqual(['voxcpm/padrao-adulto_m1', 'voxcpm/padrao-adulto_m2', 'voxcpm/padrao-adulto_m1', 'voxcpm/padrao-adulto_m2'])
+  it('narrador padrão nunca é escolhido, nem como única voz do gênero', () => {
+    const so_narradora = [voz('padrao-narrador_f', 'feminino'), voz('alex', 'masculino')]
+    expect(escolher_voz(so_narradora, 'feminino', [])).toBeNull()
   })
 
-  it('narrador padrão só entra quando é a única voz do gênero', () => {
-    const so_narradora = [voz('padrao-narrador_f', 'feminino'), voz('padrao-adulto_m1', 'masculino')]
-    expect(escolher_voz(so_narradora, 'feminino', [])).toBe('voxcpm/padrao-narrador_f')
-  })
-
-  it('banco vazio devolve null', () => {
+  it('banco vazio ou sem gênero devolve null', () => {
     expect(escolher_voz([], 'feminino', [])).toBeNull()
+    expect(escolher_voz(banco, null, [])).toBeNull()
+  })
+})
+
+describe('pendencias_voz', () => {
+  const personagens = [
+    { nome: 'Ana', voz: 'voxcpm/a' },
+    { nome: 'Bia', voz: null },
+    { nome: 'Caio', voz: '' },
+    { nome: 'Davi', voz: '   ' },
+  ]
+
+  it('modo personagens: nomes dos personagens sem voz, na ordem recebida', () => {
+    expect(pendencias_voz(personagens, 'personagens')).toEqual(['Bia', 'Caio', 'Davi'])
+  })
+
+  it('modo narrado: nunca há pendência', () => {
+    expect(pendencias_voz(personagens, 'narrado')).toEqual([])
+  })
+
+  it('todos com voz ou sem personagens: lista vazia', () => {
+    expect(pendencias_voz([{ nome: 'Ana', voz: 'voxcpm/a' }], 'personagens')).toEqual([])
+    expect(pendencias_voz([], 'personagens')).toEqual([])
   })
 })

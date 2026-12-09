@@ -88,6 +88,8 @@ export function criar_personagem(
   const agora = Date.now()
   const tipo: TipoFicha = dados.tipo ?? 'personagem'
   const eh_personagem = tipo === 'personagem'
+  // voz-exclusiva-personagem · 2.1 · A voz de quem nasce também precisa estar livre no projeto.
+  if (eh_personagem && dados.voz?.trim()) assegurar_voz_livre(banco, projeto_id, id, dados.voz)
   banco.prepare(`
     INSERT INTO personagens (id, projeto_id, nome, descricao_visual, voz, genero, tipo, faixa_etaria, seed, criado_em)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -115,6 +117,52 @@ export function listar_personagens(banco: DatabaseSync, projeto_id: string): Per
   return linhas.map(mapear)
 }
 
+// voz-exclusiva-personagem · 2.1 · D3 · No mesmo projeto a voz é exclusiva: nenhum personagem usa a
+// voz de outro nem a do narrador (gênero e faixa não são checados na troca manual). Ids comparados
+// como gravados (`voxcpm/<id>`), sem espaços nas pontas. Projetos diferentes podem repetir a voz.
+export function assegurar_voz_livre(
+  banco: DatabaseSync,
+  projeto_id: string,
+  personagem_id: string,
+  voz: string,
+): void {
+  const alvo = voz.trim()
+  const dono = banco
+    .prepare('SELECT nome FROM personagens WHERE projeto_id = ? AND id <> ? AND trim(voz) = ? ORDER BY criado_em LIMIT 1')
+    .get(projeto_id, personagem_id, alvo) as { nome: string } | undefined
+  if (dono) {
+    throw new ErroOperacional(
+      `A voz já é de ${dono.nome} neste projeto.`,
+      'Escolha outra voz ou crie uma nova para este personagem.',
+      409,
+    )
+  }
+  const projeto = banco.prepare('SELECT voz_narrador FROM projetos WHERE id = ?').get(projeto_id) as
+    | { voz_narrador: string | null }
+    | undefined
+  if ((projeto?.voz_narrador ?? '').trim() === alvo) {
+    throw new ErroOperacional(
+      'A voz já é do narrador deste projeto.',
+      'Escolha outra voz ou crie uma nova para este personagem.',
+      409,
+    )
+  }
+}
+
+// voz-exclusiva-personagem · 2.1 · A voz nova do narrador não pode ser a de um personagem do projeto.
+export function assegurar_voz_narrador_livre(banco: DatabaseSync, projeto_id: string, voz: string): void {
+  const dono = banco
+    .prepare('SELECT nome FROM personagens WHERE projeto_id = ? AND trim(voz) = ? ORDER BY criado_em LIMIT 1')
+    .get(projeto_id, voz.trim()) as { nome: string } | undefined
+  if (dono) {
+    throw new ErroOperacional(
+      `A voz já é de ${dono.nome} neste projeto.`,
+      'Escolha outra voz para o narrador ou troque a voz do personagem.',
+      409,
+    )
+  }
+}
+
 // F3 · T-3.1 · Atualiza a voz do personagem (spec personagens "Atualização da
 // voz do personagem"); `voz` já validado pelo contrato (string não vazia).
 // Devolve o personagem relido; null se não existir no projeto (rota → 404).
@@ -126,6 +174,7 @@ export function atualizar_voz_personagem(
 ): Personagem | null {
   const existente = obter_personagem(banco, projeto_id, personagem_id)
   if (!existente) return null
+  assegurar_voz_livre(banco, projeto_id, personagem_id, voz)
   banco
     .prepare('UPDATE personagens SET voz = ? WHERE projeto_id = ? AND id = ?')
     .run(voz, projeto_id, personagem_id)
@@ -161,6 +210,9 @@ export function editar_personagem(
         409,
       )
     }
+  }
+  if (typeof dados.voz === 'string' && dados.voz.trim() !== '' && dados.voz.trim() !== (atual.voz ?? '').trim()) {
+    assegurar_voz_livre(banco, atual.projeto_id, id, dados.voz)
   }
   banco.exec('BEGIN')
   try {

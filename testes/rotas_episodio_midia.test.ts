@@ -18,6 +18,7 @@ import { criar_manipuladores } from '../backend/modulos/manipuladores_jobs'
 import { relogio_real } from '../backend/modulos/relogio'
 import type { ExecutorJobs, PedidoJob } from '../backend/modulos/executor_jobs'
 import { rodar_job } from './apoio/rodar_job'
+import { criar_personagem } from '../backend/modulos/personagens'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -237,5 +238,49 @@ describe('episodio-editavel 2.4 — POST /api/projetos/:id/episodios/:n/midia', 
     rmSync(path.join(pasta_cena(workspace, p.alias, 3), 'imagem.png'))
     const res = await pedir(p.id, 1)
     expect(res.status).toBe(422)
+  })
+})
+
+// voz-exclusiva-personagem · 3.1 · Bloqueio de áudio e vídeo sem voz (spec voz-tts).
+describe('voz-exclusiva-personagem 3.1 — mídia do episódio sem voz de personagem', () => {
+  // Modo "personagens" com "Rui" sem voz; cena 2 com a voz pendente e cena 3 sem imagem.
+  function montar_sem_voz(): Projeto {
+    const p = montar()
+    inst.banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(p.id)
+    criar_personagem(inst.banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
+    inst.banco.prepare("UPDATE cenas SET assinatura_voz = 'antiga' WHERE projeto_id = ? AND ordem = 2").run(p.id)
+    rmSync(path.join(pasta_cena(workspace, p.alias, 3), 'imagem.png'))
+    return obter_projeto(inst.banco, p.id)!
+  }
+
+  it('Rui sem voz: 409 citando Rui e nenhum job (mídia completa, só voz ou só vídeo)', async () => {
+    await subir()
+    const p = montar_sem_voz()
+    rmSync(path.join(pasta_cena(workspace, p.alias, 1), 'video.mp4'))
+    for (const corpo of [undefined, { tipos: ['voz'] }, { tipos: ['video'] }]) {
+      const res = await pedir(p.id, 1, corpo)
+      expect(res.status).toBe(409)
+      const erro = (await res.json()) as { erro: string; sugestao: string }
+      expect(erro.erro).toContain('Rui')
+      expect(erro.sugestao).toMatch(/Personagens/)
+    }
+    expect(listar_jobs(inst.banco)).toEqual([])
+  })
+
+  it('só as imagens: aceito mesmo com Rui sem voz', async () => {
+    await subir()
+    const p = montar_sem_voz()
+    const res = await pedir(p.id, 1, { tipos: ['imagem'] })
+    expect(res.status).toBe(202)
+    expect(listar_jobs(inst.banco).map((j) => j.nome)).toEqual(['render_imagem'])
+  })
+
+  it('depois de dar voz a Rui: aceito', async () => {
+    await subir()
+    const p = montar_sem_voz()
+    inst.banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ? AND nome = 'Rui'").run(p.id)
+    const res = await pedir(p.id, 1, { tipos: ['voz'] })
+    expect(res.status).toBe(202)
+    expect(listar_jobs(inst.banco).map((j) => j.nome)).toEqual(['sintetizar_voz'])
   })
 })

@@ -85,3 +85,58 @@ describe('seletor_voz', () => {
     wrapper.unmount()
   })
 })
+
+// voz-exclusiva-personagem · 5.3 · Voz em uso por outro personagem ou pelo narrador fica desativada.
+describe('seletor_voz — voz em uso no projeto', () => {
+  const tres = [
+    { id: 'voxcpm/padrao-adulto_f1', nome: 'Dora' },
+    { id: 'voxcpm/mistura_lia', nome: 'Dora e Sara' },
+    { id: 'voxcpm/padrao-narrador_m1', nome: 'Narrador' },
+  ]
+  type Opcao = ElementoClicavel & { classList: { contains(c: string): boolean } }
+
+  async function abrir(props: Record<string, unknown>) {
+    const wrapper = montar(SeletorVoz, { props: { items: tres, label: 'Voz', ...props }, attachTo: doc.body } as never)
+    await wrapper.get('.v-field').trigger('mousedown')
+    await flushPromises()
+    const opcoes = Array.from(doc.querySelectorAll('.v-overlay .v-list-item')) as unknown as Opcao[]
+    return { wrapper, opcoes }
+  }
+
+  it('voz de outro personagem e do narrador desativadas com o dono', async () => {
+    const { wrapper, opcoes } = await abrir({
+      modelValue: 'voxcpm/mistura_lia',
+      // Ids sem prefixo também valem.
+      em_uso: { 'padrao-adulto_f1': 'em uso por Ana', 'voxcpm/padrao-narrador_m1': 'em uso pelo narrador' },
+    })
+    expect(opcoes).toHaveLength(3)
+    const de = (nome: string) =>
+      opcoes.find((o) => o.textContent?.includes(nome) && (nome !== 'Dora' || !o.textContent.includes('Sara'))) as Opcao
+    expect(de('Dora').classList.contains('v-list-item--disabled')).toBe(true)
+    expect(de('Dora').textContent).toContain('em uso por Ana')
+    expect(de('Narrador').classList.contains('v-list-item--disabled')).toBe(true)
+    expect(de('Narrador').textContent).toContain('em uso pelo narrador')
+    // A voz atual do próprio personagem continua selecionável.
+    expect(de('Dora e Sara').classList.contains('v-list-item--disabled')).toBe(false)
+    expect(de('Dora e Sara').textContent).not.toContain('em uso')
+    wrapper.unmount()
+  })
+
+  it('a voz atual do próprio personagem segue selecionável mesmo no mapa', async () => {
+    const { wrapper, opcoes } = await abrir({
+      modelValue: 'padrao-adulto_f1',
+      em_uso: { 'voxcpm/padrao-adulto_f1': 'em uso por Ana' },
+    })
+    const dora = opcoes.find((o) => o.textContent?.includes('Dora') && !o.textContent.includes('Sara')) as Opcao
+    expect(dora.classList.contains('v-list-item--disabled')).toBe(false)
+    expect(dora.textContent).not.toContain('em uso por')
+    wrapper.unmount()
+  })
+
+  it('sem em_uso nada muda', async () => {
+    const { wrapper, opcoes } = await abrir({ modelValue: 'voxcpm/mistura_lia' })
+    expect(opcoes.some((o) => o.classList.contains('v-list-item--disabled'))).toBe(false)
+    expect(doc.querySelectorAll('[data-testid="em-uso"]')).toHaveLength(0)
+    wrapper.unmount()
+  })
+})

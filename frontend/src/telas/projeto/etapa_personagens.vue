@@ -32,12 +32,16 @@ watch(
   { immediate: true },
 )
 
-onMounted(async () => {
+async function recarregar_vozes(): Promise<void> {
   try {
     vozes.value = await listar_vozes()
   } catch {
     vozes.value = [] // a lista de vozes é informativa: sem ela o seletor fica desabilitado
   }
+}
+
+onMounted(async () => {
+  await recarregar_vozes()
   await recarregar_uso()
 })
 
@@ -173,6 +177,7 @@ async function salvar(id: string, alteracoes: AlteracoesPersonagem): Promise<voi
           :vozes="vozes"
           :uso="uso"
           :salvar="(alteracoes) => salvar(pers.id, alteracoes)"
+          @vozes-alteradas="recarregar_vozes"
         />
       </div>
     </div>

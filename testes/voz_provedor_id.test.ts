@@ -45,18 +45,23 @@ describe('id_para_assinatura', () => {
   })
 })
 
-describe('escolher_voz (rodízio por gênero e faixa)', () => {
-  it('três mulheres adultas: f1, f2 e volta para f1 (narradora fora do rodízio)', () => {
+describe('escolher_voz (voz exclusiva por gênero e faixa)', () => {
+  it('três mulheres adultas no mesmo projeto: f1, f2 e a terceira sem voz', () => {
     const narr = 'voxcpm/padrao-narrador_f'
     expect(escolher_voz(padrao, 'feminino', [], narr, 'adulto')).toBe('voxcpm/padrao-adulto_f1')
     expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1'], narr)).toBe('voxcpm/padrao-adulto_f2')
-    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2'], narr)).toBe('voxcpm/padrao-adulto_f1')
+    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2'], narr)).toBeNull()
   })
 
-  it('narradores padrão ficam fora: com as adultas em uso, o rodízio volta à primeira adulta', () => {
-    const narr = 'voxcpm/padrao-narrador_m'
+  it('narradores padrão nunca entram, mesmo com as adultas em uso', () => {
     const em_uso = ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2']
-    expect(escolher_voz(padrao, 'feminino', em_uso, narr)).toBe('voxcpm/padrao-adulto_f1')
+    expect(escolher_voz(padrao, 'feminino', em_uso, 'voxcpm/padrao-narrador_m')).toBeNull()
+  })
+
+  it('narrador do projeto com adulto_m1: o homem novo recebe adulto_m2, nunca padrao-narrador_*', () => {
+    const r = escolher_voz(padrao, 'masculino', [], 'voxcpm/padrao-adulto_m1', 'adulto')
+    expect(r).toBe('voxcpm/padrao-adulto_m2')
+    expect(escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m2'], 'voxcpm/padrao-adulto_m1')).toBeNull()
   })
 
   it('criança e idoso recebem vozes da própria faixa', () => {
@@ -65,27 +70,28 @@ describe('escolher_voz (rodízio por gênero e faixa)', () => {
     expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-crianca_f1'], undefined, 'crianca')).toBe('voxcpm/padrao-crianca_f2')
   })
 
-  it('sem voz da faixa, cai nas adultas do gênero', () => {
+  it('menino criança com banco só de adultos fica sem voz', () => {
     const b: VozBanco[] = [
       { id: 'voxcpm/h', genero: 'masculino', faixa_etaria: 'adulto' },
       { id: 'voxcpm/m', genero: 'feminino', faixa_etaria: 'adulto' },
     ]
-    expect(escolher_voz(b, 'masculino', [], undefined, 'crianca')).toBe('voxcpm/h')
+    expect(escolher_voz(b, 'masculino', [], undefined, 'crianca')).toBeNull()
   })
 
-  it('voz sem faixa salva conta como adulta', () => {
+  it('voz sem faixa salva conta como adulta; personagem sem faixa também', () => {
     const b: VozBanco[] = [{ id: 'voxcpm/x', genero: 'masculino', faixa_etaria: null }]
     expect(escolher_voz(b, 'masculino', [])).toBe('voxcpm/x')
+    expect(escolher_voz(b, 'masculino', [], undefined, null)).toBe('voxcpm/x')
+    expect(escolher_voz(b, 'masculino', [], undefined, 'adulto')).toBe('voxcpm/x')
   })
 
-  it('gênero sem voz usa o banco inteiro; sem gênero também', () => {
+  it('gênero sem voz não cai em outro gênero; sem gênero, null', () => {
     const so_fem: VozBanco[] = [
       { id: 'voxcpm/a', genero: 'feminino', faixa_etaria: 'adulto' },
       { id: 'voxcpm/b', genero: 'feminino', faixa_etaria: 'adulto' },
     ]
-    expect(escolher_voz(so_fem, 'masculino', [])).toBe('voxcpm/a')
-    expect(escolher_voz(so_fem, 'masculino', ['voxcpm/a'])).toBe('voxcpm/b')
-    expect(escolher_voz(so_fem, null, ['voxcpm/a'])).toBe('voxcpm/b')
+    expect(escolher_voz(so_fem, 'masculino', [])).toBeNull()
+    expect(escolher_voz(so_fem, null, ['voxcpm/a'])).toBeNull()
   })
 
   it('voz do usuário feminina idosa é escolhida para a avó', () => {
@@ -93,9 +99,9 @@ describe('escolher_voz (rodízio por gênero e faixa)', () => {
     expect(escolher_voz(b, 'feminino', [], undefined, 'idoso')).toBe('voxcpm/vo')
   })
 
-  it('banco só com a voz do narrador a mantém; banco vazio devolve null', () => {
+  it('banco só com a voz do narrador fica sem voz; banco vazio devolve null', () => {
     const b: VozBanco[] = [{ id: 'voxcpm/n', genero: 'feminino', faixa_etaria: 'adulto' }]
-    expect(escolher_voz(b, 'feminino', [], 'voxcpm/n')).toBe('voxcpm/n')
+    expect(escolher_voz(b, 'feminino', [], 'voxcpm/n')).toBeNull()
     expect(escolher_voz([], 'feminino', [])).toBeNull()
   })
 

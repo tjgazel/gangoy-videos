@@ -6,6 +6,7 @@ import type { PrioridadeJob } from './fila_jobs'
 import type { PesosRender } from './catalogo_modelos'
 import type { Projeto } from './projetos'
 import { prompt_da_cena } from './prompt_cena'
+import { assegurar_vozes } from './pendencias_voz'
 
 export type JobEnfileirado = { id: string; referencia: string }
 
@@ -46,14 +47,17 @@ export function enfileirar_imagem_cena(
   return { id: job.id, referencia }
 }
 
-// Job `sintetizar_voz` da cena.
+// Job `sintetizar_voz` da cena. voz-exclusiva-personagem · D2 · 409 antes de enfileirar se algum
+// personagem estiver sem voz no modo "personagens".
 export function enfileirar_voz_cena(
+  banco: DatabaseSync,
   executor: ExecutorJobs,
   projeto_id: string,
   ordem: number,
   prioridade: PrioridadeJob,
   workspace: string,
 ): JobEnfileirado {
+  assegurar_vozes(banco, projeto_id)
   const referencia = `voz:${projeto_id}:cena_${ordem}`
   const job = executor.enfileirar({
     nome: 'sintetizar_voz',

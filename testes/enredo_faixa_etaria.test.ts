@@ -79,6 +79,34 @@ describe('enredo_faixa_etaria', () => {
     expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Dita')!.voz).toBe('voxcpm/voz_da_avo')
   })
 
+  it('Elenco maior que as vozes: dois homens adultos recebem m1 e m2, o terceiro fica sem voz', async () => {
+    tmp = banco_temporario()
+    const id = projeto_de_teste(tmp.banco)
+    semear_padrao(tmp.banco)
+    const fake = chat_duas_fases([
+      ficha('Rui', { faixa_etaria: 'adulto' }),
+      ficha('Ivo', { faixa_etaria: 'adulto' }),
+      ficha('Zeca', { faixa_etaria: 'adulto' }),
+    ])
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    const todos = listar_personagens(tmp.banco, id)
+    expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
+    expect(todos.find((p) => p.nome === 'Ivo')!.voz).toBe('voxcpm/padrao-adulto_m2')
+    expect(todos.find((p) => p.nome === 'Zeca')!.voz).toBeNull()
+  })
+
+  it('Voz já usada por um personagem do projeto não é dada a um novo', async () => {
+    tmp = banco_temporario()
+    const id = projeto_de_teste(tmp.banco)
+    semear_padrao(tmp.banco)
+    await gerar_plano(tmp.banco, id, { chat: chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' })]).chat })
+    tmp.banco.prepare('DELETE FROM cenas WHERE projeto_id = ?').run(id)
+    await gerar_plano(tmp.banco, id, { chat: chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' }), ficha('Ivo', { faixa_etaria: 'adulto' })]).chat })
+    const todos = listar_personagens(tmp.banco, id)
+    expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
+    expect(todos.find((p) => p.nome === 'Ivo')!.voz).toBe('voxcpm/padrao-adulto_m2')
+  })
+
   it('Banco de vozes vazio: o personagem é criado sem voz', async () => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)

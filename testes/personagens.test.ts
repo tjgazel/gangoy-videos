@@ -105,3 +105,60 @@ describe('F1 T-3 — GET /api/modelos', () => {
     expect(Array.isArray(corpo.modelos)).toBe(true)
   })
 })
+
+// voz-exclusiva-personagem · 2.1 · PUT da voz recusa voz de outro personagem ou do narrador do projeto.
+describe('voz-exclusiva-personagem 2.1 — PUT da voz exclusiva no projeto', () => {
+  async function criar_com_voz(projeto_id: string, nome: string, voz: string): Promise<string> {
+    const res = await fetch(`${base}/api/projetos/${projeto_id}/personagens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome, descricao_visual: 'x', voz }),
+    })
+    expect(res.status).toBe(201)
+    return ((await res.json()) as { personagem: { id: string } }).personagem.id
+  }
+  function put_voz(projeto_id: string, id: string, voz: string): Promise<Response> {
+    return fetch(`${base}/api/projetos/${projeto_id}/personagens/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voz }),
+    })
+  }
+  async function voz_de(projeto_id: string, id: string): Promise<string | null> {
+    const res = await fetch(`${base}/api/projetos/${projeto_id}/personagens/${id}`)
+    return ((await res.json()) as { personagem: { voz: string | null } }).personagem.voz
+  }
+
+  it('voz de outro personagem do projeto → 409 citando o dono; voz não muda', async () => {
+    const pid = await criar_projeto('Exclusiva A')
+    await criar_com_voz(pid, 'Ana', 'voxcpm/voz-ana')
+    const bia = await criar_com_voz(pid, 'Bia', 'voxcpm/voz-bia')
+    const res = await put_voz(pid, bia, 'voxcpm/voz-ana')
+    expect(res.status).toBe(409)
+    const corpo = (await res.json()) as { erro: string; sugestao: string }
+    expect(corpo.erro).toBe('A voz já é de Ana neste projeto.')
+    expect(corpo.sugestao).toBe('Escolha outra voz ou crie uma nova para este personagem.')
+    expect(await voz_de(pid, bia)).toBe('voxcpm/voz-bia')
+  })
+
+  it('voz do narrador do projeto → 409 citando o narrador; voz não muda', async () => {
+    const pid = await criar_projeto('Exclusiva B')
+    const proj = (await (await fetch(`${base}/api/projetos/${pid}`)).json()) as { projeto: { voz_narrador: string } }
+    const bia = await criar_com_voz(pid, 'Bia', 'voxcpm/voz-bia')
+    const res = await put_voz(pid, bia, proj.projeto.voz_narrador)
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { erro: string }).erro).toBe('A voz já é do narrador deste projeto.')
+    expect(await voz_de(pid, bia)).toBe('voxcpm/voz-bia')
+  })
+
+  it('mesma voz em outro projeto → aceita; a própria voz também', async () => {
+    const p1 = await criar_projeto('Exclusiva C1')
+    const p2 = await criar_projeto('Exclusiva C2')
+    await criar_com_voz(p1, 'Ana', 'voxcpm/voz-compartilhada')
+    const leo = await criar_com_voz(p2, 'Leo', 'voxcpm/voz-leo')
+    const res = await put_voz(p2, leo, 'voxcpm/voz-compartilhada')
+    expect(res.status).toBe(200)
+    expect(await voz_de(p2, leo)).toBe('voxcpm/voz-compartilhada')
+    expect((await put_voz(p2, leo, 'voxcpm/voz-compartilhada')).status).toBe(200)
+  })
+})

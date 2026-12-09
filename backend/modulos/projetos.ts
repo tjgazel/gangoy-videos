@@ -9,6 +9,7 @@ import type { ProjetoCriacao } from '../contratos/esquema_projeto'
 import { VISUAIS } from './visuais'
 import { obter_modelo } from './catalogo_modelos'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
+import { assegurar_voz_narrador_livre } from './personagens'
 
 // Entrada de criar/atualizar: `modo_video` é opcional aqui (a API sempre o preenche pelo default do
 // contrato); ausente = 'ken_burns' na criação e preserva o atual na atualização.
@@ -166,6 +167,8 @@ export function atualizar_projeto(
 ): Projeto | null {
   const existente = obter_projeto(banco, id)
   if (!existente) return null
+  // voz-exclusiva-personagem · 2.1 · 409 se a voz nova do narrador já é de um personagem do projeto.
+  if (dados.voz_narrador !== existente.voz_narrador) assegurar_voz_narrador_livre(banco, id, dados.voz_narrador)
   const agora = Date.now()
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
   const estilo = campos ? campos.estilo : (dados.estilo ?? null)

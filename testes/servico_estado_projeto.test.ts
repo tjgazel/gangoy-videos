@@ -175,7 +175,7 @@ describe('calcular_pipeline', () => {
   it('3 cenas, 2 áudios e 3 vídeos: voz pendente 2/3, render pronta 3/3, montagem bloqueada pela voz', () => {
     const p = novo_projeto(3)
     com_roteiro(p)
-    criar_personagem(banco, p.id, { nome: 'Ana', descricao_visual: 'v', voz: 'pf_dora' } as never)
+    criar_personagem(banco, p.id, { nome: 'Ana', descricao_visual: 'v', voz: 'pf_ana' } as never)
     arquivo(p, 'cena_1', 'audio.wav')
     arquivo(p, 'cena_2', 'audio.wav')
     for (const n of [1, 2, 3]) arquivo(p, `cena_${n}`, 'video.mp4')
@@ -376,5 +376,37 @@ describe('calcular_pipeline', () => {
       falhar_job(banco, job.id, 'falhou', 'tente de novo', Date.now())
       expect(por_id(calcular_pipeline(banco, p.id, workspace).etapas, 'roteiro').estado).toBe('erro')
     })
+  })
+})
+
+// voz-exclusiva-personagem · 3.1 · `personagens_sem_voz` e o motivo na montagem.
+describe('voz-exclusiva-personagem 3.1 — personagens sem voz no estado', () => {
+  it('modo personagens com Rui sem voz: lista Rui e a montagem bloqueia citando Rui', () => {
+    const p = novo_projeto(2)
+    com_roteiro(p)
+    for (const n of [1, 2]) {
+      arquivo(p, `cena_${n}`, 'audio.wav')
+      arquivo(p, `cena_${n}`, 'video.mp4')
+    }
+    banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(p.id)
+    criar_personagem(banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
+    criar_personagem(banco, p.id, { nome: 'Ovo', descricao_visual: 'ovo', tipo: 'objeto' })
+    const pipeline = calcular_pipeline(banco, p.id, workspace)
+    expect(pipeline.personagens_sem_voz).toEqual(['Rui'])
+    const montagem = por_id(pipeline.etapas, 'montagem')
+    expect(montagem.estado).toBe('bloqueada')
+    expect(montagem.motivo).toContain('Falta voz para: Rui')
+    expect(esquema_pipeline.parse(pipeline)).toBeTruthy()
+
+    banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ? AND nome = 'Rui'").run(p.id)
+    const depois = calcular_pipeline(banco, p.id, workspace)
+    expect(depois.personagens_sem_voz).toEqual([])
+    expect(por_id(depois.etapas, 'montagem').estado).not.toBe('bloqueada')
+  })
+
+  it('modo narrado: lista vazia mesmo com personagem sem voz', () => {
+    const p = novo_projeto(2)
+    criar_personagem(banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
+    expect(calcular_pipeline(banco, p.id, workspace).personagens_sem_voz).toEqual([])
   })
 })

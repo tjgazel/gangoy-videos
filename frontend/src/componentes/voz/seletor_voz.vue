@@ -9,7 +9,7 @@ import { mdiDelete, mdiPlay, mdiVolumeHigh } from '@mdi/js';
 import { excluir_voz_local, type UsoVoz } from '../../api';
 import { tocar_previa } from './previa_voz';
 import {
-  etiqueta_faixa, etiqueta_voz, mesma_voz, vozes_do_seletor,
+  etiqueta_faixa, etiqueta_voz, mesma_voz, normalizar_id_voz, vozes_do_seletor,
   type GeneroSeletor, type VozSeletor,
 } from './ordem_vozes';
 
@@ -26,14 +26,29 @@ const props = defineProps<{
   uso?: UsoVoz[];
   ignorar_episodio?: number;
   excluir?: boolean;
+  // voz-exclusiva-personagem · 5.3: id da voz (com ou sem `voxcpm/`) → "em uso por <nome>". Essas
+  // vozes ficam desativadas, menos a voz atual do próprio dono.
+  em_uso?: Record<string, string>;
 }>();
 const emit = defineEmits<{
   (e: 'update:modelValue', v: string | null): void;
   (e: 'vozes-alteradas'): void;
 }>();
 
-// Filtro por gênero; vozes padrão primeiro, depois as do usuário por nome.
-const itens = computed(() => vozes_do_seletor(props.items, props.genero, props.modelValue));
+// Rótulo "em uso por <nome>" da voz, com os ids normalizados; a voz atual nunca fica bloqueada.
+const em_uso_normalizado = computed(() => Object.fromEntries(
+  Object.entries(props.em_uso ?? {}).map(([id, rotulo]) => [normalizar_id_voz(id), rotulo]),
+));
+function em_uso_de(id: string): string | null {
+  if (mesma_voz(id, props.modelValue)) return null;
+  return em_uso_normalizado.value[normalizar_id_voz(id)] ?? null;
+}
+
+// Filtro por gênero; vozes padrão primeiro, depois as do usuário por nome. Voz em uso: `props.disabled`
+// no item, que o v-select repassa ao v-list-item e impede a escolha.
+const itens = computed(() => vozes_do_seletor(props.items, props.genero, props.modelValue).map((v) =>
+  em_uso_de(v.id) ? { ...v, props: { disabled: true } } : v,
+));
 
 // O id pode chegar sem o prefixo `voxcpm/`; o v-select recebe o id do item que é a mesma voz.
 const valor_select = computed(() => {
@@ -152,7 +167,12 @@ async function confirmar_exclusao() {
       <v-list-item v-bind="item_props">
         <template #append>
           <span
-            v-if="usada_por(item.raw.id)"
+            v-if="em_uso_de(item.raw.id)"
+            class="text-caption text-medium-emphasis mr-2"
+            data-testid="em-uso"
+          >{{ em_uso_de(item.raw.id) }}</span>
+          <span
+            v-else-if="usada_por(item.raw.id)"
             class="text-caption text-medium-emphasis mr-2"
             data-testid="usada-por"
           >{{ usada_por(item.raw.id) }}</span>

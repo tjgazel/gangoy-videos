@@ -14,6 +14,7 @@ import { pasta_cena } from '../backend/caminhos'
 import type { ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
+import { criar_personagem } from '../backend/modulos/personagens'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -250,5 +251,49 @@ describe('video-ken-burns 4.2 — encadeamento em "Renderizar tudo"', () => {
     expect(nomes.some((n) => n === 'render_video')).toBe(false)
     expect(nomes.filter((n) => n === 'render_movimento')).toHaveLength(2)
     for (const j of listar_jobs(inst.banco)) await inst.executor.aguardar(j.id)
+  })
+})
+
+// voz-exclusiva-personagem · 3.1 · Bloqueio de vídeo sem voz (spec voz-tts).
+describe('voz-exclusiva-personagem 3.1 — vídeo bloqueado sem voz de personagem', () => {
+  async function projeto_rui(modo: 'personagens' | 'narrado'): Promise<{ id: string; alias: string }> {
+    const p = await criar_projeto({ num_cenas: 2 })
+    inst.banco.prepare('UPDATE projetos SET modo_voz = ? WHERE id = ?').run(modo, p.id)
+    criar_personagem(inst.banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
+    return p
+  }
+
+  it('Rui sem voz: 409 citando Rui nas duas rotas de vídeo e nenhum job', async () => {
+    await subir()
+    const p = await projeto_rui('personagens')
+    gravar(p.alias, 1, 'imagem.png')
+    for (const url of [`/api/render/${p.id}/cena/1/video`, `/api/render/${p.id}/videos-pendentes`]) {
+      const res = await post(url)
+      expect(res.status, url).toBe(409)
+      expect(((await res.json()) as { erro: string }).erro).toContain('Rui')
+    }
+    expect(listar_jobs(inst.banco)).toEqual([])
+  })
+
+  it('modo narrado e depois da voz: vídeo aceito', async () => {
+    await subir()
+    const narrado = await projeto_rui('narrado')
+    gravar(narrado.alias, 1, 'imagem.png')
+    expect((await post(`/api/render/${narrado.id}/cena/1/video`)).status).toBe(202)
+    const p = await projeto_rui('personagens')
+    gravar(p.alias, 1, 'imagem.png')
+    inst.banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ?").run(p.id)
+    expect((await post(`/api/render/${p.id}/cena/1/video`)).status).toBe(202)
+    for (const j of listar_jobs(inst.banco)) await inst.executor.aguardar(j.id)
+  })
+
+  it('imagens liberadas: a imagem conclui e não encadeia o vídeo enquanto Rui está sem voz', async () => {
+    await subir()
+    const p = await projeto_rui('personagens')
+    const res = await post(`/api/render/${p.id}`)
+    expect(res.status).toBe(202)
+    const finais = await aguardar_jobs(inst, ((await res.json()) as RespostaJobs).jobs)
+    expect(finais.map((j) => j.status)).toEqual(['concluido', 'concluido'])
+    expect(listar_jobs(inst.banco).some((j) => j.nome === 'render_video')).toBe(false)
   })
 })

@@ -23,7 +23,8 @@ vi.mock('../../frontend/src/stores/fila', () => ({
     observar: () => () => {},
   }),
 }))
-vi.mock('../../frontend/src/stores/projeto_atual', () => ({ useProjetoAtualStore: () => ({ recarregar: vi.fn() }) }))
+const projeto_atual = vi.hoisted(() => ({ id: 'p1', recarregar: vi.fn(), personagens_sem_voz: [] as string[] }))
+vi.mock('../../frontend/src/stores/projeto_atual', () => ({ useProjetoAtualStore: () => projeto_atual }))
 
 import CabecalhoEpisodio from '../../frontend/src/componentes/projeto/cabecalho_episodio.vue'
 
@@ -51,6 +52,7 @@ function montar_cab(ep: Record<string, unknown>, extra: Record<string, unknown> 
 beforeEach(() => {
   vi.clearAllMocks()
   fila.jobs = []
+  projeto_atual.personagens_sem_voz = []
 })
 
 describe('cabecalho_episodio', () => {
@@ -107,5 +109,25 @@ describe('cabecalho_episodio', () => {
     await w.find('[data-testid="gerar-imagens"]').trigger('click')
     await flushPromises()
     expect(w.text()).toContain('Completar as traduções')
+  })
+
+  it('Rui sem voz: aviso, e voz, vídeo e episódio inteiro desativados com o motivo; imagens ativo', async () => {
+    projeto_atual.personagens_sem_voz = ['Rui']
+    const w = montar_cab(episodio(1))
+    expect(w.find('[data-testid="aviso-sem-voz"]').text()).toContain('Falta voz para: Rui.')
+    expect(w.find('[data-testid="gerar-episodio-inteiro"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-testid="avancado"]').trigger('click')
+    await flushPromises()
+    for (const id of ['gerar-vozes', 'gerar-videos']) {
+      expect(w.find(`[data-testid="${id}"]`).attributes('disabled'), id).toBeDefined()
+    }
+    expect(w.find('[data-testid="gerar-imagens"]').attributes('disabled')).toBeUndefined()
+    expect(w.html()).toContain('title="Falta voz para: Rui"')
+  })
+
+  it('sem pendência de voz: sem aviso e botões ativos', async () => {
+    const w = montar_cab(episodio(1))
+    expect(w.find('[data-testid="aviso-sem-voz"]').exists()).toBe(false)
+    expect(w.find('[data-testid="gerar-episodio-inteiro"]').attributes('disabled')).toBeUndefined()
   })
 })

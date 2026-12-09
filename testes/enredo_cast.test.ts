@@ -49,9 +49,19 @@ describe('enredo_cast', () => {
     await gerar_enredo(tmp.banco, id, chat)
     const rui = por_nome(id, 'Rui')!
     expect(rui.origem).toBe('modelo')
-    expect(rui.voz).toBe('voxcpm/pm_alex')
+    // A única voz masculina é a do narrador (pm_alex): Rui fica sem voz, sem fallback.
+    expect(rui.voz).toBeNull()
     expect(rui.genero).toBe('masculino')
     expect(rui.descricao_visual).toBe('homem de barba')
+  })
+
+  it('personagem novo "Rui" recebe a outra voz masculina, nunca a do narrador', async () => {
+    tmp = banco_temporario()
+    const id = projeto_narrador_masculino(tmp.banco)
+    semear_vozes(tmp.banco, [{ id: 'pm_beto', genero: 'masculino' }])
+    const chat = chat_fake([{ falante: 'Rui' }], [{ nome: 'Rui', descricao_visual: 'homem de barba', genero: 'masculino' }])
+    await gerar_enredo(tmp.banco, id, chat)
+    expect(por_nome(id, 'Rui')!.voz).toBe('voxcpm/pm_beto')
   })
 
   it('re-geração não sobrescreve o visual de quem já foi descrito', async () => {
