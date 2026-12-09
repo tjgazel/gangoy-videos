@@ -1,10 +1,10 @@
 // resumo-fiel-documento · 3.4 · D8 · Fase 2 no modo resumo: o bloco reconta os fatos com o trecho-fonte
 // só para consulta, e a conferência invertida recusa nomes e números sem fonte no recorte.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_cenas_bloco, gerar_plano, type FuncaoChatOllama } from '../backend/modulos/enredo'
-import { gravar_fatos } from '../backend/modulos/fatos_documento'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_cenas_bloco, gerar_plano, type FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import { gravar_fatos } from '../../../backend/documento/fatos_documento'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })

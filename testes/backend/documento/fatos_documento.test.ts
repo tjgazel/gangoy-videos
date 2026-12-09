@@ -13,9 +13,9 @@ import {
   salvar_lista,
   SEGUNDOS_POR_FATO,
   texto_das_paginas,
-} from '../backend/modulos/fatos_documento'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+} from '../../../backend/documento/fatos_documento'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })

@@ -9,8 +9,8 @@ import {
   PROVEDORES_VOZ,
   separar_provedor,
   type VozBanco,
-} from '../backend/modulos/voz'
-import { VOZES_PADRAO, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
+} from '../../../backend/voz/voz'
+import { VOZES_PADRAO, id_voz_padrao } from '../../../compartilhado/contratos/vozes_padrao'
 
 const padrao: VozBanco[] = VOZES_PADRAO.map((v) => ({
   id: `voxcpm/${id_voz_padrao(v.chave)}`,

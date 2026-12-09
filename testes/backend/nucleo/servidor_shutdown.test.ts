@@ -7,8 +7,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { criar_job, marcar_executando } from '../backend/modulos/fila_jobs'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { criar_job, marcar_executando } from '../../../backend/fila/fila_jobs'
 
 let dir_app: string
 let caminho_banco: string

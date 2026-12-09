@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Server } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
-import { criar_servidor } from '../backend/servidor'
-import { abrir_banco, definir_config } from '../backend/banco'
-import { ler_ponteiro } from '../backend/modulos/ponteiro_workspace'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
+import { abrir_banco, definir_config } from '../../../backend/nucleo/banco'
+import { ler_ponteiro } from '../../../backend/sistema/ponteiro_workspace'
 
 const TOKEN = 'b'.repeat(64)
 

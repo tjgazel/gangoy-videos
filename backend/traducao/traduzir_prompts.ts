@@ -1,16 +1,16 @@
 // Completa as traduções que faltam num projeto (projetos antigos): só preenche lados VAZIOS e
 // grava o `sinc_*` apenas dos pares que ficaram completos por causa deste job.
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import type { ExecutorJobs } from './executor_jobs'
-import type { Job } from './fila_jobs'
-import { ErroOperacional } from './erros'
-import type { FuncaoChatOllama } from './enredo'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { Job } from '../fila/fila_jobs'
+import { ErroOperacional } from '../nucleo/erros'
+import type { FuncaoChatOllama } from '../roteiro/enredo'
 import { parece_portugues, traduzir } from './ingles'
 import { hash_par } from './pares_traducao'
-import { obter_projeto } from './projetos'
-import { listar_personagens } from './personagens'
-import { ler_presentes, personagens_presentes } from './prompt_cena'
+import { obter_projeto } from '../projetos/projetos'
+import { listar_personagens } from '../personagens/personagens'
+import { ler_presentes, personagens_presentes } from '../midia/prompt_cena'
 
 export interface DepsTraduzirPrompts {
   banco: DatabaseSync

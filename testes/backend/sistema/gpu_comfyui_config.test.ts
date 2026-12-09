@@ -6,11 +6,11 @@ import express from 'express'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
-import { definir_config, obter_config } from '../backend/banco'
-import { carregar_config } from '../backend/config'
-import { registrar_rotas_recursos } from '../backend/rotas/recursos'
-import { tratar_erro } from '../backend/modulos/erros'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { definir_config, obter_config } from '../../../backend/nucleo/banco'
+import { carregar_config } from '../../../backend/nucleo/config'
+import { registrar_rotas_recursos } from '../../../backend/sistema/rotas_recursos'
+import { tratar_erro } from '../../../backend/nucleo/erros'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
 
 const fonte: FonteRecursos = {
   listar_gpus: () => [

@@ -6,8 +6,8 @@
 //    UMD abaixo do menor índice, null ou string inválida → null.
 // Tudo com perfis fake: nada de nvidia-smi real (isso é o T-0.2).
 import { describe, expect, it } from 'vitest'
-import type { PerfilRecursos } from '../backend/modulos/perfil_recursos'
-import { escolher_build_torch, indice_wheels_cuda } from '../backend/modulos/instalar_ferramentas'
+import type { PerfilRecursos } from '../../../backend/sistema/perfil_recursos'
+import { escolher_build_torch, indice_wheels_cuda } from '../../../backend/ferramentas/instalar_ferramentas'
 
 // Perfil fake: só gpus/driver variam; cpu e ram são fixos (a escolha não lê).
 function perfil(gpus: PerfilRecursos['gpus'], driver: PerfilRecursos['driver']): PerfilRecursos {

@@ -1,7 +1,7 @@
 // endurecer-app · 5.5 · Ambiente e diretório da API iniciada pelo Electron (D9, D12).
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { deve_subir_api, montar_ambiente_api } from '../app/main/ambiente_api'
+import { deve_subir_api, montar_ambiente_api } from '../../electron/main/ambiente_api'
 
 const EXE = path.join('C:', 'Inst', 'Gangoy', 'Gangoy Videos.exe')
 const RECURSOS = path.join('C:', 'Inst', 'Gangoy', 'resources')

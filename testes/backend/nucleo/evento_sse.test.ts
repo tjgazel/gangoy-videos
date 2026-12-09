@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { criar_manipulador_controlado } from './apoio/manipulador_controlado'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { criar_manipulador_controlado } from '../../apoio/manipulador_controlado'
 
 let dir_app: string
 let inst: InstanciaServidor | null = null

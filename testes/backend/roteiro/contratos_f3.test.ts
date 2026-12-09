@@ -3,10 +3,10 @@
 // texto_fala/falante obrigatórios em cada cena do enredo Ollama.
 // Rejeição cita o caminho claro do campo (D-1, strict).
 import { describe, expect, it } from 'vitest'
-import { validar_projeto } from '../backend/contratos/esquema_projeto'
-import { validar_personagem } from '../backend/contratos/esquema_personagem'
-import { validar_enredo } from '../backend/contratos/esquema_enredo'
-import type { ResultadoValidacao } from '../backend/contratos/validar'
+import { validar_projeto } from '../../../backend/projetos/esquema_projeto'
+import { validar_personagem } from '../../../backend/personagens/esquema_personagem'
+import { validar_enredo } from '../../../backend/roteiro/esquema_enredo'
+import type { ResultadoValidacao } from '../../../backend/nucleo/validar'
 
 // Campos citados nos problemas de uma rejeição (vazio quando validou).
 function campos(r: ResultadoValidacao<unknown>): string[] {

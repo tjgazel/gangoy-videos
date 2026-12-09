@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { atualizar_projeto, criar_projeto, obter_projeto } from '../backend/modulos/projetos'
-import { esquema_projeto_resposta } from '../compartilhado/contratos/projeto'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { atualizar_projeto, criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
+import { esquema_projeto_resposta } from '../../../compartilhado/contratos/projeto'
 
 let dir: string
 

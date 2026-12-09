@@ -3,7 +3,7 @@
 // execução que recebem um `ExecutarFfmpeg` injetado (os testes trocam por um fake).
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import type { ExecutarFfmpeg } from './executar_ffmpeg'
+import type { ExecutarFfmpeg } from '../nucleo/executar_ffmpeg'
 
 export interface Intervalo {
   inicio_s: number

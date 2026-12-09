@@ -13,18 +13,18 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_manipulador_sintetizar_voz } from '../backend/modulos/job_sintetizar_voz'
-import { executar_como_job, type ApoioJob } from '../backend/modulos/ciclo_job'
-import { relogio_real } from '../backend/modulos/relogio'
-import { rodar_job } from './apoio/rodar_job'
-import type { Job } from '../backend/modulos/fila_jobs'
-import { criar_projeto } from '../backend/modulos/projetos'
-import { criar_personagem } from '../backend/modulos/personagens'
-import { criar_job, listar_jobs } from '../backend/modulos/fila_jobs'
-import { assinatura_voz_atual } from '../backend/modulos/assinatura_cena'
-import { obter_projeto } from '../backend/modulos/projetos'
-import type { PedidoSintese } from '../backend/modulos/servico_tts'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_manipulador_sintetizar_voz } from '../../../backend/voz/job_sintetizar_voz'
+import { executar_como_job, type ApoioJob } from '../../../backend/fila/ciclo_job'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { rodar_job } from '../../apoio/rodar_job'
+import type { Job } from '../../../backend/fila/fila_jobs'
+import { criar_projeto } from '../../../backend/projetos/projetos'
+import { criar_personagem } from '../../../backend/personagens/personagens'
+import { criar_job, listar_jobs } from '../../../backend/fila/fila_jobs'
+import { assinatura_voz_atual } from '../../../backend/midia/assinatura_cena'
+import { obter_projeto } from '../../../backend/projetos/projetos'
+import type { PedidoSintese } from '../../../backend/voz/servico_tts'
 
 let dir_app: string
 let workspace: string
@@ -306,14 +306,14 @@ describe('executor-jobs â€” manipulador sintetizar_voz', () => {
   })
 })
 
-// episodio-editavel · 1.3 · O job grava `assinatura_voz` da cena só ao concluir.
-describe('episodio-editavel — assinatura_voz gravada pelo job', () => {
+// episodio-editavel ï¿½ 1.3 ï¿½ O job grava `assinatura_voz` da cena sï¿½ ao concluir.
+describe('episodio-editavel ï¿½ assinatura_voz gravada pelo job', () => {
   const ler = (projeto_id: string) =>
     (banco.prepare('SELECT assinatura_voz AS a FROM cenas WHERE projeto_id = ? AND ordem = 1').get(projeto_id) as { a: string | null }).a
 
-  it('ao concluir, a assinatura é igual à atual', async () => {
+  it('ao concluir, a assinatura ï¿½ igual ï¿½ atual', async () => {
     const projeto_id = criar_projeto_teste({ modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-narrador_f' })
-    inserir_cena(projeto_id, 1, 'Cena', 'Olá, mundo!', 'narrador')
+    inserir_cena(projeto_id, 1, 'Cena', 'Olï¿½, mundo!', 'narrador')
     expect(ler(projeto_id)).toBeNull()
     const resultado = await executar(projeto_id, 1)
     expect(resultado.status).toBe('concluido')

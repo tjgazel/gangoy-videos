@@ -2,8 +2,8 @@
 //  - montar_workflow_imagem: estrutura node-based com seed, prompt, LoRA, dimensões
 // O teste valida o formato estrutural — não precisa de ComfyUI real para rodar.
 import { describe, expect, it } from 'vitest'
-import { montar_workflow_imagem } from '../backend/modulos/workflow_comfyui'
-import { validar_grafo_comfyui } from './apoio/validar_grafo_comfyui'
+import { montar_workflow_imagem } from '../../../backend/comfyui/workflow_comfyui'
+import { validar_grafo_comfyui } from '../../apoio/validar_grafo_comfyui'
 
 const BASE = {
   prompt: 'Cena de abertura com Ana',

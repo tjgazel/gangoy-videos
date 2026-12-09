@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { config_padrao, type Config } from '../backend/config'
-import { abrir_banco, obter_config } from '../backend/banco'
-import { concluir_boot, resolver_banco_boot } from '../backend/modulos/boot_workspace'
-import { gravar_ponteiro, ler_ponteiro } from '../backend/modulos/ponteiro_workspace'
-import { estado_workspace } from '../backend/modulos/workspace'
+import { config_padrao, type Config } from '../../../backend/nucleo/config'
+import { abrir_banco, obter_config } from '../../../backend/nucleo/banco'
+import { concluir_boot, resolver_banco_boot } from '../../../backend/sistema/boot_workspace'
+import { gravar_ponteiro, ler_ponteiro } from '../../../backend/sistema/ponteiro_workspace'
+import { estado_workspace } from '../../../backend/sistema/workspace'
 
 let raiz: string
 let config: Config

@@ -1,16 +1,16 @@
 // estudar-referencias · 3.2 · Job `resumir_canal` (ficha do canal pelo LLM local) e o disparo
 // depois do último `estudar_video` dos vídeos selecionados.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { banco_temporario, type BancoTemporario } from './auxiliar_enredo'
-import { criar_referencias, type Referencias } from '../backend/modulos/referencias'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import type { ApoioJob } from '../backend/modulos/ciclo_job'
-import { criar_job, listar_jobs, type Job } from '../backend/modulos/fila_jobs'
-import type { ExecutorJobs } from '../backend/modulos/executor_jobs'
-import type { FichaVideo } from '../compartilhado/contratos/referencias'
+import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { criar_referencias, type Referencias } from '../../../backend/referencias/referencias'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import type { ApoioJob } from '../../../backend/fila/ciclo_job'
+import { criar_job, listar_jobs, type Job } from '../../../backend/fila/fila_jobs'
+import type { ExecutorJobs } from '../../../backend/fila/executor_jobs'
+import type { FichaVideo } from '../../../compartilhado/contratos/referencias'
 import {
   criar_ao_concluir_estudo, criar_manipulador_resumir_canal, referencia_resumir_canal, type DepsResumirCanal,
-} from '../backend/modulos/job_resumir_canal'
+} from '../../../backend/referencias/job_resumir_canal'
 
 let tmp: BancoTemporario
 let refs: Referencias

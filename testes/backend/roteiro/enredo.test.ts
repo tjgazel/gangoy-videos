@@ -12,20 +12,20 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { abrir_banco } from '../backend/banco'
-import { criar_projeto } from '../backend/modulos/projetos'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_projeto } from '../../../backend/projetos/projetos'
 import {
   computar_seed_cena,
   gerar_enredo,
   listar_cenas,
   montar_prompt,
   type FuncaoChatOllama,
-} from '../backend/modulos/enredo'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+} from '../../../backend/roteiro/enredo'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 // episodios-e-documento · 4.4 · espera a cadeia do enredo (plano + episódios).
-import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from './auxiliar_enredo'
-import { canal_padrao } from './apoio/canal_padrao'
+import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 // Constrói um fake Ollama: quando modelo === 'modelo-erro', devolve JSON inválido
 // (sem chave "cenas"); caso contrário, JSON válido com 3 cenas ordenadas.

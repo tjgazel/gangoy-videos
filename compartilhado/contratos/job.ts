@@ -1,4 +1,4 @@
-// Contrato de Job (D7): espelha `Job` de backend/modulos/fila_jobs.ts.
+// Contrato de Job (D7): espelha `Job` de backend/fila/fila_jobs.ts.
 import * as z from 'zod'
 
 export const esquema_status_job = z.enum(['pendente', 'executando', 'concluido', 'erro', 'interrompido'])

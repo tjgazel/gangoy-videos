@@ -3,8 +3,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { definir_config } from '../banco'
-import { ErroOperacional } from './erros'
+import { definir_config } from '../nucleo/banco'
+import { ErroOperacional } from '../nucleo/erros'
 
 const NOME_BANCO = 'gangoy.sqlite'
 

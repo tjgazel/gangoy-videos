@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
-import { criar_personagem } from '../backend/modulos/personagens'
-import { criar_vozes_locais } from '../backend/modulos/vozes_locais'
-import { migrar_vozes_antigas } from '../backend/modulos/migrar_vozes_antigas'
-import { assinatura_voz } from '../backend/modulos/assinatura_cena'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { criar_personagem } from '../../../backend/personagens/personagens'
+import { criar_vozes_locais } from '../../../backend/voz/vozes_locais'
+import { migrar_vozes_antigas } from '../../../backend/voz/migrar_vozes_antigas'
+import { assinatura_voz } from '../../../backend/midia/assinatura_cena'
 
 let tmp: BancoTemporario
 beforeEach(() => {

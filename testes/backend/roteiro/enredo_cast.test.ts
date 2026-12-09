@@ -1,8 +1,8 @@
 // projetos-e-cast · 3.4 · Cast sincronizado só por adição, com voz por gênero (D-5, D-6).
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_enredo, listar_cenas } from '../backend/modulos/enredo'
-import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
-import { banco_temporario, chat_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_enredo, listar_cenas } from '../../../backend/roteiro/enredo'
+import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import { banco_temporario, chat_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

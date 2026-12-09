@@ -2,7 +2,7 @@
 // "Catálogo de vozes do VoxCPM2"): `catalogo_vozes` qualifica o id (`voxcpm/<id nativo>`) e nunca
 // lança: motor não pronto, sem vozes ou com erro vira aviso.
 import { describe, expect, it } from 'vitest'
-import { AVISO_SEM_PROVEDOR, catalogo_vozes, type ProvedorVoz, type VozProvedor } from '../backend/modulos/provedores_voz'
+import { AVISO_SEM_PROVEDOR, catalogo_vozes, type ProvedorVoz, type VozProvedor } from '../../../backend/voz/provedores_voz'
 
 const AVISO = 'VoxCPM2 indisponível no teste.'
 

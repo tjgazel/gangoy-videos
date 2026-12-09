@@ -11,11 +11,11 @@
 export const URL_COMFYUI_PADRAO = config_padrao().url_comfyui
 
 import { readFile } from 'node:fs/promises'
-import { config_padrao } from '../config'
-import type { ClasseMovimento } from './matriz_sugestoes'
-import { ErroOperacional } from './erros'
-import { parece_portugues } from './ingles'
-import { relogio_real, type Relogio } from './relogio'
+import { config_padrao } from '../nucleo/config'
+import type { ClasseMovimento } from '../sistema/matriz_sugestoes'
+import { ErroOperacional } from '../nucleo/erros'
+import { parece_portugues } from '../traducao/ingles'
+import { relogio_real, type Relogio } from '../nucleo/relogio'
 
 // Chamada GET defensiva: timeout curto, null em qualquer falha (sem exceção).
 async function ler_json(url: string, timeout_ms = 3000): Promise<unknown> {

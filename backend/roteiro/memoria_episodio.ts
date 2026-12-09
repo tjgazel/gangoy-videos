@@ -3,10 +3,10 @@
 // `episodios.memoria`; `memoria_ate` junta as memórias dos episódios concluídos para o prompt do bloco.
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import { ErroOperacional } from './erros'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import { ErroOperacional } from '../nucleo/erros'
 import { chamar_ollama_json, pedido_das_fases, type FuncaoChatOllama } from './enredo'
-import { obter_projeto } from './projetos'
+import { obter_projeto } from '../projetos/projetos'
 
 export const MEMORIA_MAXIMO = 2000
 export const CENAS_MAXIMO_CARACTERES = 12000

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
+import { abrir_banco } from '../../../backend/nucleo/banco'
 
 let dir: string
 beforeEach(() => {

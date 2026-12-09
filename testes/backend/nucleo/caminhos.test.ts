@@ -2,7 +2,7 @@
 // `pasta_projeto` e `pasta_cena` são a única fonte de `projetos/<alias>/cena_<n>`.
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
-import { pasta_cena, pasta_projeto } from '../backend/caminhos'
+import { pasta_cena, pasta_projeto } from '../../../backend/nucleo/caminhos'
 
 describe('caminhos do projeto', () => {
   it('pasta_projeto junta workspace, projetos e alias', () => {

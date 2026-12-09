@@ -9,11 +9,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
+import { abrir_banco } from '../../../backend/nucleo/banco'
 
 const diretorio_migrations = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '..', 'banco', 'migrations',
+  '..', '..', '..', 'banco', 'migrations',
 )
 
 let dir: string

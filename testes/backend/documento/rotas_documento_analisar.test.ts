@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { montar_pdf, texto_pagina } from './apoio/montar_pdf'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { montar_pdf, texto_pagina } from '../../apoio/montar_pdf'
 
 const TOKEN = 'token-de-teste'
 let dir: string

@@ -6,8 +6,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { MARCA_PADRAO, type Canal, type CanalDetalhado, type CanalNaLista } from '../compartilhado/contratos/canal'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { MARCA_PADRAO, type Canal, type CanalDetalhado, type CanalNaLista } from '../../../compartilhado/contratos/canal'
 
 let dir: string
 let inst: InstanciaServidor

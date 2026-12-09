@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { duracao_clipe, duracao_wav_s } from '../backend/modulos/duracao_clipe'
+import { duracao_clipe, duracao_wav_s } from '../../../backend/midia/duracao_clipe'
 
 let dir: string
 

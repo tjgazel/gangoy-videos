@@ -5,14 +5,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
+import { abrir_banco } from '../../../backend/nucleo/banco'
 import {
   criar_projeto,
   excluir_projeto,
   listar_projetos,
   obter_projeto,
   atualizar_projeto,
-} from '../backend/modulos/projetos'
+} from '../../../backend/projetos/projetos'
 
 let dir_temp: string
 let arquivo: string

@@ -4,9 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_projeto } from '../backend/modulos/projetos'
-import { criar_personagem } from '../backend/modulos/personagens'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_projeto } from '../../../backend/projetos/projetos'
+import { criar_personagem } from '../../../backend/personagens/personagens'
 import {
   assinatura_imagem,
   assinatura_imagem_atual,
@@ -15,7 +15,7 @@ import {
   gravar_assinatura_video,
   assinatura_voz,
   assinatura_voz_atual,
-} from '../backend/modulos/assinatura_cena'
+} from '../../../backend/midia/assinatura_cena'
 
 const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
 let dir: string

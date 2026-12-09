@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
-import { aplicar_migracoes } from '../backend/banco'
+import { aplicar_migracoes } from '../../../backend/nucleo/banco'
 
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const MIGRATIONS = path.join(RAIZ, 'banco', 'migrations')
 
 let dir: string

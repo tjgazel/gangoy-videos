@@ -5,9 +5,9 @@ import {
   descrever_quadros,
   MSG_SEM_MODELO_VISAO,
   TAMANHO_LOTE_QUADROS,
-} from '../backend/modulos/descrever_quadros'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { ErroOperacional } from '../backend/modulos/erros'
+} from '../../../backend/referencias/descrever_quadros'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 
 const ler_arquivo = async (caminho: string): Promise<Buffer> => Buffer.from(`img:${caminho}`)
 const b64 = (caminho: string): string => Buffer.from(`img:${caminho}`).toString('base64')

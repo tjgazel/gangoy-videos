@@ -1,6 +1,6 @@
 // movimento-real-comfyui · 4.1 · Quadros e grafos img2vid (LTX e Wan), D4, D5 e D8.
 import { describe, expect, it } from 'vitest'
-import { montar_workflow_movimento, quadros_movimento, resolucao_ltx } from '../backend/modulos/workflow_movimento'
+import { montar_workflow_movimento, quadros_movimento, resolucao_ltx } from '../../../backend/comfyui/workflow_movimento'
 
 type No = { class_type: string; inputs: Record<string, unknown> }
 

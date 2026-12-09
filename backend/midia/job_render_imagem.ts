@@ -8,12 +8,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { extrair_arquivo, enviar_prompt, aguardar } from './servico_comfyui'
-import type { ManipuladorJob } from './ciclo_job'
-import type { Relogio } from './relogio'
-import { ErroOperacional } from './erros'
-import { montar_workflow_imagem } from './workflow_comfyui'
-import { pasta_cena } from '../caminhos'
+import { extrair_arquivo, enviar_prompt, aguardar } from '../comfyui/servico_comfyui'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import type { Relogio } from '../nucleo/relogio'
+import { ErroOperacional } from '../nucleo/erros'
+import { montar_workflow_imagem } from '../comfyui/workflow_comfyui'
+import { pasta_cena } from '../nucleo/caminhos'
 import { assinatura_imagem } from './assinatura_cena'
 
 export interface DadosRenderImagem {

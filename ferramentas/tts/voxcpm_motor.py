@@ -1,5 +1,5 @@
 # vozes-gratis 2.3 - Motor residente do VoxCPM2 (design D2), conduzido por
-# backend/modulos/motor_voxcpm.ts. Protocolo: uma linha JSON por comando no
+# backend/voz/motor_voxcpm.ts. Protocolo: uma linha JSON por comando no
 # stdin e uma linha JSON por resposta no stdout; logs e barras de progresso
 # vão para o stderr.
 #   {"cmd":"carregar","modelo":<pasta>}  -> {"ok":true} | {"ok":false,"erro":...}

@@ -6,12 +6,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_projeto, obter_projeto } from '../backend/modulos/projetos'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { esquema_projeto_resposta } from '../compartilhado/contratos/projeto'
-import { canal_padrao } from './apoio/canal_padrao'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { esquema_projeto_resposta } from '../../../compartilhado/contratos/projeto'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 let dir: string
 let inst: InstanciaServidor | null

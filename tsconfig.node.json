@@ -6,7 +6,7 @@
   "include": [
     "backend/**/*.ts",
     "compartilhado/**/*.ts",
-    "app/**/*.ts",
+    "electron/**/*.ts",
     "testes/**/*.ts",
     "electron.vite.config.ts",
     "vitest.config.ts"

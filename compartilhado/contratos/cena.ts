@@ -1,4 +1,4 @@
-// Contrato de resposta de Cena (D7): espelha `Cena` de backend/modulos/enredo.ts.
+// Contrato de resposta de Cena (D7): espelha `Cena` de backend/roteiro/enredo.ts.
 import * as z from 'zod'
 
 export const esquema_cena = z

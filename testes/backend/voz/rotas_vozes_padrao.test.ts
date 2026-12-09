@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { RespostaListaVozesLocais } from '../compartilhado/contratos/vozes_locais'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { RespostaListaVozesLocais } from '../../../compartilhado/contratos/vozes_locais'
 
 const motor_falso = { async sintetizar() { return { saida: '', duracao_s: 1 } }, encerrar() {} }
 

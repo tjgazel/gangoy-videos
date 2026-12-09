@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { utilityProcess } from 'electron'
-import { parar_api, subir_api, deve_reiniciar, type FilhoApi, type ForkApi } from '../app/main/processo_api'
+import { parar_api, subir_api, deve_reiniciar, type FilhoApi, type ForkApi } from '../../electron/main/processo_api'
 
 // Só tipos: garante que o main (5.5) pode injetar `utilityProcess.fork` sem adaptador.
 export type _ForkRealCompativel = typeof utilityProcess.fork extends ForkApi ? true : never
@@ -142,8 +142,8 @@ describe('Supervisor reinicia com 75', () => {
   })
 })
 
-describe('scripts/reinicio_api.cjs (dev.cjs)', () => {
-  const { deve_reiniciar: dev } = createRequire(import.meta.url)('../scripts/reinicio_api.cjs')
+describe('electron/scripts/reinicio_api.cjs (dev.cjs)', () => {
+  const { deve_reiniciar: dev } = createRequire(import.meta.url)('../../electron/scripts/reinicio_api.cjs')
   it('mesma decisão: só 75 e no máximo um a cada 2 s', () => {
     expect(dev(75, undefined, 5000)).toBe(true)
     expect(dev(0, undefined, 5000)).toBe(false)

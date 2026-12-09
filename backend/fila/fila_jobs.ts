@@ -3,7 +3,7 @@
 // o que estava executando vira interrompido; retomar só vale para interrompidos.
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { BarramentoEventos } from './barramento_eventos'
+import type { BarramentoEventos } from '../nucleo/barramento_eventos'
 
 export type StatusJob = 'pendente' | 'executando' | 'concluido' | 'erro' | 'interrompido'
 export type PrioridadeJob = 'interativo' | 'batch'

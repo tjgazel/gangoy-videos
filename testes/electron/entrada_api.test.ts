@@ -1,7 +1,7 @@
 // endurecer-app · 5.1 · Entrada da API para o utilityProcess (D9, D10).
 // Porta do pai falsa: grava o que a API envia e permite simular mensagens do main.
 import { describe, expect, it, vi } from 'vitest'
-import { executar_entrada, type PortaPai } from '../backend/entrada_electron'
+import { executar_entrada, type PortaPai } from '../../electron/api/entrada_api'
 
 function porta_falsa() {
   const enviadas: unknown[] = []

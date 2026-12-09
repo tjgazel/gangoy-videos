@@ -1,7 +1,7 @@
 // voz-e-montagem-na-tela · 5.1 e 5.2 · Abrir pasta restrita ao workspace (D14).
 // Os caminhos são escritos com "/" e convertidos por `w` para o separador do win32.
 import { describe, expect, it, vi } from 'vitest'
-import { abrir_pasta_validada, validar_caminho_workspace } from '../app/main/abrir_pasta'
+import { abrir_pasta_validada, validar_caminho_workspace } from '../../electron/main/abrir_pasta'
 
 const WS = w('D:/GangoyVideosWorkspace')
 function w(s: string): string {

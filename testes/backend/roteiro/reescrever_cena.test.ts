@@ -7,11 +7,11 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { listar_jobs } from '../backend/modulos/fila_jobs'
-import { listar_cenas } from '../backend/modulos/enredo'
-import { projeto_de_teste } from './auxiliar_enredo'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { listar_jobs } from '../../../backend/fila/fila_jobs'
+import { listar_cenas } from '../../../backend/roteiro/enredo'
+import { projeto_de_teste } from '../../apoio/auxiliar_enredo'
 
 let ollama: Server
 let url_ollama: string

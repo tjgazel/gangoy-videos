@@ -1,14 +1,14 @@
 // resumo-fiel-documento · 2.3 · Job `extrair_fatos`: lê o recorte em lotes de páginas, pede os fatos
 // ao Ollama (com uma nova tentativa) e só no fim grava a lista com `gravar_fatos`.
 import { afterEach, describe, expect, it } from 'vitest'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import type { ApoioJob } from '../backend/modulos/ciclo_job'
-import type { Job } from '../backend/modulos/fila_jobs'
-import { criar_manipulador_extrair_fatos } from '../backend/modulos/job_extrair_fatos'
-import { gravar_fatos, listar_fatos } from '../backend/modulos/fatos_documento'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import type { ApoioJob } from '../../../backend/fila/ciclo_job'
+import type { Job } from '../../../backend/fila/fila_jobs'
+import { criar_manipulador_extrair_fatos } from '../../../backend/documento/job_extrair_fatos'
+import { gravar_fatos, listar_fatos } from '../../../backend/documento/fatos_documento'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

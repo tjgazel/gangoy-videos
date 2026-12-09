@@ -7,10 +7,10 @@ import path from 'node:path'
 import {
   executar_video_ken_burns,
   type DadosVideoKenBurns,
-} from '../backend/modulos/job_video_ken_burns'
-import type { ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
-import { pasta_cena } from '../backend/caminhos'
-import { ErroOperacional } from '../backend/modulos/erros'
+} from '../../../backend/midia/job_video_ken_burns'
+import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 
 let workspace: string
 let pasta: string

@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { aguardar, INTERVALO_POLL_MS } from '../backend/modulos/servico_comfyui'
-import { criar_relogio_falso } from './apoio/relogio_falso'
+import { aguardar, INTERVALO_POLL_MS } from '../../../backend/comfyui/servico_comfyui'
+import { criar_relogio_falso } from '../../apoio/relogio_falso'
 
 interface ComfyFake {
   server: Server

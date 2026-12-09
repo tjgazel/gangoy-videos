@@ -5,10 +5,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { pasta_cena, pasta_projeto } from '../backend/caminhos'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { pasta_cena, pasta_projeto } from '../../../backend/nucleo/caminhos'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],

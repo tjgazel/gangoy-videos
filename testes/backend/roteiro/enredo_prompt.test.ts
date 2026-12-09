@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco, definir_config } from '../backend/banco'
-import { montar_prompt, montar_prompt_lote_documento, montar_prompt_plano, ler_teto_cenas } from '../backend/modulos/enredo'
-import type { Personagem } from '../backend/modulos/personagens'
+import { abrir_banco, definir_config } from '../../../backend/nucleo/banco'
+import { montar_prompt, montar_prompt_lote_documento, montar_prompt_plano, ler_teto_cenas } from '../../../backend/roteiro/enredo'
+import type { Personagem } from '../../../backend/personagens/personagens'
 
 const projeto = { titulo: 'Filme', descricao: 'Uma aventura', modelo: 'm', num_cenas: 5 }
 
@@ -114,7 +114,7 @@ describe('enredo_prompt — ler_teto_cenas', () => {
 // Adão e Eva" diz o papel, não como desenhar. Todo prompt que cria ficha leva a mesma regra.
 describe('regra de aparência da ficha', () => {
   it('plano, lote do documento, bloco e prompt antigo pedem aparência física, nunca papel', async () => {
-    const enredo = await import('../backend/modulos/enredo')
+    const enredo = await import('../../../backend/roteiro/enredo')
     const { REGRA_APARENCIA } = enredo
     expect(REGRA_APARENCIA).toMatch(/idade aproximada/)
     expect(REGRA_APARENCIA).toMatch(/nunca o papel na história nem o parentesco/i)

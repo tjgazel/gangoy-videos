@@ -1,7 +1,7 @@
 // executor-jobs · 2.2b · Manipulador controlado pelo teste: registra o id do job em
 // `iniciados` ao começar e só termina quando o teste chama `resolver(id)` ou `rejeitar(id, erro)`.
 // executor-jobs · 2.3b · Guarda o `signal` de cada job em `signals` e rejeita ao ver o abort.
-import type { ManipuladorJob } from '../../backend/modulos/ciclo_job'
+import type { ManipuladorJob } from '../../backend/fila/ciclo_job'
 
 export interface ManipuladorControlado {
   manipulador: ManipuladorJob

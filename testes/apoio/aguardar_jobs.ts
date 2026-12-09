@@ -1,9 +1,9 @@
 // executor-jobs · 3.4 · Espera os jobs de uma resposta 202 chegarem a um estado final.
 // Usa `executor.aguardar` (sem polling nem tempo real).
-import type { Job } from '../../backend/modulos/fila_jobs'
-import type { InstanciaServidor } from '../../backend/servidor'
-import { listar_cenas, type Cena } from '../../backend/modulos/enredo'
-import { obter_projeto } from '../../backend/modulos/projetos'
+import type { Job } from '../../backend/fila/fila_jobs'
+import type { InstanciaServidor } from '../../backend/nucleo/servidor'
+import { listar_cenas, type Cena } from '../../backend/roteiro/enredo'
+import { obter_projeto } from '../../backend/projetos/projetos'
 
 export async function aguardar_jobs(inst: InstanciaServidor, jobs: ReadonlyArray<{ id: string }>): Promise<Job[]> {
   return Promise.all(jobs.map((j) => inst.executor.aguardar(j.id)))

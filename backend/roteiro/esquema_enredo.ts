@@ -3,7 +3,7 @@
 // qualquer campo desconhecido na raiz ou dentro de `cenas` é rejeitado com o
 // caminho claro do campo. `cenas` deve ter ≥ 1 item (DT-4).
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 
 // episodios-e-documento · 4.1 · Cena e personagem extraídos para reuso nos contratos por fase.
 const esquema_cena = z

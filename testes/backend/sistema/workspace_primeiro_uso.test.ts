@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Server } from 'node:http'
-import { criar_servidor } from '../backend/servidor'
-import { abrir_banco, obter_config } from '../backend/banco'
-import { ler_ponteiro } from '../backend/modulos/ponteiro_workspace'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
+import { abrir_banco, obter_config } from '../../../backend/nucleo/banco'
+import { ler_ponteiro } from '../../../backend/sistema/ponteiro_workspace'
 
 let raiz: string
 let dir_dados: string

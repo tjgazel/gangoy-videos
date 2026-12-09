@@ -11,7 +11,7 @@ import {
   pasta_modelo,
   primeiro_checkpoint_instalado,
   type ModeloCatalogo,
-} from '../backend/modulos/catalogo_modelos'
+} from '../../../backend/modelos/catalogo_modelos'
 
 const MODELO: ModeloCatalogo = {
   id: 'ckpt_teste',

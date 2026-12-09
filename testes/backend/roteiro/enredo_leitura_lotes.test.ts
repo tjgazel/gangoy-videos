@@ -1,10 +1,10 @@
 // documento-por-paginas · 1.6 · Leitura do documento aos poucos na fase 1 (D7 e D8): lotes de
 // episódios, resumo acumulado, etapas do job, falha num lote e teto de 300 episódios.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_plano, CARACTERES_POR_LOTE, EPISODIOS_MAXIMO_DOCUMENTO } from '../backend/modulos/enredo'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_plano, CARACTERES_POR_LOTE, EPISODIOS_MAXIMO_DOCUMENTO } from '../../../backend/roteiro/enredo'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

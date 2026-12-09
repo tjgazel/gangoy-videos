@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
+import { abrir_banco } from '../../../backend/nucleo/banco'
 
 let dir: string
 let arquivo: string

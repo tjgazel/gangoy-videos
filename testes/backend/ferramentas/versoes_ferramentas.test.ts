@@ -1,6 +1,6 @@
 // permissoes-ferramentas · 6.1: versão instalada x mais recente (D10)
 import { describe, expect, it } from 'vitest'
-import { comparar_versoes, criar_checador_versoes } from '../backend/modulos/versoes_ferramentas'
+import { comparar_versoes, criar_checador_versoes } from '../../../backend/ferramentas/versoes_ferramentas'
 
 const SEIS_HORAS = 6 * 60 * 60 * 1000
 
@@ -131,20 +131,20 @@ describe('versao_instalada', () => {
 
 describe('6.2: leitores e fetch reais (sem rede externa)', () => {
   it('extrai a versão do ffmpeg e do comfyui_version.py', async () => {
-    const { extrair_versao_ffmpeg, extrair_versao_comfyui } = await import('../backend/modulos/versoes_ferramentas')
+    const { extrair_versao_ffmpeg, extrair_versao_comfyui } = await import('../../../backend/ferramentas/versoes_ferramentas')
     expect(extrair_versao_ffmpeg('ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c)\nmais')).toBe('9.0.2')
     expect(extrair_versao_ffmpeg('lixo')).toBeUndefined()
     expect(extrair_versao_comfyui('__version__ = "0.45.0"\n')).toBe('0.45.0')
   })
 
   it('extrai a versão do Python', async () => {
-    const { extrair_versao_python } = await import('../backend/modulos/versoes_ferramentas')
+    const { extrair_versao_python } = await import('../../../backend/ferramentas/versoes_ferramentas')
     expect(extrair_versao_python('Python 3.12.10\r\n')).toBe('3.12.10')
     expect(extrair_versao_python('lixo')).toBeUndefined()
   })
 
   it('buscar_texto_real segue 301 e manda User-Agent GangoyVideos', async () => {
-    const { buscar_texto_real } = await import('../backend/modulos/versoes_ferramentas')
+    const { buscar_texto_real } = await import('../../../backend/ferramentas/versoes_ferramentas')
     const { createServer } = await import('node:http')
     let agente: string | undefined
     const srv = createServer((req, res) => {

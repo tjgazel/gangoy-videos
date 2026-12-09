@@ -5,18 +5,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { pasta_cena } from '../backend/caminhos'
-import { criar_projeto, obter_projeto, type Projeto } from '../backend/modulos/projetos'
-import { criar_personagem } from '../backend/modulos/personagens'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
+import { criar_projeto, obter_projeto, type Projeto } from '../../../backend/projetos/projetos'
+import { criar_personagem } from '../../../backend/personagens/personagens'
 import {
   assinatura_imagem_atual,
   assinatura_video_atual,
   assinatura_voz_atual,
-} from '../backend/modulos/assinatura_cena'
-import { estado_render_cenas, estado_voz_cenas } from '../backend/modulos/servico_estado_projeto'
-import { criar_manipulador_render_video } from '../backend/modulos/job_video_ken_burns'
-import { rodar_job } from './apoio/rodar_job'
+} from '../../../backend/midia/assinatura_cena'
+import { estado_render_cenas, estado_voz_cenas } from '../../../backend/projetos/servico_estado_projeto'
+import { criar_manipulador_render_video } from '../../../backend/midia/job_video_ken_burns'
+import { rodar_job } from '../../apoio/rodar_job'
 
 const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
 let pasta: string

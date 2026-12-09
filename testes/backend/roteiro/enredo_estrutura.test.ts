@@ -1,10 +1,10 @@
 // projetos-e-cast · 3.3 · O modelo decide quantas cenas; gravação transacional com teto e duração (D-1 a D-3).
 import { afterEach, describe, expect, it } from 'vitest'
-import { definir_config } from '../backend/banco'
-import { gerar_enredo, listar_cenas } from '../backend/modulos/enredo'
-import { obter_projeto } from '../backend/modulos/projetos'
-import { audio_exigido } from '../backend/modulos/montagem'
-import { banco_temporario, chat_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { gerar_enredo, listar_cenas } from '../../../backend/roteiro/enredo'
+import { obter_projeto } from '../../../backend/projetos/projetos'
+import { audio_exigido } from '../../../backend/montagem/montagem'
+import { banco_temporario, chat_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   montar_prompt_fatos, prompt_nova_tentativa_fatos, validar_lote_fatos,
-} from '../backend/modulos/extracao_fatos'
+} from '../../../backend/documento/extracao_fatos'
 
 const projeto = { titulo: 'A Ilha', descricao: 'Tom leve.' }
 const elenco = [{ nome: 'Ana', descricao_visual: 'Mulher de 30 anos' }]

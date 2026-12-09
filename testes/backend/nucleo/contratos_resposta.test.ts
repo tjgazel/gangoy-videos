@@ -8,9 +8,9 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { aguardar_cadeia_enredo, resposta_fake_em_fases } from './auxiliar_enredo'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { aguardar_cadeia_enredo, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
 import {
   esquema_cena,
   esquema_erro,
@@ -19,8 +19,8 @@ import {
   esquema_job,
   esquema_personagem,
   esquema_projeto_resposta,
-} from '../compartilhado/contratos'
-import { canal_padrao } from './apoio/canal_padrao'
+} from '../../../compartilhado/contratos'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 // Ollama fake: sempre devolve um enredo de 2 cenas.
 function criar_ollama_fake(): Promise<{ server: Server; url: string }> {

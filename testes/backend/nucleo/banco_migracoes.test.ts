@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
+import { abrir_banco } from '../../../backend/nucleo/banco'
 
-const RAIZ_TMP = path.join(__dirname, '.tmp')
+const RAIZ_TMP = path.join(__dirname, '..', '..', '.tmp')
 let dir: string
 let dir_mig: string
 

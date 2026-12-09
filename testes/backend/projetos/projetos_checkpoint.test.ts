@@ -4,16 +4,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import {
   pasta_loras,
   pasta_modelo,
   resolver_pesos_render,
   type ModeloCatalogo,
-} from '../backend/modulos/catalogo_modelos'
-import { ErroOperacional } from '../backend/modulos/erros'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import { canal_padrao } from './apoio/canal_padrao'
+} from '../../../backend/modelos/catalogo_modelos'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],

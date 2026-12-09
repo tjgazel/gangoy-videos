@@ -1,6 +1,6 @@
 // executor-jobs · D-3 · Relógio falso: o tempo só anda com `avancar(ms)`, que dispara os
 // intervalos e resolve os `esperar` vencidos, na ordem do tempo.
-import type { Relogio } from '../../backend/modulos/relogio'
+import type { Relogio } from '../../backend/nucleo/relogio'
 
 export interface RelogioFalso extends Relogio {
   avancar(ms: number): Promise<void>

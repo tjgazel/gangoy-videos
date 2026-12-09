@@ -1,7 +1,7 @@
 // executor-jobs · 2.2a · Escolha da GPU (D-7), chave do recurso e prioridade (D-6).
 import { describe, expect, it } from 'vitest'
-import { chave_recurso, comparar_prioridade, escolher_gpu } from '../backend/modulos/agendador_gpu'
-import type { Gpu } from '../backend/modulos/perfil_recursos'
+import { chave_recurso, comparar_prioridade, escolher_gpu } from '../../../backend/fila/agendador_gpu'
+import type { Gpu } from '../../../backend/sistema/perfil_recursos'
 
 const gpu = (vram_livre_gb: number): Gpu => ({ nome: 'NVIDIA', vram_total_gb: 24, vram_livre_gb })
 

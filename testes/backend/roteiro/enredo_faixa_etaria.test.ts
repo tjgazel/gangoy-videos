@@ -2,12 +2,12 @@
 // vozes-padrao · 2.2 · Elenco automático só com vozes do VoxCPM2 lidas do banco (vozes_locais).
 // Banco temporário real e Ollama fake de duas fases (nunca o Ollama real).
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_cenas_bloco, gerar_plano } from '../backend/modulos/enredo'
-import { listar_personagens } from '../backend/modulos/personagens'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { VOZES_PADRAO, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
-import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_cenas_bloco, gerar_plano } from '../../../backend/roteiro/enredo'
+import { listar_personagens } from '../../../backend/personagens/personagens'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { VOZES_PADRAO, id_voz_padrao } from '../../../compartilhado/contratos/vozes_padrao'
+import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 // As 14 vozes padrão, como o boot as semeia no workspace.
 function semear_padrao(banco: BancoTemporario['banco']): void {

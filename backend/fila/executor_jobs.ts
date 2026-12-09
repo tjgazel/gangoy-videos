@@ -5,7 +5,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { chave_recurso, escolher_gpu } from './agendador_gpu'
 import { executar_como_job, type ManipuladorJob } from './ciclo_job'
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 import {
   ao_fechar_aplicacao,
   cancelar_executando,
@@ -19,8 +19,8 @@ import {
   type PrioridadeJob,
   type StatusJob,
 } from './fila_jobs'
-import type { Gpu } from './perfil_recursos'
-import type { Relogio } from './relogio'
+import type { Gpu } from '../sistema/perfil_recursos'
+import type { Relogio } from '../nucleo/relogio'
 
 export interface DepsExecutor {
   banco: DatabaseSync

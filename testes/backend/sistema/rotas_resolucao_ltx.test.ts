@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
 
 const TOKEN = 'token-de-teste'
 const OPCOES = ['832x480', '960x544', '1216x704']

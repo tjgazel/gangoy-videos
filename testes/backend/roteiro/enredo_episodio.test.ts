@@ -2,15 +2,15 @@
 // cadeia", "Prompt do bloco", "Duração do episódio com tolerância" e "Episódio curto alongado"; spec
 // enredo-cenas, "Número de cenas decidido pelo modelo"). Banco temporário real e Ollama fake de duas fases.
 import { afterEach, describe, expect, it } from 'vitest'
-import { definir_config } from '../backend/banco'
+import { definir_config } from '../../../backend/nucleo/banco'
 import {
   alongar_duracoes, gerar_cenas_bloco, gerar_cenas_episodio, gerar_plano, listar_cenas,
-} from '../backend/modulos/enredo'
-import { listar_personagens } from '../backend/modulos/personagens'
-import { obter_projeto } from '../backend/modulos/projetos'
+} from '../../../backend/roteiro/enredo'
+import { listar_personagens } from '../../../backend/personagens/personagens'
+import { obter_projeto } from '../../../backend/projetos/projetos'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
-} from './auxiliar_enredo'
+} from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => {

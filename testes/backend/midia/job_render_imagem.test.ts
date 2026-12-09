@@ -13,18 +13,18 @@ import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_manipulador_render_imagem } from '../backend/modulos/job_render_imagem'
-import { criar_job, listar_jobs } from '../backend/modulos/fila_jobs'
-import { executar_como_job, type ApoioJob } from '../backend/modulos/ciclo_job'
-import { criar_manipuladores } from '../backend/modulos/manipuladores_jobs'
-import { relogio_real } from '../backend/modulos/relogio'
-import { INTERVALO_POLL_MS } from '../backend/modulos/servico_comfyui'
-import { criar_relogio_falso } from './apoio/relogio_falso'
-import { rodar_job } from './apoio/rodar_job'
-import { criar_projeto } from '../backend/modulos/projetos'
-import { assinatura_imagem_atual } from '../backend/modulos/assinatura_cena'
-import { prompt_da_cena } from '../backend/modulos/prompt_cena'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_manipulador_render_imagem } from '../../../backend/midia/job_render_imagem'
+import { criar_job, listar_jobs } from '../../../backend/fila/fila_jobs'
+import { executar_como_job, type ApoioJob } from '../../../backend/fila/ciclo_job'
+import { criar_manipuladores } from '../../../backend/fila/manipuladores_jobs'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { INTERVALO_POLL_MS } from '../../../backend/comfyui/servico_comfyui'
+import { criar_relogio_falso } from '../../apoio/relogio_falso'
+import { rodar_job } from '../../apoio/rodar_job'
+import { criar_projeto } from '../../../backend/projetos/projetos'
+import { assinatura_imagem_atual } from '../../../backend/midia/assinatura_cena'
+import { prompt_da_cena } from '../../../backend/midia/prompt_cena'
 
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -247,8 +247,8 @@ describe('executor-jobs â€” manipulador render_imagem', () => {
   })
 })
 
-// episodio-editavel · 1.3 · O job grava `assinatura_imagem` da cena só ao concluir.
-describe('episodio-editavel — assinatura_imagem gravada pelo job', () => {
+// episodio-editavel ï¿½ 1.3 ï¿½ O job grava `assinatura_imagem` da cena sï¿½ ao concluir.
+describe('episodio-editavel ï¿½ assinatura_imagem gravada pelo job', () => {
   function cena_nova() {
     const projeto = criar_projeto(banco, {
       titulo: `Projeto assin ${Math.random().toString(36).slice(2, 8)}`,
@@ -281,7 +281,7 @@ describe('episodio-editavel — assinatura_imagem gravada pelo job', () => {
     )
   }
 
-  it('ao concluir, grava a assinatura igual à atual', async () => {
+  it('ao concluir, grava a assinatura igual ï¿½ atual', async () => {
     const projeto = cena_nova()
     expect(ler(projeto.id)).toBeNull()
     const job = await rodar(comfyui_fake!.url, projeto)

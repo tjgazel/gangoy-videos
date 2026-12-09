@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { limpar_config_padrao } from '../backend/config'
-import { criar_servidor, iniciar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { limpar_config_padrao } from '../../../backend/nucleo/config'
+import { criar_servidor, iniciar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 
 let dir_temp = ''
 let instancia: InstanciaServidor | null = null

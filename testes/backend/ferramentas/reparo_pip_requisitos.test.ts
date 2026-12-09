@@ -11,7 +11,7 @@ import {
   instalar_requisitos_com_reparo,
   pacote_sem_record,
   remover_registro_sem_record,
-} from '../backend/modulos/instalar_ferramentas'
+} from '../../../backend/ferramentas/instalar_ferramentas'
 
 const SAIDA_PIP = [
   'Installing collected packages: comfyui-workflow-templates, comfy-aimdo',

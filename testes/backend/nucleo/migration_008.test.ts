@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_job } from '../backend/modulos/fila_jobs'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_job } from '../../../backend/fila/fila_jobs'
 
 let dir: string
 let arquivo: string

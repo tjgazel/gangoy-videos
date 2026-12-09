@@ -2,9 +2,9 @@
 // O `express.raw` vale só nestas rotas; o `express.json()` global ignora `application/octet-stream`.
 import type { DatabaseSync } from 'node:sqlite'
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
-import { ErroOperacional } from '../modulos/erros'
-import { extrair_paginas, LIMITE_RECORTE, recortar, resolver_intervalo } from '../modulos/documento'
-import { obter_projeto } from '../modulos/projetos'
+import { ErroOperacional } from '../nucleo/erros'
+import { extrair_paginas, LIMITE_RECORTE, recortar, resolver_intervalo } from './documento'
+import { obter_projeto } from '../projetos/projetos'
 
 export interface ContextoRotasDocumento {
   banco: DatabaseSync

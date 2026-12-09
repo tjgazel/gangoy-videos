@@ -8,8 +8,8 @@ import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let ollama: Server

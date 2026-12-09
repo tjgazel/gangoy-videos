@@ -5,12 +5,12 @@
 // F2 · T-1 · `alias` é gerado automaticamente a partir do título (design D-3).
 import { type DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
-import type { ProjetoCriacao } from '../contratos/esquema_projeto'
-import { VISUAIS } from './visuais'
-import { obter_modelo } from './catalogo_modelos'
+import type { ProjetoCriacao } from './esquema_projeto'
+import { VISUAIS } from '../modelos/visuais'
+import { obter_modelo } from '../modelos/catalogo_modelos'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
-import { assegurar_voz_narrador_livre } from './personagens'
-import { ErroOperacional } from './erros'
+import { assegurar_voz_narrador_livre } from '../personagens/personagens'
+import { ErroOperacional } from '../nucleo/erros'
 
 // Entrada de criar/atualizar: `modo_video` é opcional aqui (a API sempre o preenche pelo default do
 // contrato); ausente = 'ken_burns' na criação e preserva o atual na atualização.

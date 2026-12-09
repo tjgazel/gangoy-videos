@@ -1,6 +1,6 @@
 // executor-jobs · 1.2 · BarramentoEventos: assinantes por instância.
 import { describe, expect, it } from 'vitest'
-import { criar_barramento } from '../backend/modulos/barramento_eventos'
+import { criar_barramento } from '../../../backend/nucleo/barramento_eventos'
 
 describe('BarramentoEventos', () => {
   it('emitir chega aos assinantes; desinscrever para; assinante que lança não afeta os demais', () => {

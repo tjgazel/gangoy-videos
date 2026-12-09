@@ -1,4 +1,4 @@
-// Contrato de resposta de Personagem (D7): espelha `Personagem` de backend/modulos/personagens.ts.
+// Contrato de resposta de Personagem (D7): espelha `Personagem` de backend/personagens/personagens.ts.
 import * as z from 'zod'
 
 export const esquema_personagem = z

@@ -4,10 +4,10 @@
 // pendente → executando → concluido/erro (com SSE `job_atualizado`) fica com
 // `executar_como_job`; aqui só a geração (Ollama → validação → banco; DT-5: substitui cenas).
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import type { ExecutorJobs } from './executor_jobs'
-import type { Job } from './fila_jobs'
-import { ErroOperacional } from './erros'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { Job } from '../fila/fila_jobs'
+import { ErroOperacional } from '../nucleo/erros'
 import { gerar_cenas_bloco, gerar_plano, type FuncaoChatOllama } from './enredo'
 
 export interface DepsJobEnredo {

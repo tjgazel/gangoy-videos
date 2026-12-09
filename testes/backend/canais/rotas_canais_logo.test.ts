@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { definir_config } from '../backend/banco'
-import { CHAVE_CAMINHO } from '../backend/modulos/workspace'
-import type { Canal } from '../compartilhado/contratos/canal'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { CHAVE_CAMINHO } from '../../../backend/sistema/workspace'
+import type { Canal } from '../../../compartilhado/contratos/canal'
 
 let dir: string
 let workspace: string

@@ -9,7 +9,7 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 
 function criar_ollama_fake(modelos: Array<{ name: string; size?: number }>): Promise<{ server: Server; url: string }> {
   return new Promise((resolve) => {

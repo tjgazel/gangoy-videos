@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { type AddressInfo } from 'node:net'
-import { iniciar_servidor } from '../backend/servidor'
+import { iniciar_servidor } from '../../../backend/nucleo/servidor'
 
 let dir_temp: string
 

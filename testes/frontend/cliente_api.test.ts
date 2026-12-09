@@ -32,9 +32,9 @@ import {
   obter_recursos,
   obter_workspace,
   definir_workspace,
-} from '../frontend/src/api';
+} from '../../frontend/src/api';
 
-import { obter_token } from '../frontend/src/config';
+import { obter_token } from '../../frontend/src/config';
 const BASE = 'http://127.0.0.1:8787';
 
 function mockarFetch(corpo: unknown, ok: boolean, status: number, statusText = '') {

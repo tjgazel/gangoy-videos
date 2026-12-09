@@ -3,7 +3,7 @@
 // não é campo do esquema de entrada do cliente.
 // `projeto_id` não faz parte do body — vem da URL (`/api/projetos/:id/personagens`).
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 
 export const esquema_personagem = z
   .object({

@@ -4,8 +4,8 @@
 // Lote com resposta inválida: 1 nova tentativa; falhando de novo, o lote é ignorado. Todos falharam
 // → ErroOperacional. O `chat` é injetado (assinatura de `chat_ollama`) para testar sem Ollama.
 import { readFile } from 'node:fs/promises'
-import { ErroOperacional } from './erros'
-import { construir_pedido_chat, type MensagemChat, type PedidoChatOllama } from './servico_ollama'
+import { ErroOperacional } from '../nucleo/erros'
+import { construir_pedido_chat, type MensagemChat, type PedidoChatOllama } from '../ollama/servico_ollama'
 
 export const TAMANHO_LOTE_QUADROS = 4
 

@@ -1,14 +1,14 @@
 // resumo-fiel-documento · 3.2 · D6 · Fase 1 no modo resumo: título e resumo de cada episódio a partir
 // só dos fatos marcados, numa chamada (em lotes acima de 12.000 caracteres), com o enredo e os
 // personagens novos. Recusa na validação leva a UMA nova tentativa com os erros no prompt.
-import type { Projeto } from './projetos'
-import type { Personagem } from './personagens'
-import { esquema_lote_documento, type LoteDocumentoOllama } from '../contratos/esquema_enredo'
-import { ErroOperacional } from './erros'
+import type { Projeto } from '../projetos/projetos'
+import type { Personagem } from '../personagens/personagens'
+import { esquema_lote_documento, type LoteDocumentoOllama } from '../roteiro/esquema_enredo'
+import { ErroOperacional } from '../nucleo/erros'
 import {
   REGRA_ELENCO_LOTE, RESUMO_ACUMULADO_MAXIMO, CARACTERES_POR_LOTE, chamar_ollama_json, pedido_das_fases, chave_nome,
   type DepsEnredo, type EpisodioPlano, type FuncaoChatOllama,
-} from './enredo'
+} from '../roteiro/enredo'
 import { prompt_nova_tentativa_fatos } from './extracao_fatos'
 
 export interface EpisodioDeFatos {

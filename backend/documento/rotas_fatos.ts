@@ -3,12 +3,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Express } from 'express'
 import { z } from 'zod'
-import type { ExecutorJobs } from '../modulos/executor_jobs'
-import type { Job } from '../modulos/fila_jobs'
-import { ErroOperacional } from '../modulos/erros'
-import { obter_projeto, type Projeto } from '../modulos/projetos'
-import { ler_documento_historia } from '../modulos/enredo'
-import { estimar, juntar_fatos, listar_fatos, salvar_lista } from '../modulos/fatos_documento'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { Job } from '../fila/fila_jobs'
+import { ErroOperacional } from '../nucleo/erros'
+import { obter_projeto, type Projeto } from '../projetos/projetos'
+import { ler_documento_historia } from '../roteiro/enredo'
+import { estimar, juntar_fatos, listar_fatos, salvar_lista } from './fatos_documento'
 
 export interface ContextoRotasFatos {
   banco: DatabaseSync

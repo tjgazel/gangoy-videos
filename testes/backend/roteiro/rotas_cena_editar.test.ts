@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let dir: string
@@ -176,7 +176,7 @@ describe('episodio-editavel 1.2 — PATCH /cenas/:ordem', () => {
     const { cena } = (await res.json()) as { cena: { prompt_visual_pt: string; traducao_desatualizada: { visual: boolean } } }
     expect(cena.prompt_visual_pt).toBe('um gato na janela')
     // Marca o par como sincronizado e edita só um lado.
-    const { hash_par } = await import('../backend/modulos/pares_traducao')
+    const { hash_par } = await import('../../../backend/traducao/pares_traducao')
     inst.banco.prepare('UPDATE cenas SET sinc_visual = ? WHERE projeto_id = ? AND ordem = 1').run(hash_par('um gato na janela', 'a cat at the window'), id)
     expect(((await listagem())[0].traducao_desatualizada as { visual: boolean }).visual).toBe(false)
     const res2 = await editar({ prompt_visual_pt: 'um gato grande na janela' })

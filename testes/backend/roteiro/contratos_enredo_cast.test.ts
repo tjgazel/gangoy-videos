@@ -1,7 +1,7 @@
 // projetos-e-cast · 3.1 · Contrato do enredo: `duracao_s` (3 a 6) por cena e `personagens` opcional (D-4).
 import { describe, expect, it } from 'vitest'
-import { validar_enredo } from '../backend/contratos/esquema_enredo'
-import type { ResultadoValidacao } from '../backend/contratos/validar'
+import { validar_enredo } from '../../../backend/roteiro/esquema_enredo'
+import type { ResultadoValidacao } from '../../../backend/nucleo/validar'
 
 function campos(r: ResultadoValidacao<unknown>): string[] {
   return r.valido ? [] : r.problemas.map((p) => p.campo)

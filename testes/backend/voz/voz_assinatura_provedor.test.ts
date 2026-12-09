@@ -2,8 +2,8 @@
 // "Cenas antigas desatualizadas"; design D6). Um id antigo (`pf_dora`, `kokoro/...`) dá outra
 // assinatura que o id novo `voxcpm/...`, então a cena com áudio antigo aparece desatualizada.
 import { describe, expect, it } from 'vitest'
-import { assinatura_voz } from '../backend/modulos/assinatura_cena'
-import { resolver_voz, type VozPersonagemInput } from '../backend/modulos/voz'
+import { assinatura_voz } from '../../../backend/midia/assinatura_cena'
+import { resolver_voz, type VozPersonagemInput } from '../../../backend/voz/voz'
 
 const personagens: VozPersonagemInput[] = [
   { nome: 'Ana', voz: 'voxcpm/padrao-adulto_f1' },

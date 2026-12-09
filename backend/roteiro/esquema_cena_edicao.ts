@@ -2,7 +2,7 @@
 // qualquer subconjunto dos campos abaixo; corpo vazio ou chave desconhecida é rejeitado.
 // Vazio/só espaços em `texto_fala` e `prompt_visual` viram null (sem fala / sem prompt).
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 
 function texto_ou_nulo(max: number) {
   return z

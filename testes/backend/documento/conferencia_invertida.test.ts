@@ -1,6 +1,6 @@
 // resumo-fiel-documento · 3.3 · Conferência invertida (spec resumo-fiel-documento — "Conferência invertida"; design D8).
 import { describe, expect, it } from 'vitest'
-import { termos_sem_fonte } from '../backend/modulos/conferencia_invertida'
+import { termos_sem_fonte } from '../../../backend/documento/conferencia_invertida'
 
 const FONTE = 'No princípio, Deus criou os céus e a terra. Adão viveu no Éden e deu nome aos animais. No sétimo dia, 7 dias depois, Deus descansou.'
 

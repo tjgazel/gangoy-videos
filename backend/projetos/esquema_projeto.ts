@@ -3,7 +3,7 @@
 // `estilo` é opcional (ausente/null = sem LoRA); `id` e seeds são gerados
 // pelo servidor e não fazem parte da entrada do cliente.
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 
 export const esquema_projeto = z

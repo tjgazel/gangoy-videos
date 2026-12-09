@@ -4,18 +4,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_barramento } from '../backend/modulos/barramento_eventos'
-import { executar_como_job } from '../backend/modulos/ciclo_job'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { relogio_real } from '../backend/modulos/relogio'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_barramento } from '../../../backend/nucleo/barramento_eventos'
+import { executar_como_job } from '../../../backend/fila/ciclo_job'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { relogio_real } from '../../../backend/nucleo/relogio'
 import {
   ao_fechar_aplicacao,
   criar_job,
   obter_job,
   vincular_barramento,
   type Job,
-} from '../backend/modulos/fila_jobs'
+} from '../../../backend/fila/fila_jobs'
 
 let dir: string
 let banco: ReturnType<typeof abrir_banco>

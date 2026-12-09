@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createServer, type Server } from 'node:http'
 import { type AddressInfo } from 'node:net'
-import { ErroOperacional } from '../backend/modulos/erros'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 import {
   verificar_saude,
   enviar_prompt,
@@ -13,7 +13,7 @@ import {
   extrair_arquivo,
   textos_do_workflow,
   workflow_em_portugues,
-} from '../backend/modulos/servico_comfyui'
+} from '../../../backend/comfyui/servico_comfyui'
 
 let servidor: Server | null = null
 let base: string

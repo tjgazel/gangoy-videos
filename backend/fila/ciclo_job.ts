@@ -2,8 +2,8 @@
 // roda o manipulador e termina 'concluido' (100), 'erro' (mensagem + sugestão) ou
 // 'interrompido' quando o signal foi abortado. Nunca lança.
 import type { DatabaseSync } from 'node:sqlite'
-import { ErroOperacional } from './erros'
-import type { Relogio } from './relogio'
+import { ErroOperacional } from '../nucleo/erros'
+import type { Relogio } from '../nucleo/relogio'
 import {
   atualizar_progresso,
   finalizar_execucao,

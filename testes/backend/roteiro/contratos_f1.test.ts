@@ -2,10 +2,10 @@
 // projeto, personagem, cena e resposta de enredo Ollama.
 // Rejeição cita o caminho claro do campo (D-1, strict).
 import { describe, it, expect } from 'vitest'
-import { validar_projeto } from '../backend/contratos/esquema_projeto'
-import { validar_personagem } from '../backend/contratos/esquema_personagem'
-import { validar_cena } from '../backend/contratos/esquema_cena'
-import { validar_enredo } from '../backend/contratos/esquema_enredo'
+import { validar_projeto } from '../../../backend/projetos/esquema_projeto'
+import { validar_personagem } from '../../../backend/personagens/esquema_personagem'
+import { validar_cena } from '../../../backend/roteiro/esquema_cena'
+import { validar_enredo } from '../../../backend/roteiro/esquema_enredo'
 
 describe('C-8 · projeto', () => {
   it('projeto_valido_com_defaults', () => {

@@ -14,7 +14,7 @@ import {
   type DepsModelos,
   type ModeloCatalogo,
   type ProgressoModelo,
-} from '../backend/modulos/catalogo_modelos'
+} from '../../../backend/modelos/catalogo_modelos'
 
 const CONTEUDO = Buffer.alloc(300 * 1024, 7)
 const HASH = createHash('sha256').update(CONTEUDO).digest('hex')

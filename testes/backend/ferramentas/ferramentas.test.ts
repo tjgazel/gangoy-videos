@@ -23,13 +23,13 @@ import {
   instalar_ferramenta,
   verificar_ferramenta,
   type ProbesFerramentas,
-} from '../backend/modulos/ferramentas'
+} from '../../../backend/ferramentas/ferramentas'
 import {
   URL_COMFYUI,
   URL_FFMPEG,
   URL_PYTHON_EMBED,
   type DepsInstalarFerramentas,
-} from '../backend/modulos/instalar_ferramentas'
+} from '../../../backend/ferramentas/instalar_ferramentas'
 
 function probes_fixas(
   ffmpeg: string | null,

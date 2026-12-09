@@ -3,14 +3,14 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const RAIZ = path.resolve(__dirname, '..', 'frontend', 'src')
+const RAIZ = path.resolve(__dirname, '..', '..', 'frontend', 'src')
 const PERMITIDOS = new Set(['api.ts', 'config.ts'])
 
 function listar(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const completo = path.join(dir, e.name)
     if (e.isDirectory()) return listar(completo)
-    return /\.(ts|vue)$/.test(e.name) ? [completo] : []
+    return /\.(ts|tsx)$/.test(e.name) ? [completo] : []
   })
 }
 

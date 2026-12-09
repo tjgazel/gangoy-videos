@@ -3,8 +3,8 @@
 // (`/iniciar` e `/concluir`) saíram.
 import type { DatabaseSync } from 'node:sqlite'
 import type { Express } from 'express'
-import { limpar_concluidos, listar_historico, listar_jobs, obter_job, remover_job, STATUS_JOB, type StatusJob } from '../modulos/fila_jobs'
-import type { ExecutorJobs } from '../modulos/executor_jobs'
+import { limpar_concluidos, listar_historico, listar_jobs, obter_job, remover_job, STATUS_JOB, type StatusJob } from './fila_jobs'
+import type { ExecutorJobs } from './executor_jobs'
 
 export interface ContextoRotasJobs {
   banco: DatabaseSync

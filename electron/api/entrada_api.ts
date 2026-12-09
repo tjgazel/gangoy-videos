@@ -58,7 +58,7 @@ export async function executar_entrada(
 const porta_real = (process as unknown as { parentPort?: PortaPai }).parentPort
 if (porta_real) {
   void executar_entrada(porta_real, async () => {
-    const { iniciar_servidor } = await import('./servidor')
+    const { iniciar_servidor } = await import('../../backend/nucleo/servidor')
     return iniciar_servidor()
   })
 }

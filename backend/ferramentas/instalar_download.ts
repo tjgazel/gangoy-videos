@@ -12,7 +12,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { config_padrao } from '../config'
+import { config_padrao } from '../nucleo/config'
 import { deps_reais as deps_instalar_reais, desaninhar, rodar_processo, type AoProgresso } from './instalar_ferramentas'
 import { caminhos_voz_local, deps_voz_local_reais } from './instalar_voz_local'
 

@@ -5,17 +5,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { pasta_cena } from '../backend/caminhos'
-import { criar_manipulador_render_movimento, type DadosRenderMovimento } from '../backend/modulos/job_movimento'
-import type { ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
-import { relogio_real } from '../backend/modulos/relogio'
-import { workflow_em_portugues } from '../backend/modulos/servico_comfyui'
-import { criar_job } from '../backend/modulos/fila_jobs'
-import { executar_como_job, type ApoioJob } from '../backend/modulos/ciclo_job'
-import { criar_relogio_falso } from './apoio/relogio_falso'
-import { rodar_job } from './apoio/rodar_job'
-import { BYTES_CLIPE, criar_comfyui_movimento_fake, type ComfyMovimentoFake } from './apoio/comfyui_movimento_fake'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
+import { criar_manipulador_render_movimento, type DadosRenderMovimento } from '../../../backend/midia/job_movimento'
+import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { workflow_em_portugues } from '../../../backend/comfyui/servico_comfyui'
+import { criar_job } from '../../../backend/fila/fila_jobs'
+import { executar_como_job, type ApoioJob } from '../../../backend/fila/ciclo_job'
+import { criar_relogio_falso } from '../../apoio/relogio_falso'
+import { rodar_job } from '../../apoio/rodar_job'
+import { BYTES_CLIPE, criar_comfyui_movimento_fake, type ComfyMovimentoFake } from '../../apoio/comfyui_movimento_fake'
 
 let dir_app: string
 let workspace: string
@@ -150,7 +150,7 @@ describe('job render_movimento (4.3)', () => {
 // cena de 5 s em 720p. O limite da espera é por modelo e folgado; o progresso estimado segue o real.
 describe('limites de tempo do movimento', () => {
   it('o Wan tem limite e tempo esperado compatíveis com a medição real', async () => {
-    const { LIMITE_MS, ESPERADO_MS } = await import('../backend/modulos/job_movimento')
+    const { LIMITE_MS, ESPERADO_MS } = await import('../../../backend/midia/job_movimento')
     expect(LIMITE_MS.wan).toBeGreaterThanOrEqual(2 * 790_000)
     expect(LIMITE_MS.ltx).toBeGreaterThanOrEqual(300_000)
     expect(ESPERADO_MS.wan).toBeGreaterThanOrEqual(600_000)

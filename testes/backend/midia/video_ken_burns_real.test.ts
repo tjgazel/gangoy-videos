@@ -4,9 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { probes_reais } from '../backend/modulos/ferramentas'
-import { executar_video_ken_burns } from '../backend/modulos/job_video_ken_burns'
-import { pasta_cena } from '../backend/caminhos'
+import { probes_reais } from '../../../backend/ferramentas/ferramentas'
+import { executar_video_ken_burns } from '../../../backend/midia/job_video_ken_burns'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
 
 const binario = probes_reais().ffmpeg_binario()
 const ffprobe = binario ? path.join(path.dirname(binario), 'ffprobe.exe') : null

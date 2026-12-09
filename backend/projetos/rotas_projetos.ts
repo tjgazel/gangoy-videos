@@ -2,9 +2,9 @@
 // `carregar_projeto` guarda o projeto em `res.locals.projeto` ou responde 404 via `tratar_erro`.
 import { Router, type NextFunction, type Request, type Response } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
-import { ErroOperacional } from '../modulos/erros'
-import { obter_projeto } from '../modulos/projetos'
-import { calcular_pipeline } from '../modulos/servico_estado_projeto'
+import { ErroOperacional } from '../nucleo/erros'
+import { obter_projeto } from './projetos'
+import { calcular_pipeline } from './servico_estado_projeto'
 
 export interface DepsRouterProjetos {
   banco: DatabaseSync

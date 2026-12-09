@@ -7,8 +7,8 @@
 // Dados de exemplo: narrador = 'voxcpm/padrao-narrador_f'; Ana voz 'voxcpm/alex'; Bruno voz null.
 // vozes-padrao · 2.1: o retorno é o id qualificado `voxcpm/<id>`, como foi gravado.
 import { describe, expect, it } from 'vitest'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { resolver_voz, type VozPersonagemInput, type VozProjetoInput } from '../backend/modulos/voz'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { resolver_voz, type VozPersonagemInput, type VozProjetoInput } from '../../../backend/voz/voz'
 
 const narrador: VozProjetoInput = { modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-narrador_f' }
 const personagens: VozPersonagemInput[] = [

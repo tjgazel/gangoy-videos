@@ -5,11 +5,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { CATALOGO, pasta_modelo, type ModeloCatalogo } from '../backend/modulos/catalogo_modelos'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import { esquema_lista_pacotes_movimento } from '../compartilhado/contratos/movimento'
-import { esquema_modelo_progresso } from '../compartilhado/contratos/modelos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { CATALOGO, pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import { esquema_lista_pacotes_movimento } from '../../../compartilhado/contratos/movimento'
+import { esquema_modelo_progresso } from '../../../compartilhado/contratos/modelos'
 
 const CONTEUDO = Buffer.alloc(20 * 1024, 9)
 const fonte_sem_gpu: FonteRecursos = {

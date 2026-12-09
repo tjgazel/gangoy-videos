@@ -1,6 +1,6 @@
 // video-ken-burns · 2.1 · Argumentos do ffmpeg para o movimento Ken Burns (design D-1).
 import { describe, expect, it } from 'vitest'
-import { escolher_movimento, montar_args_ken_burns } from '../backend/modulos/ken_burns'
+import { escolher_movimento, montar_args_ken_burns } from '../../../backend/midia/ken_burns'
 
 const base = { imagem: 'cena.png', saida: 'video.parcial.mp4', duracao_s: 5, fps: 24, largura: 1280, altura: 720 }
 

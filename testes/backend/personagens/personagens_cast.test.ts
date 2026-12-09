@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -66,8 +66,8 @@ describe('projetos-e-cast T-1.2', () => {
     const { cenas } = (await res.json()) as { cenas: Array<Record<string, unknown>> }
     // Sem cenas ainda: o contrato é conferido pelo módulo.
     expect(Array.isArray(cenas)).toBe(true)
-    const { listar_cenas } = await import('../backend/modulos/enredo')
-    const { abrir_banco } = await import('../backend/banco')
+    const { listar_cenas } = await import('../../../backend/roteiro/enredo')
+    const { abrir_banco } = await import('../../../backend/nucleo/banco')
     const arq = path.join(dir_app, 'outro.sqlite')
     const b = abrir_banco(arq)
     b.prepare("INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em) VALUES ('x', 'T', 'm', 1, 1)").run()

@@ -3,7 +3,7 @@
 // o esquema valida o output da API / o registro no banco, não a entrada do cliente.
 // `ordem` é 1-based e única por projeto (DT-3).
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 
 export const esquema_cena = z
   .object({

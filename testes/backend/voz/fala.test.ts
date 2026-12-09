@@ -1,6 +1,6 @@
 // Rubricas de fala (travessão + verbo de elocução): `limpar_rubrica` deixa só o que é falado.
 import { describe, expect, it } from 'vitest'
-import { limpar_rubrica } from '../backend/modulos/fala'
+import { limpar_rubrica } from '../../../backend/voz/fala'
 
 describe('fala · limpar_rubrica', () => {
   it('tira o travessão inicial e a rubrica após travessão', () => {

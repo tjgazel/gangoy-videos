@@ -4,12 +4,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { obter_projeto } from '../backend/modulos/projetos'
-import { enfileirar_video_cena } from '../backend/modulos/enfileirar_video'
-import { executar_video_ken_burns, type DadosVideoKenBurns } from '../backend/modulos/job_video_ken_burns'
-import { pasta_cena } from '../backend/caminhos'
-import type { ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { obter_projeto } from '../../../backend/projetos/projetos'
+import { enfileirar_video_cena } from '../../../backend/midia/enfileirar_video'
+import { executar_video_ken_burns, type DadosVideoKenBurns } from '../../../backend/midia/job_video_ken_burns'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
+import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
 
 let dir: string
 let banco: ReturnType<typeof abrir_banco>

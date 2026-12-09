@@ -1,7 +1,7 @@
 // episodios-e-documento · 4.1 · Contratos da fase 1 (plano) e da fase 2 (episódio) e `num_ctx` (D7).
 import { describe, expect, it } from 'vitest'
-import { esquema_plano, esquema_episodio } from '../backend/contratos/esquema_enredo'
-import { construir_pedido_chat, calcular_num_ctx } from '../backend/modulos/servico_ollama'
+import { esquema_plano, esquema_episodio } from '../../../backend/roteiro/esquema_enredo'
+import { construir_pedido_chat, calcular_num_ctx } from '../../../backend/ollama/servico_ollama'
 
 const episodio = { titulo: 'Episódio', resumo: 'Resumo do episódio.', momentos: ['Início.', 'Fim.'] }
 
@@ -105,7 +105,7 @@ describe('calcular_num_ctx', () => {
 
 describe('chamar_ollama_json · resposta cortada', () => {
   it('done_reason "length" vira erro dizendo que a resposta foi cortada', async () => {
-    const { chamar_ollama_json } = await import('../backend/modulos/enredo')
+    const { chamar_ollama_json } = await import('../../../backend/roteiro/enredo')
     const chat = async () => ({ message: { role: 'assistant', content: '{"ok": true, "resumo": "No princ' }, done_reason: 'length' })
     const pedido = construir_pedido_chat('m', [{ role: 'user', content: 'x' }])
     await expect(chamar_ollama_json(chat, pedido, undefined)).rejects.toThrow(/cortada/)

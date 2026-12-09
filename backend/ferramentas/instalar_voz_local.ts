@@ -12,9 +12,9 @@
 import { existsSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { config_padrao } from '../config'
+import { config_padrao } from '../nucleo/config'
 import { rodar_processo, type AoProgresso } from './instalar_ferramentas'
-import { fonte_sistema, type Gpu } from './perfil_recursos'
+import { fonte_sistema, type Gpu } from '../sistema/perfil_recursos'
 
 export const INDICE_TORCH_CU134 = 'https://download.pytorch.org/whl/cu134'
 export const REPO_VOXCPM = 'openbmb/VoxCPM2'

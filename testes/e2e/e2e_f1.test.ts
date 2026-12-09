@@ -10,13 +10,13 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { computar_seed_cena } from '../backend/modulos/enredo'
-import { computar_seed as computar_seed_personagem } from '../backend/modulos/personagens'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { computar_seed_cena } from '../../backend/roteiro/enredo'
+import { computar_seed as computar_seed_personagem } from '../../backend/personagens/personagens'
+import { fonte_sistema } from '../../backend/sistema/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../backend/nucleo/servidor'
 // episodios-e-documento · 4.4 · espera a cadeia do enredo (plano + episódios).
-import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from './auxiliar_enredo'
-import { canal_padrao } from './apoio/canal_padrao'
+import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from '../apoio/auxiliar_enredo'
+import { canal_padrao } from '../apoio/canal_padrao'
 
 // ── Ollama fake ─────────────────────────────────────────────────────────────
 // modelo-fake-ok   → 3 cenas

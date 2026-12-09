@@ -2,9 +2,9 @@
 // 'personagem' e lança 409 se, no modo "personagens", algum estiver sem voz. Módulo à parte para
 // `voz.ts` continuar puro (sem banco).
 import type { DatabaseSync } from 'node:sqlite'
-import { ErroOperacional } from './erros'
-import { listar_personagens, so_personagens } from './personagens'
-import { obter_projeto } from './projetos'
+import { ErroOperacional } from '../nucleo/erros'
+import { listar_personagens, so_personagens } from '../personagens/personagens'
+import { obter_projeto } from '../projetos/projetos'
 import { pendencias_voz } from './voz'
 
 // Nomes dos personagens sem voz do projeto (vazio no modo "narrado" ou se o projeto não existe).

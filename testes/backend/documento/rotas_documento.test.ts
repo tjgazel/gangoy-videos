@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { LIMITE_DOCUMENTO } from '../backend/modulos/documento'
-import { montar_pdf, texto_pagina } from './apoio/montar_pdf'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { LIMITE_DOCUMENTO } from '../../../backend/documento/documento'
+import { montar_pdf, texto_pagina } from '../../apoio/montar_pdf'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 // O limite do recorte é trocado por um mock do módulo (evita gerar 1 milhão de caracteres).
 const limites = vi.hoisted(() => ({ recorte: 1_000_000 }))
-vi.mock('../backend/modulos/documento', async (original) => {
-  const real = await original<typeof import('../backend/modulos/documento')>()
+vi.mock('../../../backend/documento/documento', async (original) => {
+  const real = await original<typeof import('../../../backend/documento/documento')>()
   return {
     ...real,
     get LIMITE_RECORTE() {
@@ -118,7 +118,7 @@ describe('documento-por-paginas 1.4 — rota do documento', () => {
   })
 
   it('pdf com texto → 200 e as páginas gravadas', async () => {
-    const bytes = readFileSync(path.join(__dirname, 'apoio', 'historia.pdf'))
+    const bytes = readFileSync(path.join(__dirname, '..', '..', 'apoio', 'historia.pdf'))
     const res = await enviar(id, 'historia.pdf', bytes)
     expect(res.status).toBe(200)
     const corpo = (await res.json()) as { paginas: number; pagina_inicio: number; pagina_fim: number }

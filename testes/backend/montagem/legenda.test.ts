@@ -1,6 +1,6 @@
 // episodio-editavel · 3.1 · Legendas pelo tempo real das cenas (design D6).
 import { describe, expect, it } from 'vitest'
-import { montar_legendas, para_srt, para_vtt, type CenaLegenda } from '../backend/modulos/legenda'
+import { montar_legendas, para_srt, para_vtt, type CenaLegenda } from '../../../backend/montagem/legenda'
 
 const TEXTO_LONGO = 'A pequena vila de Santa Luzia fica no alto de uma serra, onde o vento sopra forte durante todo o inverno e as crianças descem a ladeira correndo.'
 const LIMITE_LINHA = 42

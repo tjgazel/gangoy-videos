@@ -8,7 +8,7 @@ import {
   registrar_protocolo_app,
   resolver_arquivo_protocolo,
   type DepsProtocoloApp,
-} from '../app/main/protocolo_app'
+} from '../../electron/main/protocolo_app'
 
 // Só tipos: o main (5.5) injeta `protocol` e `net` reais sem adaptador.
 export type _DepsReaisCompativeis = { protocol: typeof ProtocolElectron; net: typeof NetElectron } extends DepsProtocoloApp ? true : never

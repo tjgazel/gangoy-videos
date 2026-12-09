@@ -2,10 +2,10 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { existsSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_manipulador_exportar } from '../backend/modulos/job_exportar'
-import { rodar_job } from './apoio/rodar_job'
-import { ffmpeg_real, gerar_insumos_reais, sondar_arquivo, type InsumosReais } from './auxiliares/ffmpeg_real'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_manipulador_exportar } from '../../../backend/montagem/job_exportar'
+import { rodar_job } from '../../apoio/rodar_job'
+import { ffmpeg_real, gerar_insumos_reais, sondar_arquivo, type InsumosReais } from '../../apoio/ffmpeg_real'
 
 const ffmpeg = ffmpeg_real()
 let insumos: InsumosReais | null = null

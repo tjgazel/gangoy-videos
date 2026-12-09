@@ -1,11 +1,11 @@
 // movimento-real-comfyui · 2.3 (D11) · Pacotes de pesos de movimento: estado e instalação
 // em segundo plano (202). Baixa em sequência só os arquivos ausentes, com `modelo_progresso`.
 import type { Express } from 'express'
-import type { BarramentoEventos } from '../modulos/barramento_eventos'
-import { instalar_modelo, type DepsModelos } from '../modulos/catalogo_modelos'
-import { ErroOperacional } from '../modulos/erros'
-import { PACOTES, estado_pacote, obter_pacote, type ResumoPacote } from '../modulos/pacotes_movimento'
-import { config_padrao } from '../config'
+import type { BarramentoEventos } from '../nucleo/barramento_eventos'
+import { instalar_modelo, type DepsModelos } from './catalogo_modelos'
+import { ErroOperacional } from '../nucleo/erros'
+import { PACOTES, estado_pacote, obter_pacote, type ResumoPacote } from './pacotes_movimento'
+import { config_padrao } from '../nucleo/config'
 import type {
   ListaPacotesMovimento,
   PacoteMovimentoApi,

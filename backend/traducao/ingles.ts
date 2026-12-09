@@ -1,7 +1,7 @@
 // Detecção de português e tradução via Ollama (pt <-> en), com validação do resultado.
 import { z } from 'zod'
-import { chamar_ollama_json, pedido_das_fases, type FuncaoChatOllama } from './enredo'
-import { ErroOperacional } from './erros'
+import { chamar_ollama_json, pedido_das_fases, type FuncaoChatOllama } from '../roteiro/enredo'
+import { ErroOperacional } from '../nucleo/erros'
 
 const TENTATIVAS = 2
 const ACENTOS = /[ãõçáéíóúâêôà]/gi

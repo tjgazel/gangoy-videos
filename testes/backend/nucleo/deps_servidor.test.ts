@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor } from '../backend/servidor'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
 
 describe('criar_servidor: objeto e posicional', () => {
   it('objeto e posicional respondem /status', async () => {

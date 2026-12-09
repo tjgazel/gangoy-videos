@@ -10,7 +10,7 @@ import {
   instalar_voz_local,
   INDICE_TORCH_CU134,
   type DepsVozLocal,
-} from '../backend/modulos/instalar_voz_local'
+} from '../../../backend/ferramentas/instalar_voz_local'
 
 const RAIZ = path.join('C:', 'app', 'ferramentas')
 const PYTHON = path.join(RAIZ, 'python', 'python.exe')

@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_barramento } from '../backend/modulos/barramento_eventos'
-import { criar_executor } from '../backend/modulos/executor_jobs'
-import { relogio_real } from '../backend/modulos/relogio'
-import { obter_job, vincular_barramento, type Job } from '../backend/modulos/fila_jobs'
-import { criar_manipulador_controlado } from './apoio/manipulador_controlado'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_barramento } from '../../../backend/nucleo/barramento_eventos'
+import { criar_executor } from '../../../backend/fila/executor_jobs'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { obter_job, vincular_barramento, type Job } from '../../../backend/fila/fila_jobs'
+import { criar_manipulador_controlado } from '../../apoio/manipulador_controlado'
 
 let dir: string
 let banco: ReturnType<typeof abrir_banco>

@@ -13,20 +13,20 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_manipulador_exportar, type FuncaoFfmpeg } from '../backend/modulos/job_exportar'
-import { criar_job, listar_jobs } from '../backend/modulos/fila_jobs'
-import { executar_como_job, type ApoioJob } from '../backend/modulos/ciclo_job'
-import { relogio_real } from '../backend/modulos/relogio'
-import { rodar_job } from './apoio/rodar_job'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { mensagem_problemas, validar_montagem } from '../backend/modulos/montagem'
-import { ffmpeg_padrao } from '../backend/modulos/job_exportar'
-import type { FuncaoSondar } from '../backend/modulos/executar_ffmpeg'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_manipulador_exportar, type FuncaoFfmpeg } from '../../../backend/montagem/job_exportar'
+import { criar_job, listar_jobs } from '../../../backend/fila/fila_jobs'
+import { executar_como_job, type ApoioJob } from '../../../backend/fila/ciclo_job'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { rodar_job } from '../../apoio/rodar_job'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { mensagem_problemas, validar_montagem } from '../../../backend/montagem/montagem'
+import { ffmpeg_padrao } from '../../../backend/montagem/job_exportar'
+import type { FuncaoSondar } from '../../../backend/nucleo/executar_ffmpeg'
 
 // estabilizar-base 3.3: sem ffmpeg detectado, o padrão rejeita com ErroOperacional.
-vi.mock('../backend/modulos/ferramentas', async (original) => {
-  const mod = await original<typeof import('../backend/modulos/ferramentas')>()
+vi.mock('../../../backend/ferramentas/ferramentas', async (original) => {
+  const mod = await original<typeof import('../../../backend/ferramentas/ferramentas')>()
   return { ...mod, probes_reais: () => ({ ...mod.probes_reais(), ffmpeg_binario: () => null }) }
 })
 

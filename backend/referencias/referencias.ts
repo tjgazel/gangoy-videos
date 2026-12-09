@@ -18,7 +18,7 @@ import {
   type TipoReferencia,
   type VideoReferencia,
 } from '../../compartilhado/contratos/referencias'
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 
 const ANO_MS = 365 * 86_400_000
 

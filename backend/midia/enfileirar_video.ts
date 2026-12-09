@@ -1,15 +1,15 @@
 // video-ken-burns · D-5 · Enfileira o job `render_video` de uma cena (usado pelas rotas de vídeo e
 // pelo encadeamento ao fim do job de imagem). Chave de referência: `video:<projeto_id>:cena_<ordem>`.
 import type { DatabaseSync } from 'node:sqlite'
-import type { ExecutorJobs } from './executor_jobs'
-import type { PrioridadeJob } from './fila_jobs'
-import type { Projeto } from './projetos'
-import { computar_seed_cena } from './enredo'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { PrioridadeJob } from '../fila/fila_jobs'
+import type { Projeto } from '../projetos/projetos'
+import { computar_seed_cena } from '../roteiro/enredo'
 import type { ParametrosRenderVideo } from './job_video_ken_burns'
 import { prompt_da_cena } from './prompt_cena'
-import { assegurar_vozes } from './pendencias_voz'
-import { obter_config } from '../banco'
-import { NEGATIVO_MOVIMENTO, RESOLUCOES_LTX, RESOLUCAO_LTX_PADRAO } from './workflow_movimento'
+import { assegurar_vozes } from '../voz/pendencias_voz'
+import { obter_config } from '../nucleo/banco'
+import { NEGATIVO_MOVIMENTO, RESOLUCOES_LTX, RESOLUCAO_LTX_PADRAO } from '../comfyui/workflow_movimento'
 
 // movimento-real-comfyui · D12 · sufixo fixo do prompt de movimento.
 export const SUFIXO_MOVIMENTO = 'subtle natural motion, gentle camera movement'

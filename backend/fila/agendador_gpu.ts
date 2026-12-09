@@ -5,7 +5,7 @@
 // Jobs de mock (`executar`) permitem observar a ordem sem carga real de render;
 // a fila real (fila_jobs) alimenta o agendador quando os jobs forem executados.
 
-import type { Gpu } from './perfil_recursos'
+import type { Gpu } from '../sistema/perfil_recursos'
 
 export type PrioridadeAgendamento = 'interativo' | 'batch'
 

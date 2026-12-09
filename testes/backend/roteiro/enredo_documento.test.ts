@@ -1,13 +1,13 @@
 // episodios-e-documento · 4.6 · Documento nas duas fases (spec documento-historia, "Divisão do
 // documento em episódios" e "Prompts fiéis ao documento"). Banco temporário real e Ollama fake.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_cenas_episodio, gerar_plano } from '../backend/modulos/enredo'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { dividir_em_blocos, dividir_em_partes, dividir_paginas_em_partes } from '../backend/modulos/documento'
+import { gerar_cenas_episodio, gerar_plano } from '../../../backend/roteiro/enredo'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { dividir_em_blocos, dividir_em_partes, dividir_paginas_em_partes } from '../../../backend/documento/documento'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
-} from './auxiliar_enredo'
+} from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

@@ -15,7 +15,7 @@ import {
   reset_cache,
   type FonteRecursos,
   type Gpu,
-} from '../backend/modulos/perfil_recursos'
+} from '../../../backend/sistema/perfil_recursos'
 
 const gpus_fake: Gpu[] = [
   { nome: 'Placa A', vram_total_gb: 8, vram_livre_gb: 6 },

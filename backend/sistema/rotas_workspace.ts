@@ -4,9 +4,9 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Express } from 'express'
 import { z } from 'zod'
-import { ErroOperacional } from '../modulos/erros'
-import { gravar_ponteiro } from '../modulos/ponteiro_workspace'
-import { abrir_workspace, mover_workspace } from '../modulos/trocar_workspace'
+import { ErroOperacional } from '../nucleo/erros'
+import { gravar_ponteiro } from './ponteiro_workspace'
+import { abrir_workspace, mover_workspace } from './trocar_workspace'
 
 export interface ContextoRotasWorkspace {
   banco: DatabaseSync

@@ -3,11 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { cifra_falsa, type CifraSegredos } from '../backend/modulos/segredos'
-import { criar_repo_provedores, REGISTRO_PROVEDORES } from '../backend/modulos/provedores'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { cifra_falsa, type CifraSegredos } from '../../../backend/provedores/segredos'
+import { criar_repo_provedores, REGISTRO_PROVEDORES } from '../../../backend/provedores/provedores'
 
-const DIR_MIGRATIONS = path.join(__dirname, '..', 'banco', 'migrations')
+const DIR_MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
 const SEGREDO = 'segredo_123456abcd'
 
 let banco: DatabaseSync

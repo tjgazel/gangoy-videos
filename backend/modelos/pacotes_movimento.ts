@@ -8,8 +8,8 @@ import {
   type OpcoesCatalogo,
   type PacoteMovimento,
 } from './catalogo_modelos'
-import { config_padrao } from '../config'
-import { ErroOperacional } from './erros'
+import { config_padrao } from '../nucleo/config'
+import { ErroOperacional } from '../nucleo/erros'
 
 export interface PacoteDef {
   id: PacoteMovimento

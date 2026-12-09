@@ -1,5 +1,5 @@
 // episodios-e-documento · 3.1 · D5 e D6 · Extração do texto do documento e divisão em partes.
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 
 export const LIMITE_DOCUMENTO = 6_000_000
 export const LIMITE_RECORTE = 1_000_000

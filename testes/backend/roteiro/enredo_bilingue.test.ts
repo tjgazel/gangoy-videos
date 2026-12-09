@@ -1,8 +1,8 @@
 // Prompts da cena e fichas nos dois idiomas: tradução antes de gravar e pares gravados na cena.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_enredo, listar_cenas, type FuncaoChatOllama } from '../backend/modulos/enredo'
-import { listar_personagens } from '../backend/modulos/personagens'
-import { banco_temporario, chat_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_enredo, listar_cenas, type FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import { listar_personagens } from '../../../backend/personagens/personagens'
+import { banco_temporario, chat_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

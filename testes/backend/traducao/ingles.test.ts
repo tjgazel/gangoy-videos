@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { garantir_ingles, parece_portugues, traduzir } from '../backend/modulos/ingles'
-import { ErroOperacional } from '../backend/modulos/erros'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
+import { garantir_ingles, parece_portugues, traduzir } from '../../../backend/traducao/ingles'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
 
 function chat_fake(respostas: string[]) {
   const pedidos: unknown[] = []

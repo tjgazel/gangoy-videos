@@ -2,11 +2,11 @@
 // referência" e "Seleção dos vídeos do canal"; design D2 e D8). Banco em tmpdir com as migrações
 // reais; sem rede nem yt-dlp.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { banco_temporario, type BancoTemporario } from './auxiliar_enredo'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { normalizar_url_youtube, type ItemVideo } from '../backend/modulos/youtube_download'
-import { criar_referencias, preselecionar, type Referencias } from '../backend/modulos/referencias'
-import type { FichaCanal, FichaVideo } from '../compartilhado/contratos/referencias'
+import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { normalizar_url_youtube, type ItemVideo } from '../../../backend/referencias/youtube_download'
+import { criar_referencias, preselecionar, type Referencias } from '../../../backend/referencias/referencias'
+import type { FichaCanal, FichaVideo } from '../../../compartilhado/contratos/referencias'
 
 const AGORA = Date.parse('2026-12-01T00:00:00Z')
 const DIA = 86_400_000

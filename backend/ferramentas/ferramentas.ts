@@ -10,14 +10,14 @@
 //   do Ollama é no-op de verificação com a mensagem D-6 (sem download).
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { config_padrao } from '../config'
+import { config_padrao } from '../nucleo/config'
 
 // 'http://127.0.0.1:11434' -> '127.0.0.1:11434' (texto das mensagens ao usuário).
 function host_de(url: string): string {
   return url.replace(/^https?:\/\//, '')
 }
 import { spawn } from 'node:child_process'
-import { verificar_saude } from './servico_comfyui'
+import { verificar_saude } from '../comfyui/servico_comfyui'
 import {
   deps_reais as deps_instalar_reais,
   instalar_comfyui,

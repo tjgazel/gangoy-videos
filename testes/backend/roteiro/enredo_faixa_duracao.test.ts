@@ -1,11 +1,11 @@
 // Duração da cena por modo de vídeo (tarefa 1.3): ken_burns aceita 3 a 12 s, movimento 3 a 6 s.
 // Banco temporário real e Ollama fake; nunca o Ollama nem o banco reais.
 import { afterEach, describe, expect, it } from 'vitest'
-import { encaixar_duracoes, gerar_cenas_bloco, gerar_plano, listar_cenas } from '../backend/modulos/enredo'
-import { faixa_duracao } from '../backend/modulos/visuais'
+import { encaixar_duracoes, gerar_cenas_bloco, gerar_plano, listar_cenas } from '../../../backend/roteiro/enredo'
+import { faixa_duracao } from '../../../backend/modelos/visuais'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
-} from './auxiliar_enredo'
+} from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => {

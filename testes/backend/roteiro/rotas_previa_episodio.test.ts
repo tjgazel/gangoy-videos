@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { pasta_cena } from '../backend/caminhos'
-import { montar_legendas, para_srt } from '../backend/modulos/legenda'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
+import { montar_legendas, para_srt } from '../../../backend/montagem/legenda'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 let dir: string
 let workspace: string

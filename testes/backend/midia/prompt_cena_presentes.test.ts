@@ -1,6 +1,6 @@
 // Presentes gravados e variação de enquadramento/seed no prompt de cena.
 import { describe, expect, it } from 'vitest'
-import { montar_prompt_cena, seed_de_hex, type PersonagemPrompt } from '../backend/modulos/prompt_cena'
+import { montar_prompt_cena, seed_de_hex, type PersonagemPrompt } from '../../../backend/midia/prompt_cena'
 
 const bia: PersonagemPrompt = {
   nome: 'Bia',

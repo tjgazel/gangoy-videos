@@ -7,7 +7,7 @@
 // `keep_alive` é por request, nunca variável de ambiente. O serviço Ollama
 // é detectado, jamais instalado (D-6) — a instalação fica no painel (T-11).
 // As funções aceitam `url_base` para injeção (testes usam servidor fake).
-import { config_padrao } from '../config'
+import { config_padrao } from '../nucleo/config'
 
 export const URL_OLLAMA_PADRAO = config_padrao().url_ollama
 export const KEEP_ALIVE_PADRAO_SEGUNDOS = 300

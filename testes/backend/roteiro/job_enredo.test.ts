@@ -12,14 +12,14 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { criar_executor, type ExecutorJobs } from '../backend/modulos/executor_jobs'
-import { relogio_real } from '../backend/modulos/relogio'
-import { criar_manipulador_gerar_cenas_episodio, criar_manipulador_gerar_enredo, enfileirar_enredo } from '../backend/modulos/job_enredo'
-import { listar_cenas, type FuncaoChatOllama } from '../backend/modulos/enredo'
-import { obter_projeto } from '../backend/modulos/projetos'
-import { listar_jobs, type Job } from '../backend/modulos/fila_jobs'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { criar_executor, type ExecutorJobs } from '../../../backend/fila/executor_jobs'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { criar_manipulador_gerar_cenas_episodio, criar_manipulador_gerar_enredo, enfileirar_enredo } from '../../../backend/roteiro/job_enredo'
+import { listar_cenas, type FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import { obter_projeto } from '../../../backend/projetos/projetos'
+import { listar_jobs, type Job } from '../../../backend/fila/fila_jobs'
 import {
   aguardar_cadeia_enredo,
   banco_temporario,
@@ -28,8 +28,8 @@ import {
   projeto_de_teste,
   resposta_fake_em_fases,
   type BancoTemporario,
-} from './auxiliar_enredo'
-import { canal_padrao } from './apoio/canal_padrao'
+} from '../../apoio/auxiliar_enredo'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 function criar_ollama_fake(): Promise<{ server: Server; url: string }> {
   return new Promise((resolve, reject) => {

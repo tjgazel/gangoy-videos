@@ -6,9 +6,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_projeto, obter_projeto } from '../backend/modulos/projetos'
-import type { ProjetoEntrada } from '../backend/modulos/projetos'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
+import type { ProjetoEntrada } from '../../../backend/projetos/projetos'
 
 let dir: string
 let arquivo: string

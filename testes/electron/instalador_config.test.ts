@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const raiz = path.join(__dirname, '..')
+const raiz = path.join(__dirname, '..', '..')
 
 function ler(relativo: string): string {
   return readFileSync(path.join(raiz, relativo), 'utf8')
@@ -40,12 +40,12 @@ describe('electron-builder.yml', () => {
   })
 
   // 6.2 · Atualização preserva ferramentas\ (D12).
-  it('nsis.include aponta para build/installer.nsh', () => {
-    expect(bloco(yaml, 'nsis')).toMatch(/^\s+include:\s*build\/installer\.nsh\s*$/m)
+  it('nsis.include aponta para electron/instalador/installer.nsh', () => {
+    expect(bloco(yaml, 'nsis')).toMatch(/^\s+include:\s*electron\/instalador\/installer\.nsh\s*$/m)
   })
 
   it('o installer.nsh define customRemoveFiles e preserva ferramentas na atualização', () => {
-    const nsh = ler('build/installer.nsh')
+    const nsh = ler('electron/instalador/installer.nsh')
     expect(nsh).toMatch(/^!macro customRemoveFiles\s*$/m)
     expect(nsh).toMatch(/\$\{isUpdated\}/)
     expect(nsh).toMatch(/StrCmp \$R1 "ferramentas" gangoy_remover_proximo/)

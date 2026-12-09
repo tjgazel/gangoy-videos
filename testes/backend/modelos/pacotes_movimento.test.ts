@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { pasta_modelo, type ModeloCatalogo } from '../backend/modulos/catalogo_modelos'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { PACOTES, estado_pacote, garantir_pesos_movimento } from '../backend/modulos/pacotes_movimento'
+import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { PACOTES, estado_pacote, garantir_pesos_movimento } from '../../../backend/modelos/pacotes_movimento'
 
 const GB = 1024 ** 3
 function item(id: string, tipo: ModeloCatalogo['tipo'], pacote: 'ltx' | 'wan', tamanho: number): ModeloCatalogo {

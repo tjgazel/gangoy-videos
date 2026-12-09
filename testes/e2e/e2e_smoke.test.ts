@@ -8,19 +8,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco, obter_config } from '../backend/banco'
+import { abrir_banco, obter_config } from '../../backend/nucleo/banco'
 import {
   ao_fechar_aplicacao,
   criar_job,
   falhar_job,
   marcar_executando,
   prontos_para_agendar,
-} from '../backend/modulos/fila_jobs'
-import { listar_modelos, obter_versao } from '../backend/modulos/servico_ollama'
-import { validar_saida_job } from '../backend/contratos/esquema_saida_job'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { ProbesFerramentas } from '../backend/modulos/ferramentas'
-import { criar_manipulador_controlado } from './apoio/manipulador_controlado'
+} from '../../backend/fila/fila_jobs'
+import { listar_modelos, obter_versao } from '../../backend/ollama/servico_ollama'
+import { validar_saida_job } from '../../backend/fila/esquema_saida_job'
+import { criar_servidor, type InstanciaServidor } from '../../backend/nucleo/servidor'
+import type { ProbesFerramentas } from '../../backend/ferramentas/ferramentas'
+import { criar_manipulador_controlado } from '../apoio/manipulador_controlado'
 
 let dir_app: string
 let inst: InstanciaServidor | null = null

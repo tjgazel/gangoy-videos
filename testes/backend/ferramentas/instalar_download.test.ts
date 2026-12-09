@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { instalar_ferramenta, NOMES_FERRAMENTAS, verificar_ferramenta, type ProbesFerramentas } from '../backend/modulos/ferramentas'
+import { instalar_ferramenta, NOMES_FERRAMENTAS, verificar_ferramenta, type ProbesFerramentas } from '../../../backend/ferramentas/ferramentas'
 import {
   caminhos_download,
   instalar_download,
@@ -14,7 +14,7 @@ import {
   URL_DENO,
   type CaminhosDownload,
   type DepsDownload,
-} from '../backend/modulos/instalar_download'
+} from '../../../backend/ferramentas/instalar_download'
 
 let raiz: string
 let C: CaminhosDownload

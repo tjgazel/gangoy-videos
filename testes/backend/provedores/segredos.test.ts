@@ -4,7 +4,7 @@
 //  - um erro do processo vira um erro em pt-BR sem o texto original nem o stderr cru;
 //  - só no Windows: volta completa com a DPAPI real.
 import { describe, expect, it } from 'vitest'
-import { cifra_falsa, criar_cifra_dpapi, type ExecutarProcessoSegredos } from '../backend/modulos/segredos'
+import { cifra_falsa, criar_cifra_dpapi, type ExecutarProcessoSegredos } from '../../../backend/provedores/segredos'
 
 const SEGREDO = 'chave-super-secreta-çãé-123'
 

@@ -6,24 +6,24 @@
 import { rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import { ErroOperacional } from './erros'
-import { caminho_ffprobe, criar_executar_ffmpeg, sondar_duracao, type ExecutarFfmpeg, type FuncaoSondar } from './executar_ffmpeg'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import { ErroOperacional } from '../nucleo/erros'
+import { caminho_ffprobe, criar_executar_ffmpeg, sondar_duracao, type ExecutarFfmpeg, type FuncaoSondar } from '../nucleo/executar_ffmpeg'
 import {
   escolher_instantes_quadros, escolher_miniaturas, extrair_quadros, medir_cenas, medir_som, percentual_trilha,
   type ResultadoSom,
 } from './analise_midia'
 import { descrever_quadros, MSG_SEM_MODELO_VISAO, type DescricaoVisual } from './descrever_quadros'
-import { calcular_num_ctx, construir_pedido_chat, escolher_modelo_visao, type PedidoChatOllama } from './servico_ollama'
-import type { SegmentoFala, Transcritor } from './transcritor'
+import { calcular_num_ctx, construir_pedido_chat, escolher_modelo_visao, type PedidoChatOllama } from '../ollama/servico_ollama'
+import type { SegmentoFala, Transcritor } from '../voz/transcritor'
 import { criar_referencias, type Referencias } from './referencias'
 import { criar_youtube_download } from './youtube_download'
-import { caminhos_download } from './instalar_download'
-import { probes_reais } from './ferramentas'
-import { CHAVE_CAMINHO } from './workspace'
-import { caminho_workspace_padrao } from '../caminhos'
+import { caminhos_download } from '../ferramentas/instalar_download'
+import { probes_reais } from '../ferramentas/ferramentas'
+import { CHAVE_CAMINHO } from '../sistema/workspace'
+import { caminho_workspace_padrao } from '../nucleo/caminhos'
 import type { FichaVideo, MarcoFicha } from '../../compartilhado/contratos/referencias'
-import { obter_config } from '../banco'
+import { obter_config } from '../nucleo/banco'
 
 export const MAX_QUADROS_ANALISE = 40
 export const MAX_MINIATURAS = 12

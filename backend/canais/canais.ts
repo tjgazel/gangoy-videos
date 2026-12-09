@@ -7,8 +7,8 @@ import { type DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { ErroOperacional } from './erros'
-import type { CanalCriacao, CanalEdicao } from '../contratos/esquema_canal'
+import { ErroOperacional } from '../nucleo/erros'
+import type { CanalCriacao, CanalEdicao } from './esquema_canal'
 import {
   MARCA_PADRAO,
   type Canal,

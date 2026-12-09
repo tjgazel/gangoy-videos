@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { audio_exigido, estado_final, validar_montagem } from '../backend/modulos/montagem'
+import { audio_exigido, estado_final, validar_montagem } from '../../../backend/montagem/montagem'
 
 let workspace: string
 const alias = 'meu-video'

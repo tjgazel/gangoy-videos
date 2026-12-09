@@ -8,15 +8,15 @@
 //  - Erro num bloco: a cadeia para, o job do bloco fica em erro e o que já foi gravado fica intacto
 // Executor real + registro real de manipuladores, com o Ollama fake de duas fases.
 import { describe, expect, it } from 'vitest'
-import { criar_executor, type ExecutorJobs } from '../backend/modulos/executor_jobs'
-import { relogio_real } from '../backend/modulos/relogio'
-import { criar_manipuladores } from '../backend/modulos/manipuladores_jobs'
-import { enfileirar_enredo, enfileirar_episodio } from '../backend/modulos/job_enredo'
-import { gerar_cenas_bloco, listar_cenas, type FuncaoChatOllama } from '../backend/modulos/enredo'
-import { listar_jobs } from '../backend/modulos/fila_jobs'
-import { obter_projeto } from '../backend/modulos/projetos'
+import { criar_executor, type ExecutorJobs } from '../../../backend/fila/executor_jobs'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import { criar_manipuladores } from '../../../backend/fila/manipuladores_jobs'
+import { enfileirar_enredo, enfileirar_episodio } from '../../../backend/roteiro/job_enredo'
+import { gerar_cenas_bloco, listar_cenas, type FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import { listar_jobs } from '../../../backend/fila/fila_jobs'
+import { obter_projeto } from '../../../backend/projetos/projetos'
 import type { DatabaseSync } from 'node:sqlite'
-import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 function montar(chat: FuncaoChatOllama): { tmp: BancoTemporario; executor: ExecutorJobs; projeto_id: string } {
   const tmp = banco_temporario()

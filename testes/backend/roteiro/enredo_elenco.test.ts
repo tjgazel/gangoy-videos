@@ -1,11 +1,11 @@
 // Elenco completo na fase 1 e `presentes`/`personagens` na fase 2 (cast só por adição).
 // Banco temporário real e Ollama fake de duas fases (nunca o Ollama real).
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_cenas_bloco, gerar_plano, listar_cenas } from '../backend/modulos/enredo'
-import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_cenas_bloco, gerar_plano, listar_cenas } from '../../../backend/roteiro/enredo'
+import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => {

@@ -1,8 +1,8 @@
 // projetos-e-cast · 4.1 (D-8) · GET /api/ollama/modelos: modelos instalados no Ollama para o
 // seletor do wizard. A rota antiga `/api/modelos` (catálogo de modelos de imagem) não muda.
 import type { Express } from 'express'
-import { ErroOperacional } from '../modulos/erros'
-import { listar_modelos, obter_versao, type ModeloOllama } from '../modulos/servico_ollama'
+import { ErroOperacional } from '../nucleo/erros'
+import { listar_modelos, obter_versao, type ModeloOllama } from './servico_ollama'
 
 export interface ContextoRotasOllama {
   url_ollama: string

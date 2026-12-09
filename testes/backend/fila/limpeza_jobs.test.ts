@@ -4,13 +4,13 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
-import { aplicar_migracoes } from '../backend/banco'
-import { criar_servidor } from '../backend/servidor'
-import { limpar_jobs_antigos, vincular_barramento } from '../backend/modulos/fila_jobs'
-import { criar_barramento } from '../backend/modulos/barramento_eventos'
-import { criar_relogio_falso } from './apoio/relogio_falso'
+import { aplicar_migracoes } from '../../../backend/nucleo/banco'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
+import { limpar_jobs_antigos, vincular_barramento } from '../../../backend/fila/fila_jobs'
+import { criar_barramento } from '../../../backend/nucleo/barramento_eventos'
+import { criar_relogio_falso } from '../../apoio/relogio_falso'
 
-const MIGRATIONS = path.join(__dirname, '..', 'banco', 'migrations')
+const MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
 const DIA = 24 * 60 * 60 * 1000
 const T = 1_800_000_000_000
 let dir: string
@@ -26,7 +26,7 @@ function ids(): string[] {
 }
 
 beforeEach(() => {
-  mkdirSync(path.join(__dirname, '.tmp'), { recursive: true })
+  mkdirSync(path.join(__dirname, '..', '..', '.tmp'), { recursive: true })
   dir = mkdtempSync(path.join(tmpdir(), 'gangoy-limpeza-'))
   banco = new DatabaseSync(path.join(dir, 'b.sqlite'))
   banco.exec('PRAGMA foreign_keys = ON;')

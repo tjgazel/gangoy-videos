@@ -4,13 +4,13 @@ import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { aplicar_migracoes } from '../backend/banco'
-import { hash_par, par_desatualizado } from '../backend/modulos/pares_traducao'
-import { listar_cenas } from '../backend/modulos/enredo'
-import { listar_personagens } from '../backend/modulos/personagens'
+import { aplicar_migracoes } from '../../../backend/nucleo/banco'
+import { hash_par, par_desatualizado } from '../../../backend/traducao/pares_traducao'
+import { listar_cenas } from '../../../backend/roteiro/enredo'
+import { listar_personagens } from '../../../backend/personagens/personagens'
 
-const RAIZ_TMP = path.join(__dirname, '.tmp')
-const MIGRATIONS = path.join(__dirname, '..', 'banco', 'migrations')
+const RAIZ_TMP = path.join(__dirname, '..', '..', '.tmp')
+const MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
 let dir: string
 let dir_mig: string
 let banco: DatabaseSync

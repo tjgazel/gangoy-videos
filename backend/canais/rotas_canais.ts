@@ -1,18 +1,18 @@
 // estudio-base · 1.3 · D8 · Rotas dos canais (spec canais: "Cadastro do canal", "Séries do canal" e
-// "Referências do canal"), mais o logo da "Marca do canal" (1.4, D7). A regra fica em `backend/modulos/canais.ts`; aqui só validação e resposta.
+// "Referências do canal"), mais o logo da "Marca do canal" (1.4, D7). A regra fica em `backend/canais/canais.ts`; aqui só validação e resposta.
 // Erros do módulo (ErroOperacional 400/404/409) seguem para `tratar_erro`.
 import type { DatabaseSync } from 'node:sqlite'
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod'
 import path from 'node:path'
-import { ErroOperacional } from '../modulos/erros'
+import { ErroOperacional } from '../nucleo/erros'
 import {
   caminho_logo, criar_canal, editar_canal, excluir_canal, ler_canal, listar_canais, trocar_logo,
   vincular_referencias,
-} from '../modulos/canais'
-import { obter_projeto } from '../modulos/projetos'
-import { validar_canal_criacao, validar_canal_edicao } from '../contratos/esquema_canal'
-import { validar } from '../contratos/validar'
+} from './canais'
+import { obter_projeto } from '../projetos/projetos'
+import { validar_canal_criacao, validar_canal_edicao } from './esquema_canal'
+import { validar } from '../nucleo/validar'
 
 export interface ContextoRotasCanais {
   banco: DatabaseSync

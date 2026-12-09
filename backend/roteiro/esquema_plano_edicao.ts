@@ -2,7 +2,7 @@
 // enredo geral e, por episódio, título, resumo e (sem documento) os momentos que viram os blocos.
 // Objeto exato (D-1): campo desconhecido → rejeição com o nome do campo.
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 
 export const esquema_episodio_edicao = z
   .object({

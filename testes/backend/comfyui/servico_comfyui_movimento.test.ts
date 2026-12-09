@@ -7,8 +7,8 @@ import type { AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { aguardar, enviar_imagem, erro_de_memoria, nos_presentes } from '../backend/modulos/servico_comfyui'
-import { criar_relogio_falso } from './apoio/relogio_falso'
+import { aguardar, enviar_imagem, erro_de_memoria, nos_presentes } from '../../../backend/comfyui/servico_comfyui'
+import { criar_relogio_falso } from '../../apoio/relogio_falso'
 
 let server: Server | null = null
 let pasta: string | null = null

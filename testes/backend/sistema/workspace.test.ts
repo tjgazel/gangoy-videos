@@ -8,9 +8,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Server } from 'node:http'
-import { criar_servidor } from '../backend/servidor'
-import { abrir_banco, obter_config } from '../backend/banco'
-import { criar_estrutura } from '../backend/modulos/workspace'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
+import { abrir_banco, obter_config } from '../../../backend/nucleo/banco'
+import { criar_estrutura } from '../../../backend/sistema/workspace'
 
 let dir_app: string
 let banco_app: string

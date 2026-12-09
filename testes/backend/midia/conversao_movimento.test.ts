@@ -1,6 +1,6 @@
 // movimento-real-comfyui · 4.2 · Argumentos do ffmpeg que convertem o clipe webm em mp4 (D7).
 import { describe, expect, it } from 'vitest'
-import { montar_args_conversao } from '../backend/modulos/conversao_movimento'
+import { montar_args_conversao } from '../../../backend/midia/conversao_movimento'
 
 const base = { entrada: 'in.webm', saida: 'out.mp4', duracao_s: 5, largura: 1280, altura: 720 }
 const filtro = (args: string[]): string => args[args.indexOf('-vf') + 1]

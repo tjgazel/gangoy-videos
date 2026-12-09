@@ -3,7 +3,7 @@
 // textos, calcula o WER por Levenshtein em palavras e aponta o primeiro trecho
 // divergente com as palavras originais.
 import { describe, expect, it } from 'vitest'
-import { comparar_pronuncia, LIMITE_PRONUNCIA } from '../backend/modulos/comparar_pronuncia'
+import { comparar_pronuncia, LIMITE_PRONUNCIA } from '../../../backend/voz/comparar_pronuncia'
 
 describe('comparar_pronuncia', () => {
   it('exporta o limite de 0,85', () => {

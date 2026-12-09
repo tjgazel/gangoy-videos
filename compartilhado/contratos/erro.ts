@@ -2,7 +2,7 @@
 // opcionais de validação (problemas) e de lote (faltantes, interrompida_na_cena).
 import * as z from 'zod'
 
-// Mesmo formato de ProblemaContrato (backend/contratos/validar.ts).
+// Mesmo formato de ProblemaContrato (backend/nucleo/validar.ts).
 export const esquema_problema = z
   .object({
     campo: z.string(),

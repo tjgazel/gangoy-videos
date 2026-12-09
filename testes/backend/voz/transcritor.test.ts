@@ -3,7 +3,7 @@
 // código escolhido; no modo "mudo" só fecha quando é morto.
 import { describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
-import { criar_transcritor, limite_segmentos_ms, TIMEOUT_PADRAO_MS } from '../backend/modulos/transcritor'
+import { criar_transcritor, limite_segmentos_ms, TIMEOUT_PADRAO_MS } from '../../../backend/voz/transcritor'
 
 interface Roteiro { saida?: string; erro?: string; codigo?: number; mudo?: boolean }
 

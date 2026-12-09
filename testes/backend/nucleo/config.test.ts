@@ -1,7 +1,7 @@
 // endurecer-app · 1.1 · Config central (D8).
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { carregar_config, config_padrao } from '../backend/config'
+import { carregar_config, config_padrao } from '../../../backend/nucleo/config'
 
 describe('carregar_config', () => {
   it('padrões de dev com ambiente vazio', () => {

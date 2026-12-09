@@ -3,7 +3,7 @@
 // (mensagem + sugestao, como no C-8). Objeto exato: campo desconhecido é
 // desvio de contrato entre processos (D-1) e é rejeitado com o nome do campo.
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 
 // Vocabulário fechado de códigos de falha (estável para testes, UI e o Python).
 export const codigos_falha = [

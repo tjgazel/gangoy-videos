@@ -3,14 +3,14 @@
 // `sugestoes_cena` (a cena não muda até o usuário aceitar). O alvo 'imagem' fica para a 2.2.
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import type { ExecutorJobs } from './executor_jobs'
-import type { Job } from './fila_jobs'
-import { ErroOperacional } from './erros'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { Job } from '../fila/fila_jobs'
+import { ErroOperacional } from '../nucleo/erros'
 import { chamar_ollama_json, listar_cenas, pedido_das_fases, REGRA_APARENCIA, type FuncaoChatOllama } from './enredo'
-import { obter_projeto } from './projetos'
-import { listar_personagens } from './personagens'
-import { garantir_ingles } from './ingles'
+import { obter_projeto } from '../projetos/projetos'
+import { listar_personagens } from '../personagens/personagens'
+import { garantir_ingles } from '../traducao/ingles'
 
 export type AlvoReescrita = 'fala' | 'imagem'
 

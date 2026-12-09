@@ -1,7 +1,7 @@
 // imagem-real-por-cena · 4.1 · Montador puro do prompt de cena (D4–D7).
 import { describe, expect, it } from 'vitest'
-import { montar_prompt_cena, seed_de_hex, type PersonagemPrompt } from '../backend/modulos/prompt_cena'
-import { computar_seed_cena } from '../backend/modulos/enredo'
+import { montar_prompt_cena, seed_de_hex, type PersonagemPrompt } from '../../../backend/midia/prompt_cena'
+import { computar_seed_cena } from '../../../backend/roteiro/enredo'
 
 const ana: PersonagemPrompt = {
   nome: 'Ana',

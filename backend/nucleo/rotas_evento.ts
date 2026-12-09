@@ -2,8 +2,8 @@
 // jobs para os clientes conectados (barra global, painel Fila, toasts).
 // executor-jobs · D-2: os assinantes vivem no barramento da instância do servidor.
 import type { Express } from 'express'
-import type { BarramentoEventos } from '../modulos/barramento_eventos'
-import type { Relogio } from '../modulos/relogio'
+import type { BarramentoEventos } from './barramento_eventos'
+import type { Relogio } from './relogio'
 
 // Intervalo do heartbeat `: ping` (mantém a conexão viva e detecta cliente morto).
 export const INTERVALO_PING_MS = 15_000

@@ -1,10 +1,10 @@
 // episodio-concluido-e-continuacao 1.6 · Memória dos episódios concluídos no prompt do bloco (D5).
 import { describe, expect, it } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
-import { gerar_cenas_bloco, ler_episodio, montar_prompt_bloco, TETO_CENAS_PADRAO } from '../backend/modulos/enredo'
-import { memoria_ate } from '../backend/modulos/memoria_episodio'
-import { obter_projeto } from '../backend/modulos/projetos'
-import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste } from './auxiliar_enredo'
+import { gerar_cenas_bloco, ler_episodio, montar_prompt_bloco, TETO_CENAS_PADRAO } from '../../../backend/roteiro/enredo'
+import { memoria_ate } from '../../../backend/roteiro/memoria_episodio'
+import { obter_projeto } from '../../../backend/projetos/projetos'
+import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste } from '../../apoio/auxiliar_enredo'
 
 function plano(banco: DatabaseSync, id: string, n: number): void {
   for (let i = 1; i <= n; i++) {

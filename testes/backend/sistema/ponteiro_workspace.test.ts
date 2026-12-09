@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { gravar_ponteiro, ler_ponteiro } from '../backend/modulos/ponteiro_workspace'
+import { gravar_ponteiro, ler_ponteiro } from '../../../backend/sistema/ponteiro_workspace'
 
 let base: string
 let dir_dados: string

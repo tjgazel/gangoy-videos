@@ -7,7 +7,7 @@ appId: br.gangoy.videos
 productName: Gangoy Vídeos
 directories:
   output: dist
-  buildResources: build
+  buildResources: electron/instalador
 # Só o build do electron-vite e o package.json; as dependências de produção (express, zod)
 # entram sozinhas pelo electron-builder.
 files:
@@ -31,4 +31,4 @@ nsis:
   allowToChangeInstallationDirectory: false
   artifactName: gangoy-videos-${version}-Setup.${ext}
   # customRemoveFiles: atualização preserva <instalação>\ferramentas (6.2).
-  include: build/installer.nsh
+  include: electron/instalador/installer.nsh

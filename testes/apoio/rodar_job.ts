@@ -1,9 +1,9 @@
 // executor-jobs · 3.9 · Roda um manipulador pelo ciclo único (`executar_como_job`) sem passar
 // pelo executor: cria o job pendente com os parâmetros e devolve o job no estado final.
 import type { DatabaseSync } from 'node:sqlite'
-import { executar_como_job, type ManipuladorJob } from '../../backend/modulos/ciclo_job'
-import { criar_job, type Job, type PrioridadeJob } from '../../backend/modulos/fila_jobs'
-import { relogio_real, type Relogio } from '../../backend/modulos/relogio'
+import { executar_como_job, type ManipuladorJob } from '../../backend/fila/ciclo_job'
+import { criar_job, type Job, type PrioridadeJob } from '../../backend/fila/fila_jobs'
+import { relogio_real, type Relogio } from '../../backend/nucleo/relogio'
 
 export interface OpcoesRodarJob {
   prioridade?: PrioridadeJob

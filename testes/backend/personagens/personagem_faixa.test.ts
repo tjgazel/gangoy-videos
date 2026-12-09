@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { esquema_personagem as esquema_resposta } from '../compartilhado/contratos/personagem'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { esquema_personagem as esquema_resposta } from '../../../compartilhado/contratos/personagem'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null

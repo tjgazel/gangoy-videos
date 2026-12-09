@@ -8,15 +8,15 @@ import {
   NOMES_FERRAMENTAS,
   verificar_ferramenta,
   type ProbesFerramentas,
-} from '../backend/modulos/ferramentas'
+} from '../../../backend/ferramentas/ferramentas'
 import {
   caminhos_voz_local,
   sondar_transcritor,
   sondar_voxcpm,
   voz_local_pronta,
   type DepsVozLocal,
-} from '../backend/modulos/instalar_voz_local'
-import type { Gpu } from '../backend/modulos/perfil_recursos'
+} from '../../../backend/ferramentas/instalar_voz_local'
+import type { Gpu } from '../../../backend/sistema/perfil_recursos'
 
 const RAIZ = path.join('C:', 'app', 'ferramentas')
 const C = caminhos_voz_local(RAIZ, path.join(RAIZ, 'python', 'python.exe'))

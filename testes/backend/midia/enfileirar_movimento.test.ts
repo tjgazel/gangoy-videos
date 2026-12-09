@@ -2,13 +2,13 @@
 // (prompt da cena + sufixo de D12) e mantém `render_video` no Ken Burns. Executor fake, sem ComfyUI.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
-import { criar_projeto, obter_projeto } from '../backend/modulos/projetos'
-import { enfileirar_video_cena } from '../backend/modulos/enfileirar_video'
-import { NEGATIVO_MOVIMENTO } from '../backend/modulos/workflow_movimento'
-import { definir_config } from '../backend/banco'
-import { prompt_da_cena } from '../backend/modulos/prompt_cena'
-import type { ExecutorJobs, PedidoJob } from '../backend/modulos/executor_jobs'
-import { banco_temporario, type BancoTemporario } from './auxiliar_enredo'
+import { criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
+import { enfileirar_video_cena } from '../../../backend/midia/enfileirar_video'
+import { NEGATIVO_MOVIMENTO } from '../../../backend/comfyui/workflow_movimento'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { prompt_da_cena } from '../../../backend/midia/prompt_cena'
+import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
+import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 let banco: DatabaseSync

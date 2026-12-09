@@ -5,8 +5,8 @@ import type { Server } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { ErroOperacional, tratar_erro } from '../backend/modulos/erros'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
+import { ErroOperacional, tratar_erro } from '../../../backend/nucleo/erros'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 
 let servidor_mini: Server
 let base_mini: string

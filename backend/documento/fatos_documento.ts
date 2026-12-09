@@ -3,7 +3,7 @@
 // Travado = o `episodio` do fato tem cenas (calculado com EXISTS, sem coluna própria). Só SQL.
 import type { DatabaseSync } from 'node:sqlite'
 import type { PaginaDocumento } from './documento'
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 
 export type Importancia = 'essencial' | 'relevante' | 'detalhe'
 export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'

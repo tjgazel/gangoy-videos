@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { pasta_cena, pasta_projeto } from '../backend/caminhos'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { pasta_cena, pasta_projeto } from '../../../backend/nucleo/caminhos'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
 let dir: string

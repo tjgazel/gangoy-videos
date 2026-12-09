@@ -1,6 +1,6 @@
 // estudio-shell-ui · 5.1 · Contrato da pipeline de produção.
 import { describe, expect, it } from 'vitest'
-import { ORDEM_ETAPAS, esquema_etapa, esquema_pipeline } from '../compartilhado/contratos/pipeline'
+import { ORDEM_ETAPAS, esquema_etapa, esquema_pipeline } from '../../../compartilhado/contratos/pipeline'
 
 describe('contrato da pipeline', () => {
   it('esquema_pipeline aceita etapa válida e rejeita estado desconhecido', () => {

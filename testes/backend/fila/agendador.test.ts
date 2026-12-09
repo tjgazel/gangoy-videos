@@ -10,15 +10,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { agendar, type EventoAgendamento, type JobAgendamento } from '../backend/modulos/agendador_gpu'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { agendar, type EventoAgendamento, type JobAgendamento } from '../../../backend/fila/agendador_gpu'
 import {
   ao_fechar_aplicacao,
   criar_job,
   falhar_job,
   marcar_executando,
   prontos_para_agendar,
-} from '../backend/modulos/fila_jobs'
+} from '../../../backend/fila/fila_jobs'
 
 let dir_app: string
 let inst: InstanciaServidor | null = null

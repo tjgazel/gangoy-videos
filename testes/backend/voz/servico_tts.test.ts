@@ -2,8 +2,8 @@
 // pelo VoxCPM2" e "Prefixo recusado"): `sintetizar` valida o id e repassa ao provedor ligado.
 // Provedor falso: sem processo Python nem GPU.
 import { afterEach, describe, expect, it } from 'vitest'
-import { definir_provedor_voxcpm, sintetizar, type PedidoSintese } from '../backend/modulos/servico_tts'
-import type { PedidoVoxcpm, ProvedorVoxcpm, ResultadoVoxcpm } from '../backend/modulos/provedor_voxcpm'
+import { definir_provedor_voxcpm, sintetizar, type PedidoSintese } from '../../../backend/voz/servico_tts'
+import type { PedidoVoxcpm, ProvedorVoxcpm, ResultadoVoxcpm } from '../../../backend/voz/provedor_voxcpm'
 
 function provedor_falso(resultado: ResultadoVoxcpm | Error) {
   const pedidos: { pedido: PedidoVoxcpm; gpu: string }[] = []

@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { probes_reais } from '../../backend/modulos/ferramentas'
-import { caminho_ffprobe } from '../../backend/modulos/executar_ffmpeg'
+import { probes_reais } from '../../backend/ferramentas/ferramentas'
+import { caminho_ffprobe } from '../../backend/nucleo/executar_ffmpeg'
 
 // Binário real detectado em `ferramentas/` (independe do PATH); `null` se não houver.
 export function ffmpeg_real(): string | null {

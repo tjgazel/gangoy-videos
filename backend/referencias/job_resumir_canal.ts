@@ -5,14 +5,14 @@
 // selecionados estão `estudado`, enfileira um `resumir_canal` (sem duplicar pendente/executando).
 // Mudar a seleção e estudar de novo dispara outra vez e refaz a ficha só com os selecionados.
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import { ErroOperacional } from './erros'
-import { calcular_num_ctx, construir_pedido_chat, escolher_modelo_visao, type PedidoChatOllama } from './servico_ollama'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import { ErroOperacional } from '../nucleo/erros'
+import { calcular_num_ctx, construir_pedido_chat, escolher_modelo_visao, type PedidoChatOllama } from '../ollama/servico_ollama'
 import { criar_referencias, type Referencias } from './referencias'
 import { conteudo_json, modelo_texto_padrao } from './job_estudar_video'
-import { listar_jobs, type Job } from './fila_jobs'
-import type { ExecutorJobs } from './executor_jobs'
-import { obter_config } from '../banco'
+import { listar_jobs, type Job } from '../fila/fila_jobs'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import { obter_config } from '../nucleo/banco'
 import type { FichaCanal, FichaVideo, Referencia } from '../../compartilhado/contratos/referencias'
 
 export const NOME_JOB_RESUMIR_CANAL = 'resumir_canal'

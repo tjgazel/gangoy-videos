@@ -2,7 +2,7 @@
 import express from 'express'
 import type { Server } from 'node:http'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { criar_seguranca } from '../backend/seguranca'
+import { criar_seguranca } from '../../../backend/nucleo/seguranca'
 
 const TOKEN = 'a'.repeat(64)
 const ORIGEM_DEV = 'http://localhost:5173'

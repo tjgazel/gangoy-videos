@@ -16,9 +16,9 @@ import {
   medir_cenas,
   medir_som,
   percentual_trilha,
-} from '../backend/modulos/analise_midia'
-import { criar_executar_ffmpeg, type ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
-import { ffmpeg_real } from './auxiliares/ffmpeg_real'
+} from '../../../backend/referencias/analise_midia'
+import { criar_executar_ffmpeg, type ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
+import { ffmpeg_real } from '../../apoio/ffmpeg_real'
 
 const CENAS = [
   "Press [q] to stop, [?] for help",

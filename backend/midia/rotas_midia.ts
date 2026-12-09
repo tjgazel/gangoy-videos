@@ -6,9 +6,9 @@ import path from 'node:path'
 import { statSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Express } from 'express'
-import { pasta_projeto } from '../caminhos'
-import { ErroOperacional } from '../modulos/erros'
-import { obter_projeto } from '../modulos/projetos'
+import { pasta_projeto } from '../nucleo/caminhos'
+import { ErroOperacional } from '../nucleo/erros'
+import { obter_projeto } from '../projetos/projetos'
 
 export interface ContextoRotasMidia {
   banco: DatabaseSync

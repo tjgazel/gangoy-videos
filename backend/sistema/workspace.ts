@@ -4,8 +4,8 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { abrir_banco, definir_config, obter_config } from '../banco'
-import { ErroOperacional } from './erros'
+import { abrir_banco, definir_config, obter_config } from '../nucleo/banco'
+import { ErroOperacional } from '../nucleo/erros'
 
 // Chaves da tabela `config` (mesma que o tema usa).
 export const CHAVE_CAMINHO = 'workspace_caminho'

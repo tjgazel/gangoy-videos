@@ -3,8 +3,8 @@
 // linhas JSON do stdin conforme o modo configurado.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
-import { criar_motor_voxcpm, type PedidoMotor } from '../backend/modulos/motor_voxcpm'
-import { ErroOperacional } from '../backend/modulos/erros'
+import { criar_motor_voxcpm, type PedidoMotor } from '../../../backend/voz/motor_voxcpm'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 
 type Modo = 'ok' | 'falha_sintese' | 'json_invalido' | 'morre' | 'mudo'
 

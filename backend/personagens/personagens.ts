@@ -5,10 +5,10 @@
 // a violação lança SqliteError (code SQLITE_CONSTRAINT_UNIQUE) → 409 na rota.
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { PersonagemCriacao, PersonagemEdicao } from '../contratos/esquema_personagem'
-import { ErroOperacional } from './erros'
-import { hash_par, par_desatualizado } from './pares_traducao'
-import type { FaixaEtaria } from './voz'
+import type { PersonagemCriacao, PersonagemEdicao } from './esquema_personagem'
+import { ErroOperacional } from '../nucleo/erros'
+import { hash_par, par_desatualizado } from '../traducao/pares_traducao'
+import type { FaixaEtaria } from '../voz/voz'
 
 export type TipoFicha = 'personagem' | 'objeto' | 'cenario'
 

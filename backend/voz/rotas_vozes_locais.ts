@@ -9,19 +9,19 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { randomInt, randomUUID } from 'node:crypto'
 import path from 'node:path'
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
-import { ErroOperacional } from '../modulos/erros'
-import type { FuncaoChatOllama } from '../modulos/enredo'
-import { parece_portugues, traduzir } from '../modulos/ingles'
-import type { MotorVoxcpm } from '../modulos/motor_voxcpm'
-import type { ExecutarFfmpeg } from '../modulos/executar_ffmpeg'
+import { ErroOperacional } from '../nucleo/erros'
+import type { FuncaoChatOllama } from '../roteiro/enredo'
+import { parece_portugues, traduzir } from '../traducao/ingles'
+import type { MotorVoxcpm } from './motor_voxcpm'
+import type { ExecutarFfmpeg } from '../nucleo/executar_ffmpeg'
 import {
   args_normalizar_voxcpm,
   ERRO_SEM_FFMPEG,
   ERRO_VOXCPM_AUSENTE,
   SUGESTAO_SEM_FFMPEG,
   SUGESTAO_VOXCPM_AUSENTE,
-} from '../modulos/provedor_voxcpm'
-import type { FaixaEtariaVoz, GeneroVoz, VozesLocais } from '../modulos/vozes_locais'
+} from './provedor_voxcpm'
+import type { FaixaEtariaVoz, GeneroVoz, VozesLocais } from './vozes_locais'
 import type {
   RespostaListaVozesLocais,
   RespostaPreviaVozLocal,

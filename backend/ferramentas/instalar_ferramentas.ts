@@ -15,8 +15,8 @@ import { createWriteStream, existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { config_padrao, NOME_PYTHON_EXE } from '../config'
-import { perfil_recursos, type PerfilRecursos } from './perfil_recursos'
+import { config_padrao, NOME_PYTHON_EXE } from '../nucleo/config'
+import { perfil_recursos, type PerfilRecursos } from '../sistema/perfil_recursos'
 
 // Opções do download: modelos grandes precisam de timeout maior que os 30 min padrão.
 export interface OpcoesBaixar {

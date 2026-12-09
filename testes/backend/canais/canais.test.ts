@@ -9,11 +9,11 @@ import {
   listar_canais,
   nome_chave,
   vincular_referencias,
-} from '../backend/modulos/canais'
-import { validar_canal_criacao, validar_canal_edicao } from '../backend/contratos/esquema_canal'
-import { MARCA_PADRAO } from '../compartilhado/contratos/canal'
-import { ErroOperacional } from '../backend/modulos/erros'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+} from '../../../backend/canais/canais'
+import { validar_canal_criacao, validar_canal_edicao } from '../../../backend/canais/esquema_canal'
+import { MARCA_PADRAO } from '../../../compartilhado/contratos/canal'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })

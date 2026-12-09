@@ -4,17 +4,17 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_projeto, type Projeto } from '../backend/modulos/projetos'
-import { criar_job, concluir_job, falhar_job, marcar_executando } from '../backend/modulos/fila_jobs'
-import { esquema_pipeline, ORDEM_ETAPAS } from '../compartilhado/contratos/pipeline'
-import { criar_personagem } from '../backend/modulos/personagens'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_projeto, type Projeto } from '../../../backend/projetos/projetos'
+import { criar_job, concluir_job, falhar_job, marcar_executando } from '../../../backend/fila/fila_jobs'
+import { esquema_pipeline, ORDEM_ETAPAS } from '../../../compartilhado/contratos/pipeline'
+import { criar_personagem } from '../../../backend/personagens/personagens'
 import {
   calcular_pipeline,
   estado_render_cenas,
   estado_render_final,
   estado_voz_cenas,
-} from '../backend/modulos/servico_estado_projeto'
+} from '../../../backend/projetos/servico_estado_projeto'
 
 let pasta: string
 let banco: DatabaseSync

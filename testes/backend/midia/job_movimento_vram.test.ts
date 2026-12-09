@@ -6,18 +6,18 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { pasta_cena } from '../backend/caminhos'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import {
   criar_manipulador_render_movimento,
   type DadosRenderMovimento,
   type DepsRenderMovimento,
-} from '../backend/modulos/job_movimento'
-import type { ExecutarFfmpeg } from '../backend/modulos/executar_ffmpeg'
-import { relogio_real } from '../backend/modulos/relogio'
-import type { ManipuladorJob } from '../backend/modulos/ciclo_job'
-import { rodar_job } from './apoio/rodar_job'
-import { criar_comfyui_movimento_fake, type ComfyMovimentoFake } from './apoio/comfyui_movimento_fake'
+} from '../../../backend/midia/job_movimento'
+import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
+import { relogio_real } from '../../../backend/nucleo/relogio'
+import type { ManipuladorJob } from '../../../backend/fila/ciclo_job'
+import { rodar_job } from '../../apoio/rodar_job'
+import { criar_comfyui_movimento_fake, type ComfyMovimentoFake } from '../../apoio/comfyui_movimento_fake'
 
 let dir_app: string
 let workspace: string

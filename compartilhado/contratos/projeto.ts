@@ -1,4 +1,4 @@
-// Contrato de resposta de Projeto (D7): espelha `Projeto` de backend/modulos/projetos.ts.
+// Contrato de resposta de Projeto (D7): espelha `Projeto` de backend/projetos/projetos.ts.
 // `.strict()` para que campo novo no backend sem contrato quebre o teste.
 import * as z from 'zod'
 

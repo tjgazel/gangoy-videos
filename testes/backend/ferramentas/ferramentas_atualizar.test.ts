@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { ProbesFerramentas } from '../backend/modulos/ferramentas'
-import { URL_FFMPEG, type DepsInstalarFerramentas } from '../backend/modulos/instalar_ferramentas'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { ProbesFerramentas } from '../../../backend/ferramentas/ferramentas'
+import { URL_FFMPEG, type DepsInstalarFerramentas } from '../../../backend/ferramentas/instalar_ferramentas'
 
 const probes_presentes: ProbesFerramentas = {
   ffmpeg_binario: () => 'C:\ferramentas\ffmpeg\bin\ffmpeg.exe',

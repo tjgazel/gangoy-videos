@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { Canal } from '../compartilhado/contratos/canal'
-import { esquema_projeto_resposta, type ProjetoResposta } from '../compartilhado/contratos/projeto'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { Canal } from '../../../compartilhado/contratos/canal'
+import { esquema_projeto_resposta, type ProjetoResposta } from '../../../compartilhado/contratos/projeto'
 
 let dir: string
 let inst: InstanciaServidor

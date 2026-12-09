@@ -1,8 +1,8 @@
 // projetos-e-cast · T-5.1 · Rota de edição de personagem (spec personagens "Edição de personagem").
 import type { DatabaseSync } from 'node:sqlite'
 import type { Express } from 'express'
-import { validar_edicao_personagem } from '../contratos/esquema_personagem'
-import { editar_personagem } from '../modulos/personagens'
+import { validar_edicao_personagem } from './esquema_personagem'
+import { editar_personagem } from './personagens'
 
 export function registrar_rotas_personagens(app: Express, ctx: { banco: DatabaseSync }): void {
   app.patch('/api/personagens/:id', (req, res) => {

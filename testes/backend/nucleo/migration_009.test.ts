@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_barramento } from '../backend/modulos/barramento_eventos'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_barramento } from '../../../backend/nucleo/barramento_eventos'
 import {
   atualizar_progresso,
   criar_job,
@@ -14,7 +14,7 @@ import {
   proximo_pendente,
   retomar_job,
   vincular_barramento,
-} from '../backend/modulos/fila_jobs'
+} from '../../../backend/fila/fila_jobs'
 
 let dir: string
 let banco: ReturnType<typeof abrir_banco>

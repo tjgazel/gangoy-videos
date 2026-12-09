@@ -4,9 +4,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   dividir_fala, gerar_cenas_bloco, gerar_plano, listar_cenas, normalizar_resposta_episodio, type FuncaoChatOllama,
-} from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+} from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario | undefined
 afterEach(() => {
@@ -162,7 +162,7 @@ describe('enredo_normalizacao · Normalização e nova tentativa na fase 2', () 
 // da fala) antes de recusar.
 describe('encaixar_duracoes', () => {
   it('encolhe as cenas sem fala primeiro e para no limite', async () => {
-    const { encaixar_duracoes } = await import('../backend/modulos/enredo')
+    const { encaixar_duracoes } = await import('../../../backend/roteiro/enredo')
     const cenas = [
       { texto_fala: '', duracao_s: 6 },
       { texto_fala: 'Fala curta de vinte.', duracao_s: 6 },
@@ -173,7 +173,7 @@ describe('encaixar_duracoes', () => {
   })
 
   it('depois encolhe as faladas até o tempo da fala', async () => {
-    const { encaixar_duracoes } = await import('../backend/modulos/enredo')
+    const { encaixar_duracoes } = await import('../../../backend/roteiro/enredo')
     const cenas = [
       { texto_fala: '', duracao_s: 6 },
       { texto_fala: 'Fala curta de vinte.', duracao_s: 6 },
@@ -183,7 +183,7 @@ describe('encaixar_duracoes', () => {
   })
 
   it('não cabendo nem no mínimo, devolve os mínimos (a validação recusa depois)', async () => {
-    const { encaixar_duracoes } = await import('../backend/modulos/enredo')
+    const { encaixar_duracoes } = await import('../../../backend/roteiro/enredo')
     const cenas = [{ texto_fala: '', duracao_s: 6 }, { texto_fala: '', duracao_s: 6 }]
     expect(encaixar_duracoes(cenas, 5).map((c) => c.duracao_s)).toEqual([3, 3])
   })

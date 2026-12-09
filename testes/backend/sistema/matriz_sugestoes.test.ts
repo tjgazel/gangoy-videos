@@ -5,7 +5,7 @@
 //    >= 8 GB → grande · alta · 4k
 //  - valores fora das faixas (0, negativos) caem na faixa mínima
 import { describe, expect, it } from 'vitest'
-import { sugerir } from '../backend/modulos/matriz_sugestoes'
+import { sugerir } from '../../../backend/sistema/matriz_sugestoes'
 
 describe('F0 T-8 — matriz de sugestões (C-4)', () => {
   it('matriz_recomenda_llvm_imagem_movimento: cada faixa de VRAM livre devolve as classes', () => {

@@ -4,19 +4,19 @@
 // usam inventário fake (especificação: C-3/C-4/C-13 usam fake injetável).
 import type { Express } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
-import { definir_config, obter_config } from '../banco'
-import type { Config } from '../config'
-import { gpu_comfyui_configurada, normalizar_gpu_comfyui, normalizar_gpu_voz } from '../modulos/agendador_gpu'
-import { ErroOperacional } from '../modulos/erros'
+import { definir_config, obter_config } from '../nucleo/banco'
+import type { Config } from '../nucleo/config'
+import { gpu_comfyui_configurada, normalizar_gpu_comfyui, normalizar_gpu_voz } from '../fila/agendador_gpu'
+import { ErroOperacional } from '../nucleo/erros'
 import {
   fonte_sistema,
   perfil_recursos,
   type Cpu,
   type FonteRecursos,
   type Ram,
-} from '../modulos/perfil_recursos'
-import { sugerir, type SugestaoRecursos } from '../modulos/matriz_sugestoes'
-import { RESOLUCOES_LTX, resolucao_ltx } from '../modulos/workflow_movimento'
+} from './perfil_recursos'
+import { sugerir, type SugestaoRecursos } from './matriz_sugestoes'
+import { RESOLUCOES_LTX, resolucao_ltx } from '../comfyui/workflow_movimento'
 
 export interface GpuRecursos {
   nome: string

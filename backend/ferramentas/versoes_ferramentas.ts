@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { config_padrao, NOME_PYTHON_EXE } from '../config'
+import { config_padrao, NOME_PYTHON_EXE } from '../nucleo/config'
 
 export const URL_VERSAO_FFMPEG = 'https://www.gyan.dev/ffmpeg/builds/release-version'
 export const URL_VERSAO_COMFYUI = 'https://api.github.com/repos/comfyanonymous/ComfyUI/releases/latest'

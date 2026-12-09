@@ -1,7 +1,7 @@
 // movimento-real-comfyui · 3.1 (D9) · GPU do ComfyUI no Config e roteamento de render_imagem/render_movimento.
 import { describe, expect, it } from 'vitest'
-import { carregar_config } from '../backend/config'
-import { escolher_gpu } from '../backend/modulos/agendador_gpu'
+import { carregar_config } from '../../../backend/nucleo/config'
+import { escolher_gpu } from '../../../backend/fila/agendador_gpu'
 
 const DUAS_GPUS = [{ vram_livre_gb: 9 }, { vram_livre_gb: 5 }]
 

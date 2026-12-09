@@ -1,8 +1,8 @@
 // video-ken-burns · 3.1 · Execução do ffmpeg com progresso e cancelamento (design D-3).
 import { describe, expect, it } from 'vitest'
 import path from 'node:path'
-import { criar_executar_ffmpeg, ler_progresso_ffmpeg } from '../backend/modulos/executar_ffmpeg'
-import { ErroOperacional } from '../backend/modulos/erros'
+import { criar_executar_ffmpeg, ler_progresso_ffmpeg } from '../../../backend/nucleo/executar_ffmpeg'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 
 describe('ler_progresso_ffmpeg', () => {
   it('ler_progresso_ffmpeg_50', () => {
@@ -19,7 +19,7 @@ describe('ler_progresso_ffmpeg', () => {
   })
 })
 
-const FAKE = path.join(__dirname, 'fixtures', 'ffmpeg_fake.mjs')
+const FAKE = path.join(__dirname, '..', '..', 'fixtures', 'ffmpeg_fake.mjs')
 const executar = criar_executar_ffmpeg(process.execPath, [FAKE])
 
 describe('criar_executar_ffmpeg (fake)', () => {

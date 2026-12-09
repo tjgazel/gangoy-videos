@@ -2,8 +2,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { Config } from '../config'
-import { definir_config, obter_config } from '../banco'
+import type { Config } from '../nucleo/config'
+import { definir_config, obter_config } from '../nucleo/banco'
 import { gravar_ponteiro, ler_ponteiro } from './ponteiro_workspace'
 import { CHAVE_CAMINHO } from './workspace'
 

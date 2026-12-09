@@ -75,7 +75,7 @@ export interface OpcoesRepoProvedores {
   agora?: () => number
 }
 
-// Mesma regra de `valor()` em backend/config.ts: trim, vazio vira indefinido.
+// Mesma regra de `valor()` em backend/nucleo/config.ts: trim, vazio vira indefinido.
 function texto_definido(v: string | undefined): string | undefined {
   return v !== undefined && v.trim() !== '' ? v.trim() : undefined
 }

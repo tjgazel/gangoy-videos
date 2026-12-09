@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { VOZES_PADRAO, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { VOZES_PADRAO, id_voz_padrao } from '../../../compartilhado/contratos/vozes_padrao'
 
 let inst: InstanciaServidor | null = null
 let dir = ''

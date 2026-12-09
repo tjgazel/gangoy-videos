@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { criar_job, marcar_executando, obter_job } from '../backend/modulos/fila_jobs'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import type { ManipuladorJob } from '../backend/modulos/ciclo_job'
-import { criar_manipulador_controlado } from './apoio/manipulador_controlado'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { criar_job, marcar_executando, obter_job } from '../../../backend/fila/fila_jobs'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import type { ManipuladorJob } from '../../../backend/fila/ciclo_job'
+import { criar_manipulador_controlado } from '../../apoio/manipulador_controlado'
 
 let dir: string
 let caminho_banco: string

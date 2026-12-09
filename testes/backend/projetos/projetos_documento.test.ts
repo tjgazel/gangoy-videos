@@ -5,9 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import { canal_padrao } from './apoio/canal_padrao'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],

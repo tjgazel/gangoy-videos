@@ -2,9 +2,9 @@
 // No modo "resumo fiel" o job lê o recorte do documento em lotes de páginas e pede ao Ollama a lista
 // de FATOS relevantes de cada lote, com a página de origem e a importância; o resumo acumulado e os
 // personagens novos seguem as mesmas regras da leitura em lotes do modo antigo (enredo.ts).
-import type { Projeto } from './projetos'
-import { REGRA_ELENCO_LOTE, RESUMO_ACUMULADO_MAXIMO } from './enredo'
-import { esquema_lote_documento, type LoteDocumentoOllama } from '../contratos/esquema_enredo'
+import type { Projeto } from '../projetos/projetos'
+import { REGRA_ELENCO_LOTE, RESUMO_ACUMULADO_MAXIMO } from '../roteiro/enredo'
+import { esquema_lote_documento, type LoteDocumentoOllama } from '../roteiro/esquema_enredo'
 
 export const IMPORTANCIAS = ['essencial', 'relevante', 'detalhe'] as const
 export type Importancia = (typeof IMPORTANCIAS)[number]

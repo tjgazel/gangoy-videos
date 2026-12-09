@@ -1,11 +1,11 @@
 // roteiro-e-objetos · 1.4 · Objetos e cenário na resposta do bloco (spec enredo-cenas,
 // "Personagens novos e presentes na fase 2"). Banco temporário e Ollama fake.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_cenas_bloco, gerar_plano, listar_cenas } from '../backend/modulos/enredo'
-import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_cenas_bloco, gerar_plano, listar_cenas } from '../../../backend/roteiro/enredo'
+import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => {

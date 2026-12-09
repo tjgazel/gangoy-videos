@@ -3,33 +3,33 @@
 // DT-5: re-gerar substitui as cenas (DELETE + INSERT — sem histórico em F1).
 // DT-6: Ollama injetável — `chat` é parâmetro opcional (default: produção real).
 // ErroOperacional: padrão F0 C-8 — `mensagem` + `sugestao` estruturadas para a API.
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { Projeto } from './projetos'
-import type { Personagem } from './personagens'
-import { listar_personagens, inserir_personagem_do_modelo, completar_semente, so_personagens, type TipoFicha } from './personagens'
-import { escolher_voz, type FaixaEtaria, type VozBanco } from './voz'
-import { vozes_do_elenco } from './vozes_locais'
-import { obter_projeto } from './projetos'
-import { obter_config } from '../banco'
-import { faixa_duracao } from './visuais'
+import type { Projeto } from '../projetos/projetos'
+import type { Personagem } from '../personagens/personagens'
+import { listar_personagens, inserir_personagem_do_modelo, completar_semente, so_personagens, type TipoFicha } from '../personagens/personagens'
+import { escolher_voz, type FaixaEtaria, type VozBanco } from '../voz/voz'
+import { vozes_do_elenco } from '../voz/vozes_locais'
+import { obter_projeto } from '../projetos/projetos'
+import { obter_config } from '../nucleo/banco'
+import { faixa_duracao } from '../modelos/visuais'
 import {
   validar_enredo, esquema_plano, esquema_lote_documento, esquema_episodio, type EnredoOllama, type PlanoOllama, type LoteDocumentoOllama, type EpisodioOllama,
-} from '../contratos/esquema_enredo'
-import { validar } from '../contratos/validar'
-import { construir_pedido_chat, chat_ollama, calcular_num_ctx, type PedidoChatOllama } from './servico_ollama'
-import { dividir_em_blocos, dividir_paginas_em_partes, type PaginaDocumento, type ParteDocumento } from './documento'
-import { limpar_rubrica } from './fala'
+} from './esquema_enredo'
+import { validar } from '../nucleo/validar'
+import { construir_pedido_chat, chat_ollama, calcular_num_ctx, type PedidoChatOllama } from '../ollama/servico_ollama'
+import { dividir_em_blocos, dividir_paginas_em_partes, type PaginaDocumento, type ParteDocumento } from '../documento/documento'
+import { limpar_rubrica } from '../voz/fala'
 import { memoria_ate } from './memoria_episodio'
-import { par_desatualizado, hash_par } from './pares_traducao'
-import { garantir_ingles } from './ingles'
+import { par_desatualizado, hash_par } from '../traducao/pares_traducao'
+import { garantir_ingles } from '../traducao/ingles'
 import {
   listar_fatos, estimar, dividir_fatos_em_episodios, texto_das_paginas, paginas_dos_fatos, ultimo_episodio_com_cenas,
   redistribuir_fatos, type Fato,
-} from './fatos_documento'
-import { planejar_episodios_dos_fatos } from './plano_fatos'
-import { termos_sem_fonte } from './conferencia_invertida'
+} from '../documento/fatos_documento'
+import { planejar_episodios_dos_fatos } from '../documento/plano_fatos'
+import { termos_sem_fonte } from '../documento/conferencia_invertida'
 
 // DT-6: função injetável — em testes, troca-se a implementação sem tocar no módulo.
 // projetos-e-cast · D-7 · `signal` do job: cancelar aborta a chamada ao Ollama.

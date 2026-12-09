@@ -3,9 +3,9 @@
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { pasta_cena } from '../caminhos'
-import type { ProblemaContrato } from '../contratos/validar'
-import type { FuncaoSondar } from './executar_ffmpeg'
+import { pasta_cena } from '../nucleo/caminhos'
+import type { ProblemaContrato } from '../nucleo/validar'
+import type { FuncaoSondar } from '../nucleo/executar_ffmpeg'
 
 export interface CenaMontagem {
   ordem: number

@@ -1,17 +1,17 @@
 // imagem-real-por-cena · 1.3 (D2) · Rotas de modelos: catálogo com estado de instalação e
 // instalação em segundo plano (202) com progresso pelo evento SSE `modelo_progresso`.
 import type { Express } from 'express'
-import type { BarramentoEventos } from '../modulos/barramento_eventos'
+import type { BarramentoEventos } from '../nucleo/barramento_eventos'
 import {
   CATALOGO,
   estado_modelo,
   instalar_modelo,
   modelo_baixando,
   type DepsModelos,
-} from '../modulos/catalogo_modelos'
-import { ErroOperacional } from '../modulos/erros'
-import { listar_visuais } from '../modulos/visuais'
-import { config_padrao } from '../config'
+} from './catalogo_modelos'
+import { ErroOperacional } from '../nucleo/erros'
+import { listar_visuais } from './visuais'
+import { config_padrao } from '../nucleo/config'
 import type { CatalogoModelos, EstadoModeloApi, RespostaInstalarModelo } from '../../compartilhado/contratos/modelos'
 
 export interface ContextoRotasModelos {

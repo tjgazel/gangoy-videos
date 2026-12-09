@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 const requerer = createRequire(import.meta.url)
-const { gerar_token, plugin_meta_token } = requerer('../scripts/token_dev.cjs') as {
+const { gerar_token, plugin_meta_token } = requerer('../../electron/scripts/token_dev.cjs') as {
   gerar_token: () => string
   plugin_meta_token: (token?: string) => {
     name: string

@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { abrir_banco } from '../backend/banco'
-import { criar_manipulador_exportar, type FuncaoFfmpeg } from '../backend/modulos/job_exportar'
-import { rodar_job } from './apoio/rodar_job'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_manipulador_exportar, type FuncaoFfmpeg } from '../../../backend/montagem/job_exportar'
+import { rodar_job } from '../../apoio/rodar_job'
 
 let dir_app: string
 let workspace: string

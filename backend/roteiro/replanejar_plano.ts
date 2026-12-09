@@ -4,11 +4,11 @@
 // cenas nem nos episódios 1..k. Lista acima de 20 − k itens é CORTADA (não recusada).
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import { ErroOperacional } from './erros'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import { ErroOperacional } from '../nucleo/erros'
 import { chamar_ollama_json, EPISODIOS_MAXIMO, ler_max_min_episodio, num_momentos, pedido_das_fases, type FuncaoChatOllama } from './enredo'
 import { memoria_ate } from './memoria_episodio'
-import { obter_projeto } from './projetos'
+import { obter_projeto } from '../projetos/projetos'
 
 export interface DepsReplanejarPlano {
   banco: DatabaseSync

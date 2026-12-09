@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { ErroOperacional } from '../backend/modulos/erros'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 import {
   criar_verificador_permissoes,
   eh_falha_de_permissao,
@@ -11,7 +11,7 @@ import {
   verificar_gravacao,
   type DepsPermissoes,
   type SaidaExecucao,
-} from '../backend/modulos/permissoes'
+} from '../../../backend/nucleo/permissoes'
 
 let ws: string
 beforeEach(() => {

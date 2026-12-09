@@ -8,8 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { iniciar_servidor } from '../backend/servidor'
-import type { ProbesAutoLigarComfyUI } from '../backend/modulos/servico_comfyui'
+import { iniciar_servidor } from '../../../backend/nucleo/servidor'
+import type { ProbesAutoLigarComfyUI } from '../../../backend/comfyui/servico_comfyui'
 
 let dir_temp: string
 

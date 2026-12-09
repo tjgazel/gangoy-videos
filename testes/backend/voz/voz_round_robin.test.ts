@@ -2,7 +2,7 @@
 // voz-exclusiva-personagem · 1.1 · Primeira candidata livre do mesmo gênero e faixa, sem rodízio;
 // sem candidata, null. `pendencias_voz` lista os personagens sem voz no modo "personagens".
 import { describe, expect, it } from 'vitest'
-import { escolher_voz, pendencias_voz, type VozBanco } from '../backend/modulos/voz'
+import { escolher_voz, pendencias_voz, type VozBanco } from '../../../backend/voz/voz'
 
 const voz = (id: string, genero: VozBanco['genero']): VozBanco => ({ id: `voxcpm/${id}`, genero, faixa_etaria: 'adulto' })
 

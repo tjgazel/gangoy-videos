@@ -1,10 +1,10 @@
 // roteiro-e-objetos · 1.3 · D3 · Prompt do bloco com momentos e cenas já escritas (spec episodios,
 // "Prompt do bloco"). Banco temporário real e Ollama fake; sem Ollama real.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_cenas_bloco, gerar_plano, montar_prompt_bloco, REGRA_OBJETOS, trecho_cenas_escritas } from '../backend/modulos/enredo'
+import { gerar_cenas_bloco, gerar_plano, montar_prompt_bloco, REGRA_OBJETOS, trecho_cenas_escritas } from '../../../backend/roteiro/enredo'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
-} from './auxiliar_enredo'
+} from '../../apoio/auxiliar_enredo'
 
 const conteudo = (p: { messages: Array<{ content: string }> }) => p.messages.map((m) => m.content).join('\n')
 

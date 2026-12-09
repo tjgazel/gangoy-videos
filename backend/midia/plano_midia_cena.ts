@@ -1,16 +1,16 @@
 // episodio-editavel · 1.5 · Plano de mídia por cena (voz, imagem, vídeo), compartilhado pelas rotas
 // de mídia do episódio e da cena: decide o que falta ou está desatualizado e enfileira em ordem.
 import type { DatabaseSync } from 'node:sqlite'
-import type { Cena } from './enredo'
-import type { Projeto } from './projetos'
-import type { ExecutorJobs } from './executor_jobs'
+import type { Cena } from '../roteiro/enredo'
+import type { Projeto } from '../projetos/projetos'
+import type { ExecutorJobs } from '../fila/executor_jobs'
 import { enfileirar_imagem_cena, enfileirar_voz_cena, type JobEnfileirado } from './enfileirar_midia'
 import { enfileirar_video_cena } from './enfileirar_video'
-import { resolver_pesos_render, type DepsModelos } from './catalogo_modelos'
-import { audio_exigido } from './montagem'
-import { estado_render_cenas, estado_voz_cenas } from './servico_estado_projeto'
-import { exigir_ingles } from './traduzir_prompts'
-import { assegurar_vozes } from './pendencias_voz'
+import { resolver_pesos_render, type DepsModelos } from '../modelos/catalogo_modelos'
+import { audio_exigido } from '../montagem/montagem'
+import { estado_render_cenas, estado_voz_cenas } from '../projetos/servico_estado_projeto'
+import { exigir_ingles } from '../traducao/traduzir_prompts'
+import { assegurar_vozes } from '../voz/pendencias_voz'
 
 export type TipoMidia = 'voz' | 'imagem' | 'video'
 

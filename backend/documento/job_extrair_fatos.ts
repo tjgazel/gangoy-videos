@@ -4,8 +4,8 @@
 // fim: só depois do último lote os fatos vão ao banco, na ordem, com `gravar_fatos` (que remarca pelo
 // nível). Cancelamento ou erro deixam a lista anterior igual. Personagens novos só entram no prompt.
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import { ErroOperacional } from './erros'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import { ErroOperacional } from '../nucleo/erros'
 import {
   CARACTERES_POR_LOTE,
   RESUMO_ACUMULADO_MAXIMO,
@@ -15,7 +15,7 @@ import {
   ler_paginas_do_recorte,
   pedido_das_fases,
   type FuncaoChatOllama,
-} from './enredo'
+} from '../roteiro/enredo'
 import type { PaginaDocumento } from './documento'
 import {
   montar_prompt_fatos,
@@ -25,8 +25,8 @@ import {
   type PaginaFatos,
 } from './extracao_fatos'
 import { gravar_fatos, type FatoNovo } from './fatos_documento'
-import { obter_projeto } from './projetos'
-import { listar_personagens, so_personagens } from './personagens'
+import { obter_projeto } from '../projetos/projetos'
+import { listar_personagens, so_personagens } from '../personagens/personagens'
 
 export interface DepsJobExtrairFatos {
   banco: DatabaseSync

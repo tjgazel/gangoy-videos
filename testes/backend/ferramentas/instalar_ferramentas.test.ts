@@ -31,8 +31,8 @@ import {
   URL_PYTHON_EMBED,
   type AoProgresso,
   type DepsInstalarFerramentas,
-} from '../backend/modulos/instalar_ferramentas'
-import type { PerfilRecursos } from '../backend/modulos/perfil_recursos'
+} from '../../../backend/ferramentas/instalar_ferramentas'
+import type { PerfilRecursos } from '../../../backend/sistema/perfil_recursos'
 
 // Registro das chamadas recebidas pelos fakes (o teste inspeciona o efeito).
 interface Registro {

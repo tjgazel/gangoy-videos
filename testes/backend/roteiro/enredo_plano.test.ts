@@ -2,12 +2,12 @@
 // spec enredo-cenas, fase 1 e Regeneração). Banco temporário real e Ollama fake de duas fases.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
-import { gerar_enredo, gerar_plano, listar_cenas } from '../backend/modulos/enredo'
-import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
-import { obter_projeto } from '../backend/modulos/projetos'
+import { gerar_enredo, gerar_plano, listar_cenas } from '../../../backend/roteiro/enredo'
+import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import { obter_projeto } from '../../../backend/projetos/projetos'
 import {
   banco_temporario, chat_fake, chat_fake_fases, episodios_fake, momentos_fake, projeto_de_teste, semear_vozes, type BancoTemporario,
-} from './auxiliar_enredo'
+} from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

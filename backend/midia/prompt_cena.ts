@@ -1,10 +1,10 @@
 // imagem-real-por-cena · D4–D7 · Montador puro do prompt de imagem de uma cena.
 // Sem I/O: recebe os dados já lidos e devolve prompt positivo/negativo, seed e dimensões.
 import type { DatabaseSync } from 'node:sqlite'
-import { gatilho_do_estilo } from './catalogo_modelos'
-import { computar_seed_cena } from './enredo'
-import { listar_personagens } from './personagens'
-import type { Projeto } from './projetos'
+import { gatilho_do_estilo } from '../modelos/catalogo_modelos'
+import { computar_seed_cena } from '../roteiro/enredo'
+import { listar_personagens } from '../personagens/personagens'
+import type { Projeto } from '../projetos/projetos'
 
 export interface CenaPrompt {
   projeto_id: string

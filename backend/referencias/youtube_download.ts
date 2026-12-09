@@ -10,9 +10,9 @@
 import { spawn } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
-import { ErroOperacional } from './erros'
-import type { CaminhosDownload } from './instalar_download'
-import type { FilhoProcesso, FuncaoSpawn } from './servico_tts'
+import { ErroOperacional } from '../nucleo/erros'
+import type { CaminhosDownload } from '../ferramentas/instalar_download'
+import type { FilhoProcesso, FuncaoSpawn } from '../voz/servico_tts'
 
 export const MSG_URL_INVALIDA = 'Use o link de um canal ou de um vídeo do YouTube.'
 export const MSG_RECUSA = 'O YouTube recusou o download. Tente mais tarde ou envie o arquivo do vídeo.'

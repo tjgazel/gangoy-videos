@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { CATALOGO, pasta_modelo, type ModeloCatalogo } from '../backend/modulos/catalogo_modelos'
-import { VISUAIS, listar_visuais } from '../backend/modulos/visuais'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
+import { CATALOGO, pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { VISUAIS, listar_visuais } from '../../../backend/modelos/visuais'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],

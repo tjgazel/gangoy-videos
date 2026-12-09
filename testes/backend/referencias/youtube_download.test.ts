@@ -12,10 +12,10 @@ import {
   traduzir_erro_ytdlp,
   MSG_RECUSA,
   MSG_INDISPONIVEL,
-} from '../backend/modulos/youtube_download'
-import { caminhos_download } from '../backend/modulos/instalar_download'
-import type { FilhoProcesso, FuncaoSpawn } from '../backend/modulos/servico_tts'
-import { ErroOperacional } from '../backend/modulos/erros'
+} from '../../../backend/referencias/youtube_download'
+import { caminhos_download } from '../../../backend/ferramentas/instalar_download'
+import type { FilhoProcesso, FuncaoSpawn } from '../../../backend/voz/servico_tts'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 
 interface Resposta { stdout?: string; stderr?: string; codigo?: number }
 interface Chamada { binario: string; args: string[]; env?: NodeJS.ProcessEnv }

@@ -1,15 +1,15 @@
 // Tradução de um campo de prompt (visual/movimento) entre português e inglês, como job do Ollama.
 // Lê o lado de origem gravado, traduz com o modelo do projeto e grava o lado de destino e o `sinc_*` do par.
 import type { DatabaseSync } from 'node:sqlite'
-import type { ManipuladorJob } from './ciclo_job'
-import type { ExecutorJobs } from './executor_jobs'
-import type { Job } from './fila_jobs'
-import { ErroOperacional } from './erros'
-import type { FuncaoChatOllama } from './enredo'
+import type { ManipuladorJob } from '../fila/ciclo_job'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { Job } from '../fila/fila_jobs'
+import { ErroOperacional } from '../nucleo/erros'
+import type { FuncaoChatOllama } from '../roteiro/enredo'
 import { traduzir } from './ingles'
 import { hash_par } from './pares_traducao'
-import { obter_projeto } from './projetos'
-import { listar_personagens } from './personagens'
+import { obter_projeto } from '../projetos/projetos'
+import { listar_personagens } from '../personagens/personagens'
 
 export type AlvoTraducao = 'cena' | 'personagem'
 export type CampoTraducao = 'visual' | 'movimento'

@@ -1,4 +1,4 @@
-// endurecer-app · 1.2 a 1.6 · Nenhum caminho ou porta fora de `backend/config.ts` (D8).
+// endurecer-app · 1.2 a 1.6 · Nenhum caminho ou porta fora de `backend/nucleo/config.ts` (D8).
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -23,11 +23,11 @@ function sem_comentarios(texto: string): string {
 
 const ARQUIVOS = listar_ts('backend')
   .map((a) => a.split(path.sep).join('/'))
-  .filter((a) => a !== 'backend/config.ts')
+  .filter((a) => a !== 'backend/nucleo/config.ts')
 
 describe('literais de configuração', () => {
   it('varre ao menos os módulos do backend', () => {
-    expect(ARQUIVOS).toContain('backend/servidor.ts')
+    expect(ARQUIVOS).toContain('backend/nucleo/servidor.ts')
     expect(ARQUIVOS.length).toBeGreaterThan(20)
   })
 

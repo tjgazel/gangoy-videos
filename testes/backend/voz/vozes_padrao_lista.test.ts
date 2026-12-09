@@ -1,6 +1,6 @@
 // vozes-padrao · 1.1 · Lista das 14 vozes padrão (spec voz-local-voxcpm "Vozes padrão").
 import { describe, expect, it } from 'vitest'
-import { VOZES_PADRAO, e_voz_padrao, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
+import { VOZES_PADRAO, e_voz_padrao, id_voz_padrao } from '../../../compartilhado/contratos/vozes_padrao'
 
 describe('lista de vozes padrão', () => {
   it('tem 4 de criança, 4 de adulto, 4 de idoso e 2 narradores, metade de cada gênero', () => {

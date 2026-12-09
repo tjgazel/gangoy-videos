@@ -9,8 +9,8 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
-import { criar_servidor } from '../backend/servidor'
-import { abrir_banco, obter_config } from '../backend/banco'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
+import { abrir_banco, obter_config } from '../../../backend/nucleo/banco'
 
 let dir_temp: string
 let arquivo_banco: string

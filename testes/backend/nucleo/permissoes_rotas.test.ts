@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor } from '../backend/servidor'
-import type { ProbesFerramentas } from '../backend/modulos/ferramentas'
-import type { DepsPermissoes } from '../backend/modulos/permissoes'
+import { criar_servidor } from '../../../backend/nucleo/servidor'
+import type { ProbesFerramentas } from '../../../backend/ferramentas/ferramentas'
+import type { DepsPermissoes } from '../../../backend/nucleo/permissoes'
 
 let dir: string
 let ws: string

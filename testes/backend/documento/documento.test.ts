@@ -1,6 +1,6 @@
 // episodios-e-documento · 3.1 · Extração e divisão do texto do documento (D5 e D6).
 import { describe, expect, it } from 'vitest'
-import { ErroOperacional } from '../backend/modulos/erros'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 import {
   dividir_em_blocos,
   dividir_em_partes,
@@ -10,7 +10,7 @@ import {
   normalizar,
   recortar,
   resolver_intervalo,
-} from '../backend/modulos/documento'
+} from '../../../backend/documento/documento'
 
 const bytes = (s: string) => new TextEncoder().encode(s)
 

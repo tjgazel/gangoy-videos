@@ -9,8 +9,8 @@
 // GANGOY_VOZ_LOCAL_SITE e o script a põe no sys.path antes de importar o voxcpm.
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { config_padrao } from '../config'
-import { ErroOperacional } from './erros'
+import { config_padrao } from '../nucleo/config'
+import { ErroOperacional } from '../nucleo/erros'
 import type { FilhoProcesso, FuncaoSpawn } from './servico_tts'
 
 export const OCIOSO_MS = 10 * 60 * 1000

@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { aplicar_migracoes } from '../backend/banco'
+import { aplicar_migracoes } from '../../../backend/nucleo/banco'
 
-const RAIZ_TMP = path.join(__dirname, '.tmp')
-const MIGRATIONS = path.join(__dirname, '..', 'banco', 'migrations')
+const RAIZ_TMP = path.join(__dirname, '..', '..', '.tmp')
+const MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
 let dir: string
 let dir_mig: string
 let banco: DatabaseSync

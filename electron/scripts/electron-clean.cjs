@@ -1,6 +1,6 @@
 // Runner do electron-vite (dev/preview) — cross-platform, sem caminhos absolutos.
 //
-// Uso:  node scripts/electron-clean.cjs electron-vite dev|preview
+// Uso:  node electron/scripts/electron-clean.cjs electron-vite dev|preview
 //
 // O que ele faz:
 //   1) Define NO_SANDBOX=1 (se ainda não definido). Por quê: na sandbox do Windows,
@@ -16,7 +16,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
-const root = path.join(__dirname, '..')
+const root = path.join(__dirname, '..', '..')
 
 if (process.env.NO_SANDBOX === undefined || process.env.NO_SANDBOX === '') {
   process.env.NO_SANDBOX = '1'
@@ -32,7 +32,7 @@ if (manual && !fs.existsSync(manual)) {
 
 const [cmd] = process.argv.slice(2)
 if (cmd !== 'electron-vite') {
-  console.error('uso: node scripts/electron-clean.cjs electron-vite dev|preview')
+  console.error('uso: node electron/scripts/electron-clean.cjs electron-vite dev|preview')
   process.exit(1)
 }
 

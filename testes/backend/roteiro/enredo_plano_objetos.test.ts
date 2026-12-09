@@ -1,10 +1,10 @@
 // roteiro-e-objetos · 1.2 · Objetos e cenários no plano (spec enredo-cenas, "Elenco completo no plano"
 // e "Contato com objetos e seres vivos"). Banco temporário e Ollama fake.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_plano, montar_prompt_plano, REGRA_OBJETOS } from '../backend/modulos/enredo'
-import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_plano, montar_prompt_plano, REGRA_OBJETOS } from '../../../backend/roteiro/enredo'
+import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

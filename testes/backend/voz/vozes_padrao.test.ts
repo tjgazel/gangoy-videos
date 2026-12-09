@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { banco_temporario, type BancoTemporario } from './auxiliar_enredo'
-import { obter_config } from '../backend/banco'
-import { criar_vozes_locais, CHAVE_VOZES_PADRAO_SEMEADAS, type VozesLocais } from '../backend/modulos/vozes_locais'
-import { VOZES_PADRAO, type VozPadrao } from '../compartilhado/contratos/vozes_padrao'
+import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { obter_config } from '../../../backend/nucleo/banco'
+import { criar_vozes_locais, CHAVE_VOZES_PADRAO_SEMEADAS, type VozesLocais } from '../../../backend/voz/vozes_locais'
+import { VOZES_PADRAO, type VozPadrao } from '../../../compartilhado/contratos/vozes_padrao'
 
 let tmp: BancoTemporario
 let vozes: VozesLocais

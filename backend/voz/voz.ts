@@ -11,7 +11,7 @@
 // Tipos estruturais próprios (o campo `voz` ainda não existe em `personagens`).
 
 import { e_narrador_padrao } from '../../compartilhado/contratos/vozes_padrao'
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 
 export type ModoVoz = 'narrado' | 'personagens'
 

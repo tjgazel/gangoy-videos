@@ -1,12 +1,12 @@
 // episodio-editavel · 2.4 · Enfileiramento de imagem e voz de UMA cena, reutilizado pelas rotas de
 // render, de voz e de mídia do episódio. Referências: `imagem:<id>:cena_<n>` e `voz:<id>:cena_<n>`.
 import type { DatabaseSync } from 'node:sqlite'
-import type { ExecutorJobs } from './executor_jobs'
-import type { PrioridadeJob } from './fila_jobs'
-import type { PesosRender } from './catalogo_modelos'
-import type { Projeto } from './projetos'
+import type { ExecutorJobs } from '../fila/executor_jobs'
+import type { PrioridadeJob } from '../fila/fila_jobs'
+import type { PesosRender } from '../modelos/catalogo_modelos'
+import type { Projeto } from '../projetos/projetos'
 import { prompt_da_cena } from './prompt_cena'
-import { assegurar_vozes } from './pendencias_voz'
+import { assegurar_vozes } from '../voz/pendencias_voz'
 
 export type JobEnfileirado = { id: string; referencia: string }
 

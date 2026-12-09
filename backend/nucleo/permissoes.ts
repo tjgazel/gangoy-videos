@@ -6,7 +6,7 @@
 import { existsSync, rmSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import path from 'node:path'
-import { config_padrao } from '../config'
+import { config_padrao } from './config'
 import { ErroOperacional } from './erros'
 
 export type NomeFerramentaSonda = 'ffmpeg' | 'python'

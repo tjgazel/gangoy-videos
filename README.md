@@ -48,7 +48,7 @@ npm run dist
 - **Na interface:** workspace, modelos do Ollama, visual, vozes, ferramentas (Kokoro, ComfyUI, ffmpeg) e demais ajustes do projeto.
 - **Voz na nuvem (opcional):** defina `ELEVENLABS_API_KEY` no ambiente antes de abrir o app. A chave não é gravada no banco nem devolvida pela API; sem ela, o app segue funcionando só com o Kokoro.
 - **Cota e custo do ElevenLabs:** `ELEVENLABS_COTA_CREDITOS` (padrão `10000`), `ELEVENLABS_PRECO_CREDITO_USD` (padrão `0`) e `ELEVENLABS_CAMBIO_BRL` (padrão `1`). O cartão de custo usa esses valores para mostrar créditos, reais e o alerta em 80% da cota.
-- **Variáveis do app:** as principais começam com `GANGOY_` (por exemplo, `GANGOY_WORKSPACE_PADRAO` e `GANGOY_DIR_DADOS`); os padrões ficam em `backend/config.ts`.
+- **Variáveis do app:** as principais começam com `GANGOY_` (por exemplo, `GANGOY_WORKSPACE_PADRAO` e `GANGOY_DIR_DADOS`); os padrões ficam em `backend/nucleo/config.ts`.
 
 A chave do ElevenLabs nunca deve ser colocada no frontend, em log, em mensagem de erro ou no banco.
 
@@ -68,13 +68,13 @@ A chave do ElevenLabs nunca deve ser colocada no frontend, em log, em mensagem d
 
 | Pasta | Conteúdo |
 |---|---|
-| `backend/` | Servidor Express, rotas, módulos de domínio, jobs, banco e configuração |
+| `backend/` | Servidor Express, uma pasta por funcionalidade (`canais/`, `roteiro/`, `voz/`, `midia/`…) e `nucleo/` com servidor, banco, config e segurança |
+| `electron/` | App desktop: `main/`, `preload/`, `api/` (entrada da API), `scripts/` de desenvolvimento e `instalador/` |
 | `frontend/` | Interface Vue 3 + Vuetify (telas, componentes e API do cliente) |
 | `compartilhado/` | Contratos Zod usados pelo backend e pelo frontend |
 | `banco/migrations/` | Migrações SQL do SQLite |
-| `testes/` | Testes do backend, das rotas, das migrações e da interface |
+| `testes/` | Testes (`backend/` espelha as pastas do servidor, `electron/`, `e2e/`) e da interface |
 | `openspec/` | Especificações e changes no fluxo OpenSpec do projeto |
-| `scripts/` | Scripts de desenvolvimento e empacotamento |
 
 O código, os nomes de arquivos e os identificadores seguem o português, sem acento nos identificadores.
 

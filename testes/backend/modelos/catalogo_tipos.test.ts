@@ -12,7 +12,7 @@ import {
   instalar_modelo,
   pasta_modelo,
   type ModeloCatalogo,
-} from '../backend/modulos/catalogo_modelos'
+} from '../../../backend/modelos/catalogo_modelos'
 
 const CONTEUDO = Buffer.alloc(20 * 1024, 5)
 let servidor: http.Server

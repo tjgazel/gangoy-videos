@@ -19,7 +19,7 @@ CREATE TABLE canal_referencias (
 );
 
 -- Projetos antigos são apagados (não têm canal). As migrations rodam com as chaves estrangeiras
--- desligadas (backend/banco.ts), então o ON DELETE CASCADE não age: os filhos saem explicitamente.
+-- desligadas (backend/nucleo/banco.ts), então o ON DELETE CASCADE não age: os filhos saem explicitamente.
 -- Jobs de projeto (referência com o id do projeto ou `projeto_id`) saem; os de referências ficam.
 DELETE FROM jobs WHERE EXISTS (
   SELECT 1 FROM projetos p WHERE jobs.projeto_id = p.id OR jobs.referencia LIKE '%' || p.id || '%'

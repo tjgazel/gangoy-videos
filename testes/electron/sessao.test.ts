@@ -1,6 +1,6 @@
 // endurecer-app · 4.3 · Token de sessão no processo main (sem importar `electron`).
 import { describe, expect, it, vi } from 'vitest'
-import { gerar_token, token_da_execucao } from '../app/main/sessao'
+import { gerar_token, token_da_execucao } from '../../electron/main/sessao'
 
 describe('gerar_token', () => {
   it('tem_64_hex_e_muda_a_cada_chamada', () => {

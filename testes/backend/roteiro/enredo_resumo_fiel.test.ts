@@ -1,11 +1,11 @@
 // resumo-fiel-documento · 3.2 · D5/D6/D7/D9 · Fase 1 no modo resumo: episódios a partir dos fatos
 // marcados, uma chamada de título e resumo, blocos de fatos `[p. N]` e redistribuição com travados.
 import { afterEach, describe, expect, it } from 'vitest'
-import { gerar_plano, type FuncaoChatOllama } from '../backend/modulos/enredo'
-import { gravar_fatos, listar_fatos } from '../backend/modulos/fatos_documento'
-import { ErroOperacional } from '../backend/modulos/erros'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { gerar_plano, type FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import { gravar_fatos, listar_fatos } from '../../../backend/documento/fatos_documento'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })

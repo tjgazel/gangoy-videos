@@ -3,7 +3,7 @@
 // servidor. Id sem o prefixo é recusado em pt-BR sem chamar nenhum motor.
 // Os tipos de processo filho abaixo são usados pelo motor do VoxCPM2 e pelo transcritor.
 import { separar_provedor } from './voz'
-import { ErroOperacional } from './erros'
+import { ErroOperacional } from '../nucleo/erros'
 import type { ProvedorVoxcpm } from './provedor_voxcpm'
 
 // `gpu` (vozes-gratis 2.4): GPU escolhida pelo agendador.

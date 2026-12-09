@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { criar_relogio_falso, type RelogioFalso } from './apoio/relogio_falso'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { criar_relogio_falso, type RelogioFalso } from '../../apoio/relogio_falso'
 
 let dir: string
 let inst: InstanciaServidor

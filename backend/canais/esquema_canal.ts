@@ -1,7 +1,7 @@
 // estudio-base · 1.2 · D5/D6/D8 · Contrato de entrada do canal (criação e edição).
 // Objeto exato: campo desconhecido → rejeição com o nome do campo (400 citando o campo).
 import { z } from 'zod'
-import { validar, type ResultadoValidacao } from './validar'
+import { validar, type ResultadoValidacao } from '../nucleo/validar'
 import { FONTES_TITULOS } from '../../compartilhado/contratos/canal'
 
 const COR_HEX = /^#[0-9A-Fa-f]{6}$/

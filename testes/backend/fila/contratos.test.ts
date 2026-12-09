@@ -7,9 +7,8 @@ import {
   codigos_falha,
   saida_job_esquema,
   validar_saida_job,
-} from '../backend/contratos/esquema_saida_job'
-import { validar_entrada_imagem } from '../backend/contratos/esquema_entrada_imagem'
-import type { ResultadoValidacao } from '../backend/contratos/validar'
+} from '../../../backend/fila/esquema_saida_job'
+import type { ResultadoValidacao } from '../../../backend/nucleo/validar'
 
 // Campos citados nos problemas de uma rejeição (vazio quando validou).
 function campos(r: ResultadoValidacao<unknown>): string[] {
@@ -86,25 +85,6 @@ describe('F0 T-13 · saída de job (C-11)', () => {
 })
 
 describe('F0 T-13 · exemplo de entrada do F2 (imagem → vídeo)', () => {
-  it('entrada_imagem_valida_e_invalida: aceita a forma certa, rejeita citando o campo', () => {
-    const ok = validar_entrada_imagem({
-      job_id: 'job-001',
-      imagem: 'D:\\GangoyVideosWorkspace\\img\\entrada.png',
-      saida: 'D:\\GangoyVideosWorkspace\\vid\\saida.mp4',
-      duracao_s: 8,
-    })
-    expect(ok.valido).toBe(true)
-
-    const ruim = validar_entrada_imagem({
-      job_id: 'job-001',
-      imagem: '',
-      saida: 'saida.mp4',
-      duracao_s: -1,
-    })
-    expect(ruim.valido).toBe(false)
-    expect(campos(ruim)).toEqual(expect.arrayContaining(['imagem', 'duracao_s']))
-  })
-
   it('codigos_falha: vocabulário fechado, sem repetidos', () => {
     expect(codigos_falha).toEqual(['gpu_sem_memoria', 'ferramenta_ausente', 'processo_caiu', 'invalido'])
     expect(new Set(codigos_falha).size).toBe(codigos_falha.length)

@@ -4,13 +4,13 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statS
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { abrir_banco, definir_config, obter_config } from '../backend/banco'
-import { ErroOperacional } from '../backend/modulos/erros'
+import { abrir_banco, definir_config, obter_config } from '../../../backend/nucleo/banco'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
 import {
   abrir_workspace,
   mover_workspace,
   validar_workspace_existente,
-} from '../backend/modulos/trocar_workspace'
+} from '../../../backend/sistema/trocar_workspace'
 
 const silencioso = { log: () => {} }
 

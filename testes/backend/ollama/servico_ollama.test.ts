@@ -18,7 +18,7 @@ import {
   escolher_modelo_visao,
   obter_versao,
   type PedidoChatOllama,
-} from '../backend/modulos/servico_ollama'
+} from '../../../backend/ollama/servico_ollama'
 
 const pedidos_chat: Array<Record<string, unknown>> = []
 let servidor: Server | null = null

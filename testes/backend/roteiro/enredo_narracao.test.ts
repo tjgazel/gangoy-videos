@@ -1,10 +1,10 @@
 // documento-por-paginas · 1.9 · D11: o servidor confere se o trecho do bloco foi narrado por inteiro
 // (spec documento-historia, "Narração completa do trecho"). Banco temporário real e Ollama fake.
 import { afterEach, describe, expect, it } from 'vitest'
-import { frases_faltando, gerar_cenas_episodio, gerar_plano } from '../backend/modulos/enredo'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { frases_faltando, gerar_cenas_episodio, gerar_plano } from '../../../backend/roteiro/enredo'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())

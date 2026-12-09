@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
-import { ErroOperacional } from '../backend/modulos/erros'
-import type { ExecutarFfmpeg, FuncaoSondar } from '../backend/modulos/executar_ffmpeg'
-import { criar_vozes_locais, type VozesLocais } from '../backend/modulos/vozes_locais'
+import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { ErroOperacional } from '../../../backend/nucleo/erros'
+import type { ExecutarFfmpeg, FuncaoSondar } from '../../../backend/nucleo/executar_ffmpeg'
+import { criar_vozes_locais, type VozesLocais } from '../../../backend/voz/vozes_locais'
 
 let tmp: BancoTemporario
 let workspace: string

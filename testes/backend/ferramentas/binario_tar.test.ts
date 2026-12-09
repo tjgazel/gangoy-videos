@@ -1,7 +1,7 @@
 // O tar do PATH pode ser o GNU tar do Git Bash, que lê "D:\..." como host remoto
 // ("Cannot connect to D: resolve failed"). No Windows, a extração usa o bsdtar do System32.
 import { describe, expect, it } from 'vitest'
-import { binario_tar } from '../backend/modulos/instalar_ferramentas'
+import { binario_tar } from '../../../backend/ferramentas/instalar_ferramentas'
 
 describe('binario_tar', () => {
   it('Windows: usa o tar.exe do System32 quando ele existe', () => {

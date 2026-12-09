@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { abrir_banco } from '../backend/banco'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import { canal_padrao } from './apoio/canal_padrao'
+import { abrir_banco } from '../../../backend/nucleo/banco'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -86,7 +86,7 @@ describe('campos de movimento do projeto (API)', () => {
 
 describe('migration 014 sobre projetos existentes', () => {
   it('projetos antigos ganham os defaults e reaplicar não falha', () => {
-    const origem = path.join(__dirname, '..', 'banco', 'migrations')
+    const origem = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
     const dir_mig = path.join(dir, 'migrations')
     mkdirSync(dir_mig)
     for (const nome of readdirSync(origem).filter((n) => n.endsWith('.sql') && n < '014')) {

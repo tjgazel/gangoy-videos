@@ -11,18 +11,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
-import { criar_vozes_locais } from '../backend/modulos/vozes_locais'
-import type { PedidoMotor } from '../backend/modulos/motor_voxcpm'
-import type { FuncaoChatOllama } from '../backend/modulos/enredo'
-import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
+import { criar_vozes_locais } from '../../../backend/voz/vozes_locais'
+import type { PedidoMotor } from '../../../backend/voz/motor_voxcpm'
+import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
+import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import type {
   RespostaListaVozesLocais,
   RespostaPreviaVozLocal,
   RespostaVozLocal,
-} from '../compartilhado/contratos/vozes_locais'
-import { canal_padrao } from './apoio/canal_padrao'
+} from '../../../compartilhado/contratos/vozes_locais'
+import { canal_padrao } from '../../apoio/canal_padrao'
 
 const WAV_FALSO = Buffer.from('RIFF-wav-falso-do-motor')
 

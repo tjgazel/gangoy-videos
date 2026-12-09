@@ -4,7 +4,7 @@
 // registra corpo nem chave em log: erros de cifra viram mensagens fixas em pt-BR.
 // vozes-padrao · 3.2 · A rota de teste do ElevenLabs saiu.
 import type { Express, Request, Response } from 'express'
-import { REGISTRO_PROVEDORES, type ProvedorListado, type RepoProvedores } from '../modulos/provedores'
+import { REGISTRO_PROVEDORES, type ProvedorListado, type RepoProvedores } from './provedores'
 import {
   CONTA_NAO_CONECTADA,
   esquema_salvar_provedor,

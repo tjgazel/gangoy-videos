@@ -7,7 +7,7 @@ import {
   auto_ligar_comfyui,
   type ProbesAutoLigarComfyUI,
   type ResultadoAutoLigarComfyUI,
-} from '../backend/modulos/servico_comfyui'
+} from '../../../backend/comfyui/servico_comfyui'
 
 // Fábrica de probes fake: conta chamadas de iniciar_processo e aguardar_ms
 // para as asserções de "não chamado". aguardar_ms resolve imediato (ms zero).

@@ -4,9 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
-import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import type { PedidoSintese } from '../backend/modulos/servico_tts'
+import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import type { PedidoSintese } from '../../../backend/voz/servico_tts'
 
 const FRASE = 'Olá! Esta é a minha voz para contar a história.'
 const ffmpeg_vedado = async (): Promise<void> => { throw new Error('ffmpeg não deve ser chamado') }

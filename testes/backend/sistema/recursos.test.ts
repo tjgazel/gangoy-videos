@@ -6,9 +6,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Server } from 'node:http'
-import { criar_servidor, fonte_recursos_dev } from '../backend/servidor'
-import { dados_recursos } from '../backend/rotas/recursos'
-import { fonte_sistema, type FonteRecursos, type Gpu } from '../backend/modulos/perfil_recursos'
+import { criar_servidor, fonte_recursos_dev } from '../../../backend/nucleo/servidor'
+import { dados_recursos } from '../../../backend/sistema/rotas_recursos'
+import { fonte_sistema, type FonteRecursos, type Gpu } from '../../../backend/sistema/perfil_recursos'
 
 // Perfil fake de 2 GPUs (especificação: C-13 usa inventário fake injetável):
 // uma com VRAM livre na faixa >= 8 GB e outra na faixa 4–<8 GB — classes distintas.
