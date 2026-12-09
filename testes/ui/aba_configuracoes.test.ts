@@ -48,7 +48,7 @@ const projeto = {
   id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', modelo: 'llama3', estilo: null, resolucao: '720p',
   duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-adulto_f1', checkpoint: 'a.safetensors',
   modo_video: 'ken_burns', modelo_movimento: 'ltx', fallback_ken_burns: false, max_min_episodio: 5,
-  seguir_documento: true, documento_nome: 'historia.pdf', documento_caracteres: 100, documento_paginas_total: 12,
+  modo_documento: 'resumo', nivel_resumo: 'detalhado', documento_nome: 'historia.pdf', documento_caracteres: 100, documento_paginas_total: 12,
   documento_pagina_inicio: 1, documento_pagina_fim: 12, alias: 'p1', enredo: 'x', criado_em: 1, atualizado_em: 1,
 }
 function pacote(id: 'ltx' | 'wan', estado: 'ausente' | 'parcial') {
@@ -163,13 +163,38 @@ describe('aba_configuracoes', () => {
     w.unmount()
   })
 
+  it('mostra o modo do documento e salva a troca de modo e nível', async () => {
+    const { w } = await montar_aba()
+    const modo = w.get('[data-testid="seletor-modo-documento"]')
+    expect((modo.get('input[value="resumo"]').element as unknown as { checked: boolean }).checked).toBe(true)
+    const nivel = w.get('[data-testid="seletor-nivel-resumo"]')
+    expect((nivel.get('input[value="detalhado"]').element as unknown as { checked: boolean }).checked).toBe(true)
+    await nivel.get('input[value="essencial"]').setValue(true)
+    await w.get('[data-testid="btn-salvar-config"]').trigger('click')
+    await flushPromises()
+    expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ modo_documento: 'resumo', nivel_resumo: 'essencial' }))
+
+    await w.get('[data-testid="seletor-modo-documento"] input[value="inspiracao"]').setValue(true)
+    await flushPromises()
+    expect(w.find('[data-testid="seletor-nivel-resumo"]').exists()).toBe(false)
+    await w.get('[data-testid="btn-salvar-config"]').trigger('click')
+    await flushPromises()
+    expect(api.atualizar_projeto).toHaveBeenLastCalledWith('p1', expect.objectContaining({ modo_documento: 'inspiracao' }))
+    w.unmount()
+  })
+
+  it('sem documento não mostra o seletor de modo', async () => {
+    const { w } = await montar_aba({ documento_nome: null, documento_paginas_total: null })
+    expect(w.find('[data-testid="seletor-modo-documento"]').exists()).toBe(false)
+    w.unmount()
+  })
+
   it('o documento é só leitura', async () => {
     const { w } = await montar_aba()
     const leitura = w.get('[data-testid="config-documento"]')
     expect(leitura.text()).toContain('historia.pdf')
     expect(leitura.text()).toContain('12')
     expect(leitura.find('input, textarea').exists()).toBe(false)
-    expect(w.get('[data-testid="config-seguir-documento"]').text()).toContain('Sim')
     expect(w.find('[data-testid="config-minutos"]').exists()).toBe(false)
     w.unmount()
   })

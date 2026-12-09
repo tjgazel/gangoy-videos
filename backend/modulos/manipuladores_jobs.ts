@@ -11,6 +11,7 @@ import { criar_manipulador_traduzir_campo } from './traduzir_campo'
 import { criar_manipulador_traduzir_prompts } from './traduzir_prompts'
 import { criar_manipulador_replanejar_plano } from './replanejar_plano'
 import { criar_manipulador_gerar_cenas_episodio, criar_manipulador_gerar_enredo, type DepsJobEnredo } from './job_enredo'
+import { criar_manipulador_extrair_fatos } from './job_extrair_fatos'
 import { criar_manipulador_render_imagem } from './job_render_imagem'
 import { criar_manipulador_render_video, type DepsVideoKenBurns } from './job_video_ken_burns'
 import { criar_manipulador_render_movimento } from './job_movimento'
@@ -29,7 +30,7 @@ import { criar_manipulador_estudar_video, deps_estudar_video_padrao, type DepsEs
 import { criar_referencias } from './referencias'
 import { criar_ao_concluir_estudo, criar_manipulador_resumir_canal, deps_resumir_canal_padrao } from './job_resumir_canal'
 
-export type NomeJob = 'gerar_enredo' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'exportar' | 'estudar_video' | 'resumir_canal'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'exportar' | 'estudar_video' | 'resumir_canal'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -78,6 +79,8 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
   const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, obter_executor: deps.obter_executor }
   return {
     gerar_enredo: criar_manipulador_gerar_enredo(deps_enredo),
+    // resumo-fiel-documento · 2.3 · Extração dos fatos do recorte (modo resumo).
+    extrair_fatos: criar_manipulador_extrair_fatos({ banco: deps.banco, chat }),
     gerar_cenas_episodio: criar_manipulador_gerar_cenas_episodio(deps_enredo),
     reescrever_cena: criar_manipulador_reescrever_cena({ banco: deps.banco, chat }),
     memoria_episodio: criar_manipulador_memoria_episodio({ banco: deps.banco, chat }),

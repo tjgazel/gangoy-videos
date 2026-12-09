@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { nextTick } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { criar_vuetify } from '../../frontend/src/vuetify'
 import { corpo_documento } from './montar'
 
@@ -12,6 +12,9 @@ const api = vi.hoisted(() => ({
   aprovar_plano: vi.fn(),
   salvar_plano: vi.fn(),
   replanejar_plano: vi.fn(),
+  listar_fatos: vi.fn(),
+  extrair_fatos: vi.fn(),
+  atualizar_projeto: vi.fn(),
 }))
 vi.mock('../../frontend/src/api', () => api)
 const push = vi.hoisted(() => vi.fn())
@@ -230,6 +233,122 @@ describe('aba_plano', () => {
     expect(alerta.text()).toContain('Ollama fora')
     expect(alerta.text()).toContain('Abra o Ollama.')
     expect(recarregar).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+// resumo-fiel-documento · 4.2 · Fatos do documento na aba Plano (modo resumo).
+describe('aba_plano · modo resumo', () => {
+  const recarregar_lista = vi.fn()
+  const ListaFatosStub = defineComponent({
+    name: 'ListaFatos',
+    props: { projetoId: String },
+    emits: ['alterado', 'nivel'],
+    setup(_p, { expose }) {
+      expose({ recarregar: recarregar_lista })
+      return () => h('div', { 'data-testid': 'lista-fatos-stub' })
+    },
+  })
+  const fato = { id: 'f1', ordem: 1, texto: 'x', pagina: 1, importancia: 'essencial', personagens: [], selecionado: true, episodio: null, travado: false }
+  const resposta = (n: number) => ({
+    nivel: 'equilibrado',
+    fatos: n ? [fato] : [],
+    estimativa: { fatos: n, minutos: n * 2, episodios: n ? 1 : 0, fatos_por_episodio: n },
+  })
+
+  async function montar_resumo(fatos: number, extra: object = {}) {
+    api.listar_episodios.mockReset().mockResolvedValue({ plano_aprovado: false, episodios: [] })
+    api.listar_fatos.mockReset().mockResolvedValue(resposta(fatos))
+    api.extrair_fatos.mockReset().mockResolvedValue({ jobs: [{ id: 'jf', referencia: 'fatos:p1' }] })
+    api.atualizar_projeto.mockReset().mockResolvedValue({})
+    api.gerar_enredo.mockReset().mockResolvedValue({})
+    recarregar_lista.mockReset()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const store = useProjetoAtualStore()
+    store.id = 'p1'
+    store.projeto = { id: 'p1', titulo: 'Lenda', enredo: null, modo_documento: 'resumo', documento_nome: 'livro.pdf', ...extra } as never
+    const recarregar = vi.spyOn(store, 'recarregar').mockResolvedValue()
+    const fila = useFilaStore()
+    const wrapper = mount(AbaPlano, {
+      global: { plugins: [criar_vuetify(), pinia], stubs: { ListaFatos: ListaFatosStub, lista_fatos: ListaFatosStub } },
+    })
+    await flushPromises()
+    return { wrapper, recarregar, fila, store }
+  }
+
+  it('sem fatos: mostra Extrair fatos, chama a API e acompanha o job até recarregar a lista', async () => {
+    const { wrapper, fila } = await montar_resumo(0)
+    expect(wrapper.find('[data-testid="btn-gerar-enredo"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="lista-fatos-stub"]').exists()).toBe(false)
+    await wrapper.find('[data-testid="btn-extrair-fatos"]').trigger('click')
+    await flushPromises()
+    expect(api.extrair_fatos).toHaveBeenCalledWith('p1')
+    fila.jobs = [job('executando', { id: 'jf', nome: 'extrair_fatos', referencia: 'fatos:p1', progresso: 30 }) as never]
+    await nextTick()
+    expect(wrapper.find('[data-testid="progresso-percentual"]').text()).toContain('30')
+    api.listar_fatos.mockResolvedValue(resposta(1))
+    fila.jobs = [job('concluido', { id: 'jf', nome: 'extrair_fatos', referencia: 'fatos:p1', progresso: 100 }) as never]
+    await flushPromises()
+    expect(api.listar_fatos).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="lista-fatos-stub"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('com fatos: mostra a lista e Gerar episódios habilitado, que gera o plano', async () => {
+    const { wrapper } = await montar_resumo(1)
+    expect(wrapper.find('[data-testid="lista-fatos-stub"]').exists()).toBe(true)
+    const btn = wrapper.find('[data-testid="btn-gerar-episodios"]')
+    expect(btn.attributes('disabled')).toBeUndefined()
+    await btn.trigger('click')
+    await flushPromises()
+    expect(api.gerar_enredo).toHaveBeenCalledWith('p1')
+    wrapper.unmount()
+  })
+
+  it('Gerar episódios desabilitado sem fatos marcados', async () => {
+    const { wrapper } = await montar_resumo(1)
+    wrapper.findComponent(ListaFatosStub).vm.$emit('alterado', { ...resposta(1), estimativa: { fatos: 0, minutos: 0, episodios: 0, fatos_por_episodio: 0 } })
+    await nextTick()
+    expect(wrapper.find('[data-testid="btn-gerar-episodios"]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('Extrair de novo pede confirmação antes de chamar a API', async () => {
+    const { wrapper } = await montar_resumo(1)
+    await wrapper.find('[data-testid="btn-extrair-de-novo"]').trigger('click')
+    await flushPromises()
+    expect(api.extrair_fatos).not.toHaveBeenCalled()
+    const corpo = corpo_documento()
+    expect(corpo.textContent).toContain('Os fatos não usados em episódios serão substituídos.')
+    ;(corpo.querySelector('[data-testid="confirmar-extrair-de-novo"]') as unknown as { click(): void }).click()
+    await flushPromises()
+    expect(api.extrair_fatos).toHaveBeenCalledWith('p1')
+    wrapper.unmount()
+  })
+
+  it('trocar o nível salva nivel_resumo e recarrega a lista', async () => {
+    const { wrapper } = await montar_resumo(1)
+    wrapper.findComponent(ListaFatosStub).vm.$emit('nivel', 'detalhado')
+    await flushPromises()
+    expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', { nivel_resumo: 'detalhado' })
+    expect(recarregar_lista).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('modo integral mantém o fluxo antigo', async () => {
+    const { wrapper } = await montar_resumo(1, { modo_documento: 'integral' })
+    expect(wrapper.find('[data-testid="btn-gerar-enredo"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="btn-extrair-fatos"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="lista-fatos-stub"]').exists()).toBe(false)
+    expect(api.listar_fatos).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('modo resumo sem documento mantém o fluxo antigo', async () => {
+    const { wrapper } = await montar_resumo(1, { documento_nome: null })
+    expect(wrapper.find('[data-testid="btn-gerar-enredo"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="lista-fatos-stub"]').exists()).toBe(false)
     wrapper.unmount()
   })
 })

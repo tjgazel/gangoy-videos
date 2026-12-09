@@ -16,11 +16,16 @@ import { assegurar_voz_narrador_livre } from './personagens'
 export type ProjetoEntrada = Omit<ProjetoCriacao, 'modo_video' | 'modelo_movimento' | 'fallback_ken_burns'> &
   Partial<Pick<ProjetoCriacao, 'modo_video' | 'modelo_movimento' | 'fallback_ken_burns'>>
 
-export interface Projeto extends Omit<ProjetoCriacao, 'max_min_episodio' | 'seguir_documento' | 'visual'> {
+// resumo-fiel-documento · 1.2 · D1 · valores aceitos (o contrato Zod valida a entrada).
+export type ModoDocumento = 'integral' | 'resumo' | 'inspiracao'
+export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'
+
+export interface Projeto extends Omit<ProjetoCriacao, 'max_min_episodio' | 'modo_documento' | 'nivel_resumo' | 'visual'> {
   // projeto-visual · 1.2 · id do visual aplicado; null ou 'personalizado' = ajustado à mão.
   visual: string | null
   max_min_episodio: number
-  seguir_documento: boolean
+  modo_documento: ModoDocumento
+  nivel_resumo: NivelResumo
   documento_nome: string | null
   documento_caracteres: number
   // documento-por-paginas · 1.5 · intervalo e total de páginas; nulos sem documento.
@@ -85,8 +90,9 @@ function mapear(linha: Record<string, unknown>): Projeto {
     max_min_episodio: (linha.max_min_episodio ?? 5) as number,
     documento_nome: (linha.documento_nome ?? null) as string | null,
     documento_caracteres: (linha.documento_caracteres ?? 0) as number,
-    // documento-por-paginas · 1.5 · coluna da migration 020 (DEFAULT 1); booleano na leitura.
-    seguir_documento: (linha.seguir_documento ?? 1) === 1,
+    // resumo-fiel-documento · 1.2 · colunas da migration 040 (`seguir_documento` fica no banco, sem uso).
+    modo_documento: (linha.modo_documento ?? 'resumo') as ModoDocumento,
+    nivel_resumo: (linha.nivel_resumo ?? 'equilibrado') as NivelResumo,
     documento_paginas_total: (linha.documento_paginas_total ?? null) as number | null,
     documento_pagina_inicio: (linha.documento_pagina_inicio ?? null) as number | null,
     documento_pagina_fim: (linha.documento_pagina_fim ?? null) as number | null,
@@ -117,8 +123,8 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
   banco.prepare(`
     INSERT INTO projetos
       (id, titulo, descricao, modelo, estilo, resolucao, duracao_cena_s, num_cenas,
-       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, seguir_documento, visual, criado_em, atualizado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, criado_em, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     dados.titulo,
@@ -136,7 +142,8 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
     campos ? campos.modelo_movimento : (dados.modelo_movimento ?? 'ltx'),
     (dados.fallback_ken_burns ?? true) ? 1 : 0,
     dados.max_min_episodio ?? 5,
-    (dados.seguir_documento ?? true) ? 1 : 0,
+    dados.modo_documento ?? 'resumo',
+    dados.nivel_resumo ?? 'equilibrado',
     visual,
     agora,
     agora,
@@ -189,7 +196,7 @@ export function atualizar_projeto(
       resolucao = ?, duracao_cena_s = ?, num_cenas = ?,
       modo_voz = ?, voz_narrador = ?, checkpoint = ?, modo_video = ?,
       modelo_movimento = ?, fallback_ken_burns = ?, max_min_episodio = ?,
-      seguir_documento = ?, visual = ?, atualizado_em = ?
+      modo_documento = ?, nivel_resumo = ?, visual = ?, atualizado_em = ?
     WHERE id = ?
   `).run(
     dados.titulo,
@@ -207,7 +214,8 @@ export function atualizar_projeto(
     modelo_movimento,
     (dados.fallback_ken_burns ?? existente.fallback_ken_burns) ? 1 : 0,
     dados.max_min_episodio ?? existente.max_min_episodio,
-    (dados.seguir_documento ?? existente.seguir_documento) ? 1 : 0,
+    dados.modo_documento ?? existente.modo_documento,
+    dados.nivel_resumo ?? existente.nivel_resumo,
     visual,
     agora,
     id,

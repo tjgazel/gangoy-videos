@@ -23,7 +23,7 @@ function projeto_com_paginas(n: number, tamanho: number, max_min: number): strin
   const ins = tmp.banco.prepare('INSERT INTO documento_paginas (projeto_id, numero, rotulo, texto) VALUES (?, ?, ?, ?)')
   for (let k = 1; k <= n; k++) ins.run(id, k, null, paragrafo(k, tamanho))
   tmp.banco
-    .prepare('UPDATE projetos SET documento_historia = ?, documento_pagina_inicio = 1, documento_pagina_fim = ?, max_min_episodio = ? WHERE id = ?')
+    .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 1, documento_pagina_fim = ?, max_min_episodio = ? WHERE id = ?')
     .run('documento', n, max_min, id)
   return id
 }

@@ -169,12 +169,12 @@ describe('novo_projeto', () => {
 
   it('PDF com intervalo e modo', async () => {
     const arquivo = new File(['%PDF'], 'livro.pdf', { type: 'application/pdf' })
-    extra.ideia = { documento: arquivo, pagina_inicio: '5', pagina_fim: '52', seguir_documento: false }
+    extra.ideia = { documento: arquivo, pagina_inicio: '5', pagina_fim: '52', modo_documento: 'resumo', nivel_resumo: 'detalhado' }
     api.enviar_documento.mockResolvedValue({ nome: 'livro.pdf', caracteres: 10 })
     const { wrapper, push } = await abrir()
     await preencher_e_criar(wrapper)
 
-    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ seguir_documento: false })
+    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ modo_documento: 'resumo', nivel_resumo: 'detalhado' })
     expect(api.enviar_documento).toHaveBeenCalledWith('p9', arquivo, { pagina_inicio: '5', pagina_fim: '52' })
     expect(push).toHaveBeenCalledWith('/projetos/p9/roteiro')
     wrapper.unmount()

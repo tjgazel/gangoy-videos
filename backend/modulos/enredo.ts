@@ -24,6 +24,12 @@ import { limpar_rubrica } from './fala'
 import { memoria_ate } from './memoria_episodio'
 import { par_desatualizado, hash_par } from './pares_traducao'
 import { garantir_ingles } from './ingles'
+import {
+  listar_fatos, estimar, dividir_fatos_em_episodios, texto_das_paginas, paginas_dos_fatos, ultimo_episodio_com_cenas,
+  redistribuir_fatos, type Fato,
+} from './fatos_documento'
+import { planejar_episodios_dos_fatos } from './plano_fatos'
+import { termos_sem_fonte } from './conferencia_invertida'
 
 // DT-6: função injetável — em testes, troca-se a implementação sem tocar no módulo.
 // projetos-e-cast · D-7 · `signal` do job: cancelar aborta a chamada ao Ollama.
@@ -245,7 +251,7 @@ type GeneroPersonagem = 'feminino' | 'masculino' | null
 
 // projetos-e-cast · D-5 · Comparação de nomes: trim, sem diferenciar maiúsculas.
 // roteiro-e-objetos · 1.4: sem diferenciar maiúsculas nem acentos (modelos locais escrevem "Leo" por "Léo").
-function chave_nome(nome: string): string {
+export function chave_nome(nome: string): string {
   return nome.trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
@@ -793,7 +799,7 @@ const REGRA_ELENCO_PLANO =
 
 // Lote do documento: só os personagens NOVOS (spec documento-historia). Repetir o elenco inteiro a
 // cada lote fazia a resposta crescer até ser cortada pelo limite de contexto.
-const REGRA_ELENCO_LOTE =
+export const REGRA_ELENCO_LOTE =
   '"personagens" lista só os personagens que aparecem pela primeira vez nos trechos deste lote e que não estão em "Personagens conhecidos" (lista vazia se não houver nenhum novo), ' +
   'cada um com "descricao_visual" (descrição física curta, em português), "descricao_visual_en" (a mesma descrição em inglês), "genero" ("feminino", "masculino" ou null) e "faixa_etaria" ("crianca", "adulto" ou "idoso"). ' +
   REGRA_APARENCIA
@@ -881,7 +887,7 @@ export function montar_prompt_lote_documento(
   return linhas.join('\n')
 }
 
-function ler_documento_historia(banco: DatabaseSync, projeto_id: string): string | null {
+export function ler_documento_historia(banco: DatabaseSync, projeto_id: string): string | null {
   const linha = banco.prepare('SELECT documento_historia FROM projetos WHERE id = ?').get(projeto_id) as
     | { documento_historia?: string | null }
     | undefined
@@ -890,7 +896,7 @@ function ler_documento_historia(banco: DatabaseSync, projeto_id: string): string
 }
 
 // documento-por-paginas · D6: páginas do intervalo do projeto; sem páginas gravadas, uma só com o texto.
-function ler_paginas_do_recorte(banco: DatabaseSync, projeto_id: string, documento: string): PaginaDocumento[] {
+export function ler_paginas_do_recorte(banco: DatabaseSync, projeto_id: string, documento: string): PaginaDocumento[] {
   const intervalo = banco
     .prepare('SELECT documento_pagina_inicio AS inicio, documento_pagina_fim AS fim FROM projetos WHERE id = ?')
     .get(projeto_id) as { inicio: number | null; fim: number | null } | undefined
@@ -970,6 +976,82 @@ async function ler_documento_em_lotes(
   return { resumo, personagens: devolvidos, episodios }
 }
 
+// resumo-fiel-documento · 3.2 · D5/D6/D7/D9 · Modo resumo: divide os fatos marcados depois do último
+// travado, pede título e resumo de cada episódio e grava blocos de fatos `[p. N]`, páginas e texto_fonte.
+// Episódios com cenas (até k), as cenas, o enredo e a aprovação do plano só mudam quando k = 0.
+async function gerar_plano_resumo(
+  banco: DatabaseSync,
+  projeto: Projeto,
+  documento: string,
+  todas_fichas: Personagem[],
+  chat: FuncaoChatOllama,
+  deps: DepsEnredo,
+): Promise<ResultadoPlano> {
+  const projeto_id = projeto.id
+  const personagens = so_personagens(todas_fichas)
+  const k = ultimo_episodio_com_cenas(banco, projeto_id)
+  const fatos = listar_fatos(banco, projeto_id)
+  const limite = fatos.filter((f) => f.travado).reduce((m, f) => Math.max(m, f.ordem), 0)
+  const a_distribuir = fatos.filter((f) => f.selecionado && !f.travado && f.ordem > limite)
+  if (a_distribuir.length === 0) {
+    throw new ErroOperacional(
+      'Não há fatos marcados para gerar os episódios.',
+      'Extraia os fatos na aba Plano e marque pelo menos um.',
+      409,
+    )
+  }
+  const grupos = dividir_fatos_em_episodios(a_distribuir, estimar(banco, projeto_id).fatos_por_episodio)
+  if (k + grupos.length > EPISODIOS_MAXIMO_DOCUMENTO) {
+    throw new ErroOperacional(
+      `Os fatos marcados dariam ${k + grupos.length} episódios, e o máximo é ${EPISODIOS_MAXIMO_DOCUMENTO}.`,
+      'Desmarque fatos ou aumente os minutos por episódio.',
+    )
+  }
+  const linha_do = (f: Fato): string => `[p. ${f.pagina}] ${f.texto}`
+  const novos = grupos.map((blocos, i) => ({ numero: k + i + 1, blocos, fatos: blocos.flat() }))
+  const planejado = await planejar_episodios_dos_fatos(
+    chat, projeto.modelo, { titulo: projeto.titulo, descricao: projeto.descricao }, personagens,
+    novos.map((e) => ({ numero: e.numero, fatos: e.fatos.map(linha_do) })), deps,
+    k > 0 ? (projeto.enredo ?? '') : '',
+  )
+  const plano = planejar_cast(personagens, { personagens: planejado.personagens, cenas: [] })
+  const vozes = ler_vozes_elenco(banco, plano)
+  const paginas = ler_paginas_do_recorte(banco, projeto_id, documento)
+  const por_numero = new Map(planejado.episodios.map((e) => [e.numero, e]))
+
+  abortar_se_cancelado(deps.signal)
+  banco.exec('BEGIN')
+  try {
+    gravar_cast(banco, projeto_id, todas_fichas, plano, vozes, projeto.voz_narrador)
+    if (k === 0) {
+      banco.prepare('DELETE FROM episodios WHERE projeto_id = ?').run(projeto_id)
+      banco.prepare('DELETE FROM cenas WHERE projeto_id = ?').run(projeto_id)
+      banco
+        .prepare('UPDATE projetos SET enredo = ?, num_cenas = 0, atualizado_em = ?, plano_aprovado_em = NULL WHERE id = ?')
+        .run(planejado.enredo, Date.now(), projeto_id)
+    } else {
+      banco.prepare('DELETE FROM episodios WHERE projeto_id = ? AND numero > ?').run(projeto_id, k)
+    }
+    redistribuir_fatos(banco, projeto_id, k, novos.map((e) => ({ numero: e.numero, ids: e.fatos.map((f) => f.id) })))
+    const insert_ep = banco.prepare(
+      'INSERT INTO episodios (projeto_id, numero, titulo, resumo, texto_fonte, blocos, pagina_inicio, pagina_fim) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    )
+    for (const e of novos) {
+      const p = por_numero.get(e.numero)!
+      const intervalo = paginas_dos_fatos(e.fatos)!
+      insert_ep.run(
+        projeto_id, e.numero, p.titulo, p.resumo, texto_das_paginas(paginas, intervalo.inicio, intervalo.fim),
+        JSON.stringify(e.blocos.map((b) => b.map(linha_do).join('\n'))), intervalo.inicio, intervalo.fim,
+      )
+    }
+    banco.exec('COMMIT')
+  } catch (erro) {
+    banco.exec('ROLLBACK')
+    throw erro
+  }
+  return { enredo: k === 0 ? planejado.enredo : (projeto.enredo ?? planejado.enredo), episodios: planejado.episodios }
+}
+
 // Fase 1: chama o Ollama, valida com `esquema_plano` e, numa transação, grava o enredo, substitui
 // os episódios, apaga TODAS as cenas, zera `num_cenas` e sincroniza o cast (só adição, como hoje).
 // Resposta inválida lança ErroOperacional sem alterar nada.
@@ -990,6 +1072,10 @@ export async function gerar_plano(
   const max_min = ler_max_min_episodio(banco, projeto_id)
   // 4.6 · D6: com documento, o servidor divide o texto e o número de episódios é fixo.
   const documento = ler_documento_historia(banco, projeto_id)
+  // resumo-fiel-documento · 3.2 · D5/D6: no modo resumo os episódios saem dos fatos marcados.
+  if (documento !== null && projeto.modo_documento === 'resumo') {
+    return gerar_plano_resumo(banco, projeto, documento, todas_fichas, chat, deps)
+  }
   const partes: ParteDocumento[] | null = documento !== null
     ? dividir_paginas_em_partes(ler_paginas_do_recorte(banco, projeto_id, documento), max_min)
     : null
@@ -1003,7 +1089,7 @@ export async function gerar_plano(
   if (partes !== null) {
     // 1.6 · D7 e D8: leitura do documento em lotes, com o resumo acumulado levado de um lote ao outro.
     const lido = await ler_documento_em_lotes(
-      chat, projeto.modelo, dados_projeto, personagens, partes, projeto.seguir_documento, deps,
+      chat, projeto.modelo, dados_projeto, personagens, partes, projeto.modo_documento !== 'inspiracao', deps,
     )
     enredo_final = lido.resumo
     episodios = lido.episodios
@@ -1152,6 +1238,9 @@ export interface ContextoBloco {
   cenas_escritas?: CenaEscrita[]
   alvo_s: number
   limite_s: number
+  // resumo-fiel-documento · 3.4 · D8: no modo resumo, `texto` traz os fatos do bloco (`[p. N] ...`)
+  // e `fonte` o texto das páginas desses fatos, só para consulta (não é narrado por inteiro).
+  fonte?: string
 }
 
 // Prompt pt-BR da fase 2 por bloco (função pura): enredo, resumo do episódio n, o anterior como
@@ -1220,7 +1309,26 @@ export function montar_prompt_bloco(
       ...bloco.falas_recentes.map((f) => `- ${f.falante}: "${f.texto_fala}"`),
     )
   }
-  if (bloco.com_documento) {
+  if (bloco.com_documento && bloco.fonte !== undefined) {
+    linhas.push(
+      '',
+      `Escreva agora a parte ${bloco.numero} de ${bloco.total} do episódio ${episodio.numero}.`,
+      '=== FATOS DESTA PARTE (página do documento entre colchetes) ===',
+      bloco.texto,
+      '=== FIM DOS FATOS ===',
+      '',
+      'Reconte esses fatos com outras palavras, na ordem em que aparecem, como fala do "narrador" ' +
+        '(diálogos curtos podem ir para o personagem que fala). Cada fato entra em pelo menos uma cena. ' +
+        'Não acrescente nomes, números, datas nem acontecimentos que não estejam no trecho-fonte abaixo.',
+      '',
+      '=== TRECHO-FONTE (só para consulta) ===',
+      bloco.fonte,
+      '=== FIM DO TRECHO-FONTE ===',
+      '',
+      'Não narre o trecho-fonte por inteiro: ele serve só para conferir nomes, números e detalhes e não inventar nada. ' +
+        'Narre apenas os fatos listados acima. Com documento, "texto_fala" vazio não é permitido.',
+    )
+  } else if (bloco.com_documento) {
     // 4.6 · D6: com documento, as cenas saem do trecho do bloco, fiéis ao texto.
     linhas.push(
       '',
@@ -1554,7 +1662,20 @@ export async function gerar_cenas_bloco(
     ? (n > 1 ? ler_falas_recentes(banco, projeto_id, n - 1) : [])
     : ler_falas_recentes(banco, projeto_id, n)
   const faixa = faixa_duracao(projeto.modo_video)
+  // resumo-fiel-documento · 3.4 · D8: no modo resumo o bloco leva o texto das páginas dos seus fatos
+  // como fonte de consulta, e a conferência invertida usa o recorte inteiro.
+  const resumo = projeto.modo_documento === 'resumo' && Boolean(episodio.texto_fonte?.trim())
+  const recorte = resumo
+    ? ler_paginas_do_recorte(banco, projeto_id, ler_documento_historia(banco, projeto_id) ?? episodio.texto_fonte ?? '')
+    : []
+  const paginas_bloco = [...blocos[k - 1].matchAll(/^\[p\. (\d+)\]/gm)].map((m) => Number(m[1]))
+  const fonte_bloco = !resumo
+    ? undefined
+    : paginas_bloco.length > 0
+      ? texto_das_paginas(recorte, Math.min(...paginas_bloco), Math.max(...paginas_bloco))
+      : (episodio.texto_fonte ?? '')
   const prompt = montar_prompt_bloco(projeto, todas_fichas, episodio, anterior, {
+    ...(fonte_bloco !== undefined ? { fonte: fonte_bloco } : {}),
     numero: k,
     total: blocos.length,
     texto: blocos[k - 1],
@@ -1564,18 +1685,27 @@ export async function gerar_cenas_bloco(
     cenas_escritas: k === 1 ? [] : ler_cenas_do_episodio(banco, projeto_id, n),
     alvo_s,
     limite_s,
-  }, teto, projeto.seguir_documento, memoria_ate(banco, projeto_id, n))
+  }, teto, projeto.modo_documento !== 'inspiracao', memoria_ate(banco, projeto_id, n))
   const pedido = pedido_das_fases(projeto.modelo, prompt)
   const rotulo = `bloco ${k} do episódio ${n}`
 
   // 4.7: recusa na validação leva a uma única nova tentativa, com os erros no prompt. Erro de
   // comunicação, tempo ou cancelamento sai direto de `chamar_ollama_json`, sem nova tentativa.
-  // documento-por-paginas · 1.9 · D11: com documento e seguir_documento ligado, o servidor confere se o
+  // documento-por-paginas · 1.9 · D11: com documento no modo integral (resumo-fiel-documento · 1.3), o servidor confere se o
   // trecho foi narrado por inteiro; frase sem fala ou cena sem fala também leva à nova tentativa.
   const trecho = blocos[k - 1]
-  const conferir = projeto.seguir_documento && Boolean(episodio.texto_fonte?.trim())
-  const conferir_narracao = (cenas: EpisodioOllama['cenas']): { frases: string[]; erros: string[] } => {
-    if (!conferir) return { frases: [], erros: [] }
+  const conferir = projeto.modo_documento === 'integral' && Boolean(episodio.texto_fonte?.trim())
+  const texto_recorte = recorte.map((p) => p.texto).join('\n\n')
+  const extras = [...todas_fichas.map((f) => f.nome), projeto.titulo, 'Narrador']
+  const conferir_narracao = (cenas: EpisodioOllama['cenas']): { frases: string[]; termos: string[]; erros: string[] } => {
+    if (resumo) {
+      const termos = termos_sem_fonte(cenas.map((c) => c.texto_fala ?? ''), texto_recorte, extras)
+      const erros = termos.length > 0
+        ? [`termos sem fonte no documento: ${termos.map((t) => `"${t}"`).join(' | ')}. Use só nomes e números que aparecem no trecho-fonte`]
+        : []
+      return { frases: [], termos, erros }
+    }
+    if (!conferir) return { frases: [], termos: [], erros: [] }
     const frases = frases_faltando(trecho, cenas.map((c) => c.texto_fala ?? ''))
     const sem_fala = cenas.filter((c) => !(c.texto_fala ?? '').trim()).length
     const erros: string[] = []
@@ -1584,10 +1714,10 @@ export async function gerar_cenas_bloco(
         '"narrador", em cenas próprias ou nas cenas visuais que as ilustram')
     }
     if (sem_fala > 0) erros.push('nenhuma cena pode ficar com "texto_fala" vazio')
-    return { frases, erros }
+    return { frases, termos: [], erros }
   }
   let validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido, signal), rotulo, teto, limite_s, faixa)
-  let narracao = validacao.valido ? conferir_narracao(validacao.valor.cenas) : { frases: [], erros: [] as string[] }
+  let narracao = validacao.valido ? conferir_narracao(validacao.valor.cenas) : { frases: [], termos: [], erros: [] as string[] }
   if (!validacao.valido || narracao.erros.length > 0) {
     const erros = validacao.valido ? narracao.erros : validacao.erros
     const prompt_novo = `${prompt}
@@ -1618,7 +1748,11 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
     gravar_cast(banco, projeto_id, todas_fichas, plano, vozes, projeto.voz_narrador, fichas_novas)
     if (k === 1) {
       banco.prepare('DELETE FROM cenas WHERE projeto_id = ? AND episodio = ?').run(projeto_id, n)
-      banco.prepare('UPDATE episodios SET frases_faltando = 0 WHERE projeto_id = ? AND numero = ?').run(projeto_id, n)
+      banco.prepare('UPDATE episodios SET frases_faltando = 0, termos_sem_fonte = 0 WHERE projeto_id = ? AND numero = ?').run(projeto_id, n)
+    }
+    if (narracao.termos.length > 0) {
+      banco.prepare('UPDATE episodios SET termos_sem_fonte = termos_sem_fonte + ? WHERE projeto_id = ? AND numero = ?')
+        .run(narracao.termos.length, projeto_id, n)
     }
     if (narracao.frases.length > 0) {
       banco.prepare('UPDATE episodios SET frases_faltando = frases_faltando + ? WHERE projeto_id = ? AND numero = ?')

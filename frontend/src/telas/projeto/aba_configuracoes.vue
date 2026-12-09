@@ -2,7 +2,7 @@
 // Aba Configurações: um formulário só com os campos do projeto e "Salvar" que grava tudo num único
 // PUT. À vista: título, ideia, visual, voz e duração; os campos técnicos ficam em "Avançado"
 // (avancado_configuracoes). Mudar a ideia pede
-// confirmação, porque o plano e as cenas são gerados de novo. Documento: só leitura.
+// confirmação, porque o plano e as cenas são gerados de novo. Documento: só leitura, exceto o modo (e o nível do resumo).
 // Mudar a duração do episódio também pede confirmação quando há documento (a divisão muda).
 import { computed, onMounted, ref, watch } from 'vue'
 import {
@@ -37,6 +37,20 @@ const modo_video = ref<string>('ken_burns')
 const modelo_movimento = ref<string>('ltx')
 const fallback = ref(false)
 const max_min = ref(5)
+type ModoDocumento = Projeto['modo_documento']
+type NivelResumo = Projeto['nivel_resumo']
+const modo_documento = ref<ModoDocumento>('resumo')
+const nivel_resumo = ref<NivelResumo>('equilibrado')
+const MODOS_DOCUMENTO: Array<{ valor: ModoDocumento; rotulo: string }> = [
+  { valor: 'integral', rotulo: 'Integral (narra o trecho inteiro)' },
+  { valor: 'resumo', rotulo: 'Resumo fiel (conta só os fatos relevantes, sem inventar)' },
+  { valor: 'inspiracao', rotulo: 'Inspiração (usa o documento como base e pode adaptar)' },
+]
+const NIVEIS_RESUMO: Array<{ valor: NivelResumo; rotulo: string }> = [
+  { valor: 'essencial', rotulo: 'Essencial' },
+  { valor: 'equilibrado', rotulo: 'Equilibrado' },
+  { valor: 'detalhado', rotulo: 'Detalhado' },
+]
 const DURACOES = [3, 4, 5, 6, 7, 8, 9, 10]
 const aviso_duracao = ref(false)
 
@@ -62,6 +76,8 @@ function preencher(p: Projeto): void {
   modelo_movimento.value = p.modelo_movimento ?? 'ltx'
   fallback.value = p.fallback_ken_burns ?? false
   max_min.value = p.max_min_episodio
+  modo_documento.value = p.modo_documento ?? 'resumo'
+  nivel_resumo.value = p.nivel_resumo ?? 'equilibrado'
 }
 // ...e de novo se o store for recarregado.
 watch(
@@ -131,6 +147,8 @@ async function salvar(regerar: boolean): Promise<void> {
       modelo_movimento: modelo_movimento.value,
       fallback_ken_burns: fallback.value,
       max_min_episodio: max_min.value,
+      modo_documento: modo_documento.value,
+      nivel_resumo: nivel_resumo.value,
     })
     if (atualizado) preencher(atualizado)
     if (regerar) await gerar_enredo(p.id)
@@ -234,7 +252,7 @@ onMounted(async () => {
 
       <v-card flat class="mb-4" data-testid="config-somente-leitura">
         <v-card-text class="text-body-2">
-          <div class="text-subtitle-2 mb-2">Informações do projeto (só leitura)</div>
+          <div class="text-subtitle-2 mb-2">Informações do projeto</div>
           <div data-testid="config-documento">
             Documento: {{ projeto_atual.projeto?.documento_nome ?? 'nenhum' }}
             <span v-if="projeto_atual.projeto?.documento_paginas_total">
@@ -242,9 +260,29 @@ onMounted(async () => {
               de {{ projeto_atual.projeto.documento_paginas_total }}
             </span>
           </div>
-          <div data-testid="config-seguir-documento">
-            Seguir o documento: {{ projeto_atual.projeto?.seguir_documento ? 'Sim' : 'Não' }}
-          </div>
+          <template v-if="tem_documento">
+            <v-radio-group
+              v-model="modo_documento"
+              label="Como usar o documento"
+              color="primary"
+              hide-details
+              class="mt-3"
+              data-testid="seletor-modo-documento"
+            >
+              <v-radio v-for="m in MODOS_DOCUMENTO" :key="m.valor" :value="m.valor" :label="m.rotulo" />
+            </v-radio-group>
+            <v-radio-group
+              v-if="modo_documento === 'resumo'"
+              v-model="nivel_resumo"
+              label="Nível do resumo"
+              color="primary"
+              inline
+              hide-details
+              data-testid="seletor-nivel-resumo"
+            >
+              <v-radio v-for="n in NIVEIS_RESUMO" :key="n.valor" :value="n.valor" :label="n.rotulo" />
+            </v-radio-group>
+          </template>
         </v-card-text>
       </v-card>
 

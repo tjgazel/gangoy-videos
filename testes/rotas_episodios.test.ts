@@ -83,7 +83,7 @@ function job(referencia: string, status: string, mensagem: string | null = null)
     .run(randomUUID(), referencia.endsWith(':final') ? 'gerar_enredo' : 'gerar_cenas_episodio', 'interativo', status, referencia, id, mensagem, relogio)
 }
 
-interface ItemEp { numero: number; titulo: string; resumo: string; cenas: number; duracao_s: number; estado: string; motivo?: string; paginas?: string | null; concluido?: boolean; memoria?: string | null; final?: { existe: boolean; desatualizado: boolean } }
+interface ItemEp { termos_sem_fonte?: number; numero: number; titulo: string; resumo: string; cenas: number; duracao_s: number; estado: string; motivo?: string; paginas?: string | null; concluido?: boolean; memoria?: string | null; final?: { existe: boolean; desatualizado: boolean } }
 
 async function listar(proj = id): Promise<ItemEp[]> {
   const res = await req('GET', `/api/projetos/${proj}/episodios`)
@@ -133,11 +133,17 @@ describe('episodios-e-documento 4.5 — Estado por episódio', () => {
 
   it('projeto sem linhas em episodios vira um episódio 1 com as cenas existentes', async () => {
     cenas(1, 1, 1)
-    expect(await listar()).toEqual([{ numero: 1, titulo: '', resumo: '', cenas: 3, duracao_s: 12, estado: 'pronto', paginas: null, frases_faltando: 0, momentos: [], concluido: false, memoria: null, final: { existe: false, desatualizado: false } }])
+    expect(await listar()).toEqual([{ numero: 1, titulo: '', resumo: '', cenas: 3, duracao_s: 12, estado: 'pronto', paginas: null, frases_faltando: 0, termos_sem_fonte: 0, momentos: [], concluido: false, memoria: null, final: { existe: false, desatualizado: false } }])
   })
 
   it('projeto sem episódios e sem cenas → um episódio 1 pendente', async () => {
-    expect(await listar()).toEqual([{ numero: 1, titulo: '', resumo: '', cenas: 0, duracao_s: 0, estado: 'pendente', paginas: null, frases_faltando: 0, momentos: [], concluido: false, memoria: null, final: { existe: false, desatualizado: false } }])
+    expect(await listar()).toEqual([{ numero: 1, titulo: '', resumo: '', cenas: 0, duracao_s: 0, estado: 'pendente', paginas: null, frases_faltando: 0, termos_sem_fonte: 0, momentos: [], concluido: false, memoria: null, final: { existe: false, desatualizado: false } }])
+  })
+
+  it('resumo-fiel-documento 3.4: a listagem devolve termos_sem_fonte do episódio', async () => {
+    plano('Um', 'Dois')
+    inst.banco.prepare('UPDATE episodios SET termos_sem_fonte = 1 WHERE projeto_id = ? AND numero = 1').run(id)
+    expect((await listar()).map((e) => e.termos_sem_fonte)).toEqual([1, 0])
   })
 
   it('projeto inexistente → 404', async () => {

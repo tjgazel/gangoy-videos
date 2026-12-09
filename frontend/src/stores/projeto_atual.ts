@@ -117,6 +117,16 @@ export const useProjetoAtualStore = defineStore('projeto_atual', {
       }
       return achado
     },
+    // resumo-fiel-documento · 4.2 · Último job da extração de fatos (`fatos:<id>`).
+    job_fatos(state): JobFila | undefined {
+      if (!state.id) return undefined
+      const ref: string = `fatos:${state.id}`
+      let achado: JobFila | undefined
+      for (const job of useFilaStore().jobs) {
+        if (job.referencia === ref) achado = mais_recente(achado, job)
+      }
+      return achado
+    },
     // Último job da exportação final (`export:<id>:final`).
     job_export(state): JobFila | undefined {
       if (!state.id) return undefined

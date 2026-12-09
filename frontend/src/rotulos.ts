@@ -43,6 +43,7 @@ export const STATUS_UI: Record<string, StatusUi> = {
 
 const ROTULOS_JOB: Record<string, string> = {
   gerar_enredo: 'Gerando roteiro',
+  extrair_fatos: 'Extraindo os fatos do documento',
   gerar_cenas_episodio: 'Gerando cenas do episódio',
   reescrever_cena: 'Reescrevendo a cena',
   memoria_episodio: 'Escrevendo a memória do episódio',

@@ -62,8 +62,8 @@ describe('passo_ideia', () => {
   })
 
   describe('documento por páginas', () => {
-    type Completa = Ideia & { documento: File | null; pagina_inicio: string; pagina_fim: string; seguir_documento: boolean }
-    const base: Completa = { titulo: 'Lenda', lore: '', sementes: [], documento: null, pagina_inicio: '', pagina_fim: '', seguir_documento: true }
+    type Completa = Ideia & { documento: File | null; pagina_inicio: string; pagina_fim: string; modo_documento: string; nivel_resumo: string }
+    const base: Completa = { titulo: 'Lenda', lore: '', sementes: [], documento: null, pagina_inicio: '', pagina_fim: '', modo_documento: 'resumo', nivel_resumo: 'equilibrado' }
     const rotulos = Array.from({ length: 60 }, (_, i) => String(i + 1))
     const analise = {
       nome: 'livro.pdf',
@@ -89,10 +89,35 @@ describe('passo_ideia', () => {
       api.analisar_documento.mockResolvedValue(analise)
     })
 
+    it('Modo do documento: Resumo fiel marcado com nível; Integral esconde o nível', async () => {
+      const wrapper = abrir_doc({ documento: new File(['# x'], 'h.md') })
+      await flushPromises()
+      const modo = wrapper.get('[data-testid="seletor-modo-documento"]')
+      expect(modo.text()).toContain('Integral')
+      expect(modo.text()).toContain('Resumo fiel')
+      expect(modo.text()).toContain('Inspiração')
+      expect((modo.get('input[value="resumo"]').element as unknown as { checked: boolean }).checked).toBe(true)
+      const nivel = wrapper.get('[data-testid="seletor-nivel-resumo"]')
+      expect(nivel.text()).toContain('Essencial')
+      expect(nivel.text()).toContain('Detalhado')
+      expect((nivel.get('input[value="equilibrado"]').element as unknown as { checked: boolean }).checked).toBe(true)
+
+      await modo.get('input[value="integral"]').setValue(true)
+      await flushPromises()
+      const lista = wrapper.emitted('update:modelValue') as Completa[][]
+      expect(lista[lista.length - 1][0].modo_documento).toBe('integral')
+      expect(wrapper.find('[data-testid="seletor-nivel-resumo"]').exists()).toBe(false)
+    })
+
+    it('Sem documento não há seletor de modo', () => {
+      const wrapper = abrir_doc({})
+      expect(wrapper.find('[data-testid="seletor-modo-documento"]').exists()).toBe(false)
+    })
+
     it('Campos só com PDF', async () => {
       const wrapper = abrir_doc({ documento: new File(['# x'], 'h.md') })
       await flushPromises()
-      expect(wrapper.find('[data-testid="seguir-documento"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="seletor-modo-documento"]').exists()).toBe(true)
       expect(wrapper.find('[data-testid="campo-pagina-inicio"]').exists()).toBe(false)
       expect(wrapper.find('[data-testid="previa-total"]').exists()).toBe(false)
       expect(api.analisar_documento).not.toHaveBeenCalled()

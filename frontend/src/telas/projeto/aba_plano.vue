@@ -8,14 +8,20 @@ import { mdiRefresh } from '@mdi/js'
 import ProgressoJob from '../../componentes/base/progresso_job.vue'
 import PlanoRoteiro from '../../componentes/projeto/plano_roteiro.vue'
 import DialogoReplanejar from '../../componentes/projeto/dialogo_replanejar.vue'
+import ListaFatos from '../../componentes/projeto/lista_fatos.vue'
 import {
   aprovar_plano,
+  atualizar_projeto,
+  extrair_fatos,
+  listar_fatos,
   gerar_enredo,
   listar_episodios,
   replanejar_plano,
   salvar_plano,
   type EpisodioApi,
+  type NivelResumo,
   type PlanoEdicao,
+  type RespostaFatos,
 } from '../../api'
 import { useProjetoAtualStore } from '../../stores/projeto_atual'
 import { useFilaStore } from '../../stores/fila'
@@ -40,6 +46,12 @@ const erro = computed(() => {
     return {
       mensagem: job.value.mensagem ?? 'Falha ao gerar o enredo.',
       sugestao: job.value.sugestao ?? sugestao_padrao,
+    }
+  }
+  if (modo_resumo.value && job_fatos.value?.status === 'erro') {
+    return {
+      mensagem: job_fatos.value.mensagem ?? 'Falha ao extrair os fatos do documento.',
+      sugestao: job_fatos.value.sugestao ?? sugestao_padrao,
     }
   }
   return null
@@ -227,6 +239,88 @@ function confirmar_gerar_plano(): void {
   void gerar(texto || undefined)
 }
 
+// resumo-fiel-documento · 4.2 · Modo resumo com documento: antes de gerar o plano, a IA extrai os fatos
+// (job `fatos:<id>`), o usuário escolhe quais entram e "Gerar episódios" usa o mesmo fluxo do plano.
+const modo_resumo = computed(
+  () => !!projeto_atual.projeto?.documento_nome && projeto_atual.projeto?.modo_documento === 'resumo',
+)
+const fatos = ref<RespostaFatos | null>(null)
+const tem_fatos = computed(() => (fatos.value?.fatos.length ?? 0) > 0)
+const lista_ref = ref<InstanceType<typeof ListaFatos> | null>(null)
+const job_fatos = computed(() => projeto_atual.job_fatos)
+const enviando_extracao = ref(false)
+const extraindo = computed(
+  () =>
+    enviando_extracao.value || job_fatos.value?.status === 'pendente' || job_fatos.value?.status === 'executando',
+)
+const pode_gerar_episodios = computed(
+  () => (fatos.value?.estimativa.fatos ?? 0) >= 1 && !gerando.value && !extraindo.value,
+)
+const dialogo_extrair = ref(false)
+
+async function carregar_fatos(): Promise<void> {
+  const id = projeto_atual.projeto?.id
+  if (!id || !modo_resumo.value) return
+  try {
+    const r = await listar_fatos(id)
+    if (projeto_atual.projeto?.id === id) fatos.value = r
+  } catch {
+    // sem fatos: a tela oferece extrair
+  }
+}
+onMounted(carregar_fatos)
+watch(modo_resumo, (ativo) => {
+  if (ativo) void carregar_fatos()
+})
+
+// Extração concluída: recarrega a contagem e a lista.
+watch(
+  () => job_fatos.value?.status,
+  async (status, anterior) => {
+    if (status !== 'concluido' || anterior === 'concluido') return
+    await carregar_fatos()
+    await lista_ref.value?.recarregar()
+  },
+)
+
+async function extrair(): Promise<void> {
+  const id = projeto_atual.projeto?.id
+  if (!id) return
+  dialogo_extrair.value = false
+  erro_envio.value = null
+  enviando_extracao.value = true
+  try {
+    await extrair_fatos(id)
+  } catch (e: unknown) {
+    registrar_erro(e, 'Falha ao extrair os fatos do documento.')
+  } finally {
+    enviando_extracao.value = false
+  }
+}
+
+function cancelar_extracao(): void {
+  if (!job_fatos.value) return
+  fila.cancelar(job_fatos.value.id).catch((e: unknown) => {
+    erro_envio.value = {
+      mensagem: e instanceof Error ? e.message : 'Não foi possível cancelar a extração.',
+      sugestao: null,
+    }
+  })
+}
+
+// Trocar o nível salva `nivel_resumo` (o servidor remarca os fatos) e recarrega a lista.
+async function trocar_nivel(nivel: NivelResumo): Promise<void> {
+  const id = projeto_atual.projeto?.id
+  if (!id) return
+  erro_envio.value = null
+  try {
+    await atualizar_projeto(id, { nivel_resumo: nivel })
+    await Promise.all([carregar_fatos(), lista_ref.value?.recarregar()])
+  } catch (e: unknown) {
+    registrar_erro(e, 'Falha ao trocar o nível do resumo.')
+  }
+}
+
 async function gerar(instrucao_ia?: string): Promise<void> {
   const id = projeto_atual.projeto?.id
   if (!id) return
@@ -259,7 +353,49 @@ async function gerar(instrucao_ia?: string): Promise<void> {
 
     <progresso-job v-if="gerando && job" :job="job" class="mb-4" @cancelar="cancelar" />
 
-    <div class="d-flex justify-space-between align-center ga-3 flex-wrap mb-4">
+    <template v-if="modo_resumo">
+      <progresso-job v-if="extraindo && job_fatos" :job="job_fatos" class="mb-4" @cancelar="cancelar_extracao" />
+      <div v-if="!tem_fatos" class="d-flex justify-space-between align-center ga-3 flex-wrap mb-4" data-testid="sem-fatos">
+        <p class="text-body-2 text-medium-emphasis mb-0">
+          Primeiro a IA lê o documento e lista os fatos, com a página de cada um. Depois você escolhe quais
+          entram nos episódios.
+        </p>
+        <v-btn color="primary" :loading="extraindo" :disabled="extraindo" data-testid="btn-extrair-fatos" @click="extrair">
+          Extrair fatos
+        </v-btn>
+      </div>
+      <template v-else-if="projeto_atual.projeto">
+        <lista-fatos
+          ref="lista_ref"
+          :projeto-id="projeto_atual.projeto.id"
+          class="mb-4"
+          @alterado="fatos = $event"
+          @nivel="trocar_nivel"
+        />
+        <div class="d-flex justify-end ga-3 flex-wrap mb-4">
+          <v-btn
+            variant="tonal"
+            :loading="extraindo"
+            :disabled="extraindo || gerando"
+            data-testid="btn-extrair-de-novo"
+            @click="dialogo_extrair = true"
+          >
+            Extrair de novo
+          </v-btn>
+          <v-btn
+            color="primary"
+            :loading="gerando"
+            :disabled="!pode_gerar_episodios"
+            data-testid="btn-gerar-episodios"
+            @click="pedir_gerar"
+          >
+            Gerar episódios
+          </v-btn>
+        </div>
+      </template>
+    </template>
+
+    <div v-else class="d-flex justify-space-between align-center ga-3 flex-wrap mb-4">
       <p class="text-body-2 text-medium-emphasis mb-0" data-testid="texto-estado-enredo">
         {{
           gerando
@@ -338,6 +474,20 @@ async function gerar(instrucao_ia?: string): Promise<void> {
           <v-btn @click="dialogo_plano = false">Cancelar</v-btn>
           <v-btn color="primary" variant="flat" data-testid="confirmar-gerar-plano" @click="confirmar_gerar_plano">
             Gerar o plano de novo
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="dialogo_extrair" max-width="480">
+      <v-card data-testid="dialogo-extrair-de-novo">
+        <v-card-title>Extrair de novo</v-card-title>
+        <v-card-text>Os fatos não usados em episódios serão substituídos.</v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="dialogo_extrair = false">Cancelar</v-btn>
+          <v-btn color="primary" variant="flat" data-testid="confirmar-extrair-de-novo" @click="extrair">
+            Extrair de novo
           </v-btn>
         </v-card-actions>
       </v-card>

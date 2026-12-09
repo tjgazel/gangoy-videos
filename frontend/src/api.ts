@@ -604,6 +604,8 @@ export interface EpisodioApi {
   motivo?: string;
   paginas?: string | null;
   texto_fonte?: string;
+  // resumo-fiel-documento · 4.2 · Termos do episódio que não aparecem no documento (conferência invertida).
+  termos_sem_fonte?: number;
   momentos: string[];
   // episodio-concluido-e-continuacao: conclusão, memória da história e vídeo final do episódio.
   concluido: boolean;
@@ -1148,4 +1150,62 @@ export async function estudar_referencia(id: string): Promise<{ jobs: number }> 
 // DELETE → 204; apaga a referência, as fichas e os quadros.
 export async function excluir_referencia(id: string): Promise<void> {
   await request<void>(`/api/referencias/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// resumo-fiel-documento · 4.1 · Fatos do documento (rotas em backend/rotas/fatos.ts).
+// GET/PUT/juntar devolvem { nivel, fatos, estimativa }; o nível é salvo por atualizar_projeto (nivel_resumo).
+export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado';
+
+export interface FatoDocumento {
+  id: string;
+  ordem: number;
+  texto: string;
+  pagina: number;
+  importancia: 'essencial' | 'relevante' | 'detalhe';
+  personagens: string[];
+  selecionado: boolean;
+  episodio: number | null;
+  travado: boolean;
+}
+
+export interface EstimativaFatos {
+  fatos: number;
+  minutos: number;
+  episodios: number;
+  fatos_por_episodio: number;
+}
+
+export interface RespostaFatos {
+  nivel: NivelResumo;
+  fatos: FatoDocumento[];
+  estimativa: EstimativaFatos;
+}
+
+export async function listar_fatos(id: string): Promise<RespostaFatos> {
+  return request<RespostaFatos>(`/api/projetos/${encodeURIComponent(id)}/fatos`);
+}
+
+// PUT com a lista completa na nova ordem.
+export async function salvar_fatos(id: string, fatos: Array<{ id: string; selecionado: boolean }>): Promise<RespostaFatos> {
+  return request<RespostaFatos>(`/api/projetos/${encodeURIComponent(id)}/fatos`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fatos }),
+  });
+}
+
+export async function juntar_fatos(id: string, a: string, b: string): Promise<RespostaFatos> {
+  return request<RespostaFatos>(`/api/projetos/${encodeURIComponent(id)}/fatos/juntar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: [a, b] }),
+  });
+}
+
+// POST → 202 { jobs: [{ id, referencia: 'fatos:<id>' }] }.
+export async function extrair_fatos(id: string): Promise<{ jobs: Array<{ id: string; referencia: string }> }> {
+  return request<{ jobs: Array<{ id: string; referencia: string }> }>(
+    `/api/projetos/${encodeURIComponent(id)}/fatos/extrair`,
+    { method: 'POST' },
+  );
 }

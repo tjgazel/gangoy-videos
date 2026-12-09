@@ -34,9 +34,10 @@ export const esquema_projeto = z
     // episodios-e-documento · 2.1 · Limite de minutos por episódio. Sem `.default`: ausente na criação
     // vira 3 no módulo e ausente no PUT preserva o valor atual (como o checkpoint).
     max_min_episodio: z.number().int().min(3).max(10).optional(),
-    // documento-por-paginas · 1.5 · Seguir o documento: ausente na criação vira true no módulo;
-    // ausente no PUT preserva o valor atual (como o max_min_episodio).
-    seguir_documento: z.boolean().optional(),
+    // resumo-fiel-documento · 1.2 · D1 · Modo do documento e nível do resumo: ausentes na criação viram
+    // 'resumo' e 'equilibrado' no módulo; ausentes no PUT preservam o valor atual.
+    modo_documento: z.enum(['integral', 'resumo', 'inspiracao']).optional(),
+    nivel_resumo:   z.enum(['essencial', 'equilibrado', 'detalhado']).optional(),
     // projeto-visual · 1.2 · Visual pronto (checkpoint + estilo + modo de vídeo); ausente = não muda.
     visual:         z.enum(['desenho_2d', 'animacao_3d', 'realista', 'livro_ilustrado', 'personalizado']).optional(),
   })

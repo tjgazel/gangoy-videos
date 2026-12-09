@@ -98,7 +98,8 @@ const ideia = ref({
   documento: null as File | null,
   pagina_inicio: '',
   pagina_fim: '',
-  seguir_documento: true,
+  modo_documento: 'resumo' as 'integral' | 'resumo' | 'inspiracao',
+  nivel_resumo: 'equilibrado' as 'essencial' | 'equilibrado' | 'detalhado',
 })
 const tecnica = ref({
   modelo: '',
@@ -137,7 +138,8 @@ async function submeter(): Promise<void> {
       visual: tecnica.value.visual,
       max_min_episodio: tecnica.value.max_min_episodio,
       modo_voz: modo_voz.value,
-      seguir_documento: ideia.value.seguir_documento ?? true,
+      modo_documento: ideia.value.modo_documento ?? 'resumo',
+      nivel_resumo: ideia.value.nivel_resumo ?? 'equilibrado',
     })
     id = projeto.id
   } catch (e: unknown) {

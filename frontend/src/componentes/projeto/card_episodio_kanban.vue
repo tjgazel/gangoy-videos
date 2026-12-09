@@ -2,6 +2,7 @@
 // Card de episódio no kanban (apresentação): título, páginas, cenas · duração, progresso do passo atual,
 // selos de "Gerando" e "Erro". O card inteiro é clicável e emite `abrir`.
 import { computed } from 'vue'
+import { mdiAlertOutline } from '@mdi/js'
 import type { EpisodioApi } from '../../api'
 import type { ColunaKanban } from '../../telas/projeto/kanban'
 
@@ -60,6 +61,14 @@ const passo = computed(() => {
     <div v-if="paginas" class="text-caption text-medium-emphasis">{{ paginas }}</div>
     <div class="text-caption text-medium-emphasis">{{ episodio.cenas }} cenas · {{ duracao }}</div>
     <div v-if="passo" class="text-caption mt-1">{{ passo }}</div>
+    <div
+      v-if="(episodio.termos_sem_fonte ?? 0) > 0"
+      class="d-flex align-center ga-1 text-caption text-warning mt-1"
+      data-testid="aviso-termos-sem-fonte"
+    >
+      <v-icon :icon="mdiAlertOutline" size="14" />
+      {{ episodio.termos_sem_fonte }} termo(s) sem fonte no documento
+    </div>
     <div v-if="gerando || erro" class="d-flex flex-wrap ga-1 mt-1">
       <v-chip v-if="gerando" size="x-small" color="primary" label>Gerando</v-chip>
       <v-chip v-if="erro" size="x-small" color="error" label>Erro</v-chip>

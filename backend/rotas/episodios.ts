@@ -39,6 +39,8 @@ export interface ItemEpisodio {
   motivo?: string
   paginas: string | null
   frases_faltando: number
+  // resumo-fiel-documento · 3.4: nomes e números sem fonte no recorte (modo resumo).
+  termos_sem_fonte: number
   // resumo-geral-aprovado 1.3: blocos do episódio (momentos do plano) sem documento; [] com documento.
   momentos: string[]
   // episodio-concluido-e-continuacao 1.2: conclusão, memória e vídeo final do episódio.
@@ -79,9 +81,9 @@ function projeto_tem_documento(banco: DatabaseSync, projeto_id: string): boolean
 
 function listar_episodios(banco: DatabaseSync, projeto_id: string, workspace: string): ItemEpisodio[] {
   const plano = banco
-    .prepare('SELECT numero, titulo, resumo, pagina_inicio, pagina_fim, frases_faltando, blocos, texto_fonte, concluido_em, memoria FROM episodios WHERE projeto_id = ? ORDER BY numero')
-    .all(projeto_id) as Array<{ numero: number; titulo: string; resumo: string; pagina_inicio: number | null; pagina_fim: number | null; frases_faltando: number; blocos: string | null; texto_fonte: string | null; concluido_em: number | null; memoria: string | null }>
-  const base = plano.length > 0 ? plano : [{ numero: 1, titulo: '', resumo: '', pagina_inicio: null, pagina_fim: null, frases_faltando: 0, blocos: null, texto_fonte: null, concluido_em: null, memoria: null }]
+    .prepare('SELECT numero, titulo, resumo, pagina_inicio, pagina_fim, frases_faltando, termos_sem_fonte, blocos, texto_fonte, concluido_em, memoria FROM episodios WHERE projeto_id = ? ORDER BY numero')
+    .all(projeto_id) as Array<{ numero: number; titulo: string; resumo: string; pagina_inicio: number | null; pagina_fim: number | null; frases_faltando: number; termos_sem_fonte: number; blocos: string | null; texto_fonte: string | null; concluido_em: number | null; memoria: string | null }>
+  const base = plano.length > 0 ? plano : [{ numero: 1, titulo: '', resumo: '', pagina_inicio: null, pagina_fim: null, frases_faltando: 0, termos_sem_fonte: 0, blocos: null, texto_fonte: null, concluido_em: null, memoria: null }]
   const tem_documento = projeto_tem_documento(banco, projeto_id)
   // 1.8: os rótulos das páginas do projeto saem numa consulta só, e não uma por episódio.
   const rotulos = new Map(
@@ -110,7 +112,7 @@ function listar_episodios(banco: DatabaseSync, projeto_id: string, workspace: st
   const total_sem_plano = totais.reduce((s, t) => s + t.n, 0)
   const duracao_sem_plano = totais.reduce((s, t) => s + t.d, 0)
 
-  return base.map(({ numero, titulo, resumo, pagina_inicio, pagina_fim, frases_faltando, blocos, concluido_em, memoria }) => {
+  return base.map(({ numero, titulo, resumo, pagina_inicio, pagina_fim, frases_faltando, termos_sem_fonte, blocos, concluido_em, memoria }) => {
     const total = plano.length > 0 ? totais.find((t) => t.episodio === numero) : undefined
     const cenas = plano.length > 0 ? (total?.n ?? 0) : total_sem_plano
     const duracao_s = plano.length > 0 ? (total?.d ?? 0) : duracao_sem_plano
@@ -127,6 +129,7 @@ function listar_episodios(banco: DatabaseSync, projeto_id: string, workspace: st
     const est = estado_final(pasta, ordens, arquivo_final(numero, multi))
     return {
       numero, titulo, resumo, cenas, duracao_s, estado, ...(motivo ? { motivo } : {}), paginas, frases_faltando,
+      termos_sem_fonte: termos_sem_fonte ?? 0,
       momentos: tem_documento ? [] : ler_momentos(blocos),
       concluido: concluido_em !== null,
       memoria,

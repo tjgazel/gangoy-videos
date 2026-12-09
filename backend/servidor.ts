@@ -50,6 +50,7 @@ import type { DepsModelos } from './modulos/catalogo_modelos'
 import { registrar_rotas_exportar } from './rotas/exportar'
 import { registrar_rotas_documento } from './rotas/documento'
 import { registrar_rotas_episodios } from './rotas/episodios'
+import { registrar_rotas_fatos } from './rotas/fatos'
 import { registrar_rotas_cenas } from './rotas/cenas'
 import { relogio_real, type Relogio } from './modulos/relogio'
 import { criar_executor, type ExecutorJobs } from './modulos/executor_jobs'
@@ -70,6 +71,7 @@ import { config_padrao, type Config } from './config'
 import { listar_cenas } from './modulos/enredo'
 import { criar_manipuladores } from './modulos/manipuladores_jobs'
 import { enfileirar_enredo } from './modulos/job_enredo'
+import { marcar_pelo_nivel } from './modulos/fatos_documento'
 import type { DepsVideoKenBurns } from './modulos/job_video_ken_burns'
 // F2 · T-4 · Render (ComfyUI) e export (ffmpeg): serviço, jobs e LoRAs.
 import {
@@ -494,10 +496,15 @@ export function criar_servidor(
       res.status(400).json({ erro: invalido, problemas: [{ campo: 'checkpoint', mensagem: invalido }] })
       return
     }
+    const nivel_antes = obter_projeto(banco, req.params.id)?.nivel_resumo
     const projeto = atualizar_projeto(banco, req.params.id, resultado.valor)
     if (!projeto) {
       res.status(404).json({ erro: 'Projeto não encontrado.' })
       return
+    }
+    // resumo-fiel-documento · 2.4: nível novo remarca os fatos não travados (sem chamar o Ollama).
+    if (resultado.valor.nivel_resumo !== undefined && projeto.nivel_resumo !== nivel_antes) {
+      marcar_pelo_nivel(banco, projeto.id)
     }
     res.json({ projeto })
   })
@@ -650,6 +657,7 @@ export function criar_servidor(
   registrar_rotas_documento(app, { banco })
   // episodios-e-documento · 4.5 · Listagem de episódios e recomeçar do episódio N.
   registrar_rotas_episodios(app, { banco, executor, resolver_workspace, sondar: deps.sondar })
+  registrar_rotas_fatos(app, { banco, executor })
   registrar_rotas_cenas(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
 
   // F2 · T-5 · Estado de renderização por cena (spec telas-projeto —

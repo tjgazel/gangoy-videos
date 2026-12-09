@@ -20,7 +20,8 @@ export const esquema_projeto_resposta = z
     visual: z.string().nullable(),
     fallback_ken_burns: z.boolean(),
     max_min_episodio: z.number(),
-    seguir_documento: z.boolean(),
+    modo_documento: z.enum(['integral', 'resumo', 'inspiracao']),
+    nivel_resumo: z.enum(['essencial', 'equilibrado', 'detalhado']),
     // Só o nome e o tamanho do documento; o texto nunca vai na resposta.
     documento_nome: z.string().nullable(),
     documento_caracteres: z.number(),

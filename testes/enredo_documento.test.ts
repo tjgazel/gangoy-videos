@@ -23,7 +23,7 @@ const documento = (n: number, tamanho: number): string =>
 function projeto_com_documento(texto: string, max_min = 1, descricao = ''): string {
   const id = projeto_de_teste(tmp.banco)
   tmp.banco
-    .prepare('UPDATE projetos SET documento_historia = ?, max_min_episodio = ?, descricao = ? WHERE id = ?')
+    .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, max_min_episodio = ?, descricao = ? WHERE id = ?')
     .run(texto, max_min, descricao, id)
   return id
 }
@@ -165,13 +165,13 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
 // documento-por-paginas · 1.3: o intervalo do projeto vem de documento_paginas e cada episódio
 // grava as páginas da sua parte.
-describe('enredo_documento · seguir_documento nos prompts', () => {
+describe('enredo_documento · modo_documento nos prompts', () => {
   it('Prompt fiel ao documento: ligado, lote e fase 2 mandam não inventar e levam o trecho', async () => {
     tmp = banco_temporario()
     const texto = documento(3, 500)
     const partes = dividir_em_partes(texto, 1)
     const id = projeto_com_documento(texto)
-    tmp.banco.prepare('UPDATE projetos SET seguir_documento = 1 WHERE id = ?').run(id)
+    tmp.banco.prepare('UPDATE projetos SET modo_documento = ? WHERE id = ?').run('integral', id)
     const fake = chat_fake_lotes()
     const deps = { chat: fake.chat }
 
@@ -195,7 +195,7 @@ describe('enredo_documento · seguir_documento nos prompts', () => {
     const texto = documento(3, 500)
     const partes = dividir_em_partes(texto, 1)
     const id = projeto_com_documento(texto)
-    tmp.banco.prepare('UPDATE projetos SET seguir_documento = 0 WHERE id = ?').run(id)
+    tmp.banco.prepare('UPDATE projetos SET modo_documento = ? WHERE id = ?').run('inspiracao', id)
     const fake = chat_fake_lotes()
     const deps = { chat: fake.chat }
 
@@ -225,7 +225,7 @@ describe('enredo_documento · Páginas de cada episódio', () => {
 
 ${paragrafo(n + 100, 500)}`)
     tmp.banco
-      .prepare('UPDATE projetos SET documento_historia = ?, documento_pagina_inicio = 2, documento_pagina_fim = 5, max_min_episodio = 1 WHERE id = ?')
+      .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 2, documento_pagina_fim = 5, max_min_episodio = 1 WHERE id = ?')
       .run('recorte', id)
     // limite 600 por parte: cada parágrafo de 500 fica sozinho; 2 por página × 4 páginas = 8 partes
     const esperado = dividir_paginas_em_partes(

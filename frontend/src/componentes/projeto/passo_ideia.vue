@@ -10,8 +10,22 @@ interface Ideia {
   documento: File | null
   pagina_inicio: string
   pagina_fim: string
-  seguir_documento: boolean
+  modo_documento?: ModoDocumento
+  nivel_resumo?: NivelResumo
 }
+type ModoDocumento = 'integral' | 'resumo' | 'inspiracao'
+type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'
+
+const MODOS_DOCUMENTO: Array<{ valor: ModoDocumento; rotulo: string; ajuda: string }> = [
+  { valor: 'integral', rotulo: 'Integral', ajuda: 'narra o trecho inteiro' },
+  { valor: 'resumo', rotulo: 'Resumo fiel', ajuda: 'conta só os fatos relevantes, sem inventar' },
+  { valor: 'inspiracao', rotulo: 'Inspiração', ajuda: 'usa o documento como base e pode adaptar' },
+]
+const NIVEIS_RESUMO: Array<{ valor: NivelResumo; rotulo: string }> = [
+  { valor: 'essencial', rotulo: 'Essencial' },
+  { valor: 'equilibrado', rotulo: 'Equilibrado' },
+  { valor: 'detalhado', rotulo: 'Detalhado' },
+]
 
 const LIMITE_RECORTE = 1_000_000
 const CARACTERES_POR_MINUTO = 600
@@ -206,14 +220,29 @@ function atualizar_sementes(lista: unknown[]): void {
     />
 
     <template v-if="modelValue.documento">
-      <v-switch
-        :model-value="modelValue.seguir_documento"
-        label="Seguir a história à risca"
+      <v-radio-group
+        :model-value="modelValue.modo_documento ?? 'resumo'"
+        label="Como usar o documento"
         color="primary"
         hide-details
-        data-testid="seguir-documento"
-        @update:model-value="atualizar({ seguir_documento: !!$event })"
-      />
+        class="mt-4"
+        data-testid="seletor-modo-documento"
+        @update:model-value="atualizar({ modo_documento: $event as ModoDocumento })"
+      >
+        <v-radio v-for="m in MODOS_DOCUMENTO" :key="m.valor" :value="m.valor" :label="`${m.rotulo} (${m.ajuda})`" />
+      </v-radio-group>
+      <v-radio-group
+        v-if="(modelValue.modo_documento ?? 'resumo') === 'resumo'"
+        :model-value="modelValue.nivel_resumo ?? 'equilibrado'"
+        label="Nível do resumo"
+        color="primary"
+        inline
+        hide-details
+        data-testid="seletor-nivel-resumo"
+        @update:model-value="atualizar({ nivel_resumo: $event as NivelResumo })"
+      >
+        <v-radio v-for="n in NIVEIS_RESUMO" :key="n.valor" :value="n.valor" :label="n.rotulo" />
+      </v-radio-group>
 
       <template v-if="eh_pdf && analise">
         <p class="text-body-2 mb-2" data-testid="previa-total">{{ resumo_total }}</p>

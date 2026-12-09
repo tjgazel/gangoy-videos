@@ -1,4 +1,5 @@
-// documento-por-paginas · 1.5 · `seguir_documento` e os campos de páginas na leitura do projeto; o PUT não mexe no documento.
+// documento-por-paginas · 1.5 e resumo-fiel-documento · 1.2 · `modo_documento`, `nivel_resumo` e os campos de páginas
+// na leitura do projeto; o PUT não mexe no documento.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,7 +17,8 @@ const fonte_sem_gpu: FonteRecursos = {
 
 type ProjetoJson = {
   id: string
-  seguir_documento: boolean
+  modo_documento: string
+  nivel_resumo: string
   documento_nome: string | null
   documento_caracteres: number
   documento_paginas_total: number | null
@@ -60,28 +62,43 @@ afterEach(async () => {
   try { rmSync(dir, { recursive: true, force: true }) } catch { /* ok */ }
 })
 
-describe('seguir_documento do projeto', () => {
-  it('Padrão e atualização: criado sem o campo nasce true; PUT false vale; PUT sem o campo mantém false', async () => {
+describe('modo_documento e nivel_resumo do projeto', () => {
+  it('Padrões na criação: nasce resumo/equilibrado; PUT sem os campos mantém; PUT com integral muda', async () => {
     const criado = await criar()
-    expect(criado.seguir_documento).toBe(true)
+    expect(criado.modo_documento).toBe('resumo')
+    expect(criado.nivel_resumo).toBe('equilibrado')
+    expect(criado).not.toHaveProperty('seguir_documento')
 
     const url = `/api/projetos/${criado.id}`
-    const r1 = await enviar('PUT', url, { ...corpo, seguir_documento: false })
+    const r1 = await enviar('PUT', url, corpo)
     expect(r1.status).toBe(200)
-    expect(((await r1.json()) as { projeto: ProjetoJson }).projeto.seguir_documento).toBe(false)
+    const p1 = ((await r1.json()) as { projeto: ProjetoJson }).projeto
+    expect(p1).toMatchObject({ modo_documento: 'resumo', nivel_resumo: 'equilibrado' })
 
-    const r2 = await enviar('PUT', url, corpo)
+    const r2 = await enviar('PUT', url, { ...corpo, modo_documento: 'integral', nivel_resumo: 'detalhado' })
     expect(r2.status).toBe(200)
-    expect(((await r2.json()) as { projeto: ProjetoJson }).projeto.seguir_documento).toBe(false)
+    const p2 = ((await r2.json()) as { projeto: ProjetoJson }).projeto
+    expect(p2).toMatchObject({ modo_documento: 'integral', nivel_resumo: 'detalhado' })
+
+    const r3 = await enviar('PUT', url, corpo)
+    expect(((await r3.json()) as { projeto: ProjetoJson }).projeto).toMatchObject({ modo_documento: 'integral', nivel_resumo: 'detalhado' })
   })
 
-  it('Valor inválido: PUT com "sim" responde 400 no formato de erro padrão', async () => {
+  it('Criação aceita os campos', async () => {
+    const criado = await criar({ modo_documento: 'inspiracao', nivel_resumo: 'essencial' })
+    expect(criado).toMatchObject({ modo_documento: 'inspiracao', nivel_resumo: 'essencial' })
+  })
+
+  it.each([
+    ['modo_documento', 'livre'],
+    ['nivel_resumo', 'medio'],
+  ])('Valor inválido: PUT com %s = %s responde 400 citando o campo', async (campo, valor) => {
     const criado = await criar()
-    const res = await enviar('PUT', `/api/projetos/${criado.id}`, { ...corpo, seguir_documento: 'sim' })
+    const res = await enviar('PUT', `/api/projetos/${criado.id}`, { ...corpo, [campo]: valor })
     expect(res.status).toBe(400)
     const erro = (await res.json()) as { erro?: string; problemas?: { campo: string }[] }
     expect(typeof erro.erro).toBe('string')
-    expect(erro.problemas?.[0]?.campo).toBe('seguir_documento')
+    expect(erro.problemas?.[0]?.campo).toBe(campo)
   })
 
   it('Leitura com páginas: GET e listagem trazem os campos de página, sem o texto', async () => {
@@ -100,7 +117,7 @@ describe('seguir_documento do projeto', () => {
     const res = await fetch(`${base}/api/projetos/${criado.id}`)
     const { projeto } = (await res.json()) as { projeto: ProjetoJson }
     expect(projeto).toMatchObject({
-      seguir_documento: true,
+      modo_documento: 'resumo',
       documento_nome: 'historia.txt',
       documento_caracteres: 'Texto do documento'.length,
       documento_paginas_total: 5,
