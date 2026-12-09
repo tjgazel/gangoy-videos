@@ -1,7 +1,7 @@
 # edicao-cena Specification
 
 ## Purpose
-TBD - created by archiving change episodio-editavel. Update Purpose after archive.
+Define como o usuário edita uma cena do episódio (texto, campos em português e inglês, reescrita e sugestões da IA), como o sistema percebe que a mídia ficou desatualizada e como gera de novo só o que falta, até a prévia do episódio com legendas.
 
 ## Requirements
 

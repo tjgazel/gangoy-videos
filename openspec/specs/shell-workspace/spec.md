@@ -6,11 +6,11 @@ Shell Electron + Vue + Vuetify do Gangoy Vídeos, com tema persistente e escolha
 ## Requirements
 
 ### Requirement: Shell do aplicativo com tema persistente
-O app SHALL abrir como shell Electron com Vue 3 + Vuetify 3 e SHALL persistir a escolha de tema claro/escuro entre sessões. O tema padrão, sem escolha salva, SHALL ser o escuro, e a alternância SHALL ficar no rail de navegação.
+O app SHALL abrir como shell Electron com o kit de interface do estúdio e SHALL persistir a escolha de tema claro/escuro entre sessões. O tema padrão, sem escolha salva, SHALL ser o escuro, e a alternância SHALL ficar na barra lateral de navegação.
 
 #### Scenario: Tema persiste entre sessões (C-1, verificação na tela)
-- **WHEN** o app é aberto com `dev` e o usuário troca o tema claro/escuro pelo botão do rail
-- **THEN** o app exibe Vue + Vuetify e o tema escolhido é mantido ao reabrir
+- **WHEN** o app é aberto com `dev` e o usuário troca o tema claro/escuro pelo botão da barra lateral
+- **THEN** o app exibe o kit do estúdio e o tema escolhido é mantido ao reabrir
 
 #### Scenario: Padrão escuro (teste automatizado)
 - **WHEN** `GET /api/tema` é chamado sem tema salvo
@@ -33,17 +33,6 @@ O console de debug SHALL aparecer somente quando o app roda em modo de desenvolv
 #### Scenario: Dev com console e ícone (teste automatizado)
 - **WHEN** o shell monta em desenvolvimento e há logs
 - **THEN** o console aparece e o botão de limpar renderiza um ícone SVG, não o texto `mdiAccount`
-
-### Requirement: Shell e telas sem classes do Vuetify 2
-Shell, barra global e telas SHALL usar apenas classes utilitárias do Vuetify 3 (por exemplo `text-body-2`, `text-white`, `flex-grow-1`), sem as do Vuetify 2 (`body-2`, `white--text`, `grow`).
-
-#### Scenario: Nenhuma classe do Vuetify 2 (teste automatizado)
-- **WHEN** o teste varre os `.vue` de `frontend/src` procurando `body-2` sem prefixo `text-`, `white--text`, a classe `grow`, `text-title-medium` e `color="medium"`
-- **THEN** nenhuma ocorrência é encontrada
-
-#### Scenario: Barra global montada sem erro (teste automatizado)
-- **WHEN** a barra global monta com a fila simulada vazia e com um job
-- **THEN** o texto renderizado não contém atributos vazados e o console não registra erro
 
 ### Requirement: Rail de navegação
 O shell SHALL ter uma barra lateral feita com o kit de interface novo, com os destinos Início (`/inicio`), Canais (`/canais`), Descobrir (`/descobrir`), Fila e GPU (`/fila`), Modelos (`/modelos`) e Sistema (`/sistema`), marcando o destino ativo (inclusive nas rotas filhas, como `/canais/:id` e as telas da série, que marcam Canais). O rodapé da barra SHALL ter Configurações e o botão de alternar o tema. A troca da pasta de trabalho (workspace) SHALL ficar na página Configurações, e não na tela Sistema. A rota `/projetos` deixa de existir como lista.
@@ -165,7 +154,7 @@ Mover SHALL ser recusado com 409 quando há job pendente ou executando e quando 
 - **THEN** o ponteiro passa a apontar para ela; depois do reinício, o projeto aparece e o workspace anterior continua intacto
 
 ### Requirement: Reinício da API depois da troca
-Depois de responder a uma troca de workspace, a API SHALL encerrar com o código 75. O main do Electron e o `scripts/dev.cjs` SHALL subi-la de novo quando a saída for 75. A tela SHALL esperar `GET /api/status` voltar e recarregar.
+Depois de responder a uma troca de workspace, a API SHALL encerrar com o código 75. O main do Electron e o `electron/scripts/dev.cjs` SHALL subi-la de novo quando a saída for 75. A tela SHALL esperar `GET /api/status` voltar e recarregar.
 
 #### Scenario: Supervisor reinicia com 75 (teste automatizado)
 - **WHEN** o processo da API sai com 75 e, depois, com 1
