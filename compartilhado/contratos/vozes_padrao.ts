@@ -29,6 +29,12 @@ export function id_voz_padrao(chave: ChaveVozPadrao): string {
 // vozes-padrao · 2.2 · Narrador de um projeto novo (spec voz-tts — "Narrador padrão").
 export const VOZ_NARRADOR_PADRAO = `voxcpm/${PREFIXO_ID_PADRAO}narrador_f`
 
+// As vozes padrão dos narradores (`padrao-narrador_m` e `padrao-narrador_f`), com ou sem `voxcpm/`.
+export function e_narrador_padrao(id: string): boolean {
+  const nativo = id.startsWith('voxcpm/') ? id.slice('voxcpm/'.length) : id
+  return nativo.startsWith(`${PREFIXO_ID_PADRAO}narrador_`)
+}
+
 export function e_voz_padrao(id: string): boolean {
   const nativo = id.startsWith('voxcpm/') ? id.slice('voxcpm/'.length) : id
   return nativo.startsWith(PREFIXO_ID_PADRAO)

@@ -152,7 +152,7 @@ Cada voz devolvida por `GET /api/vozes` SHALL trazer o `genero` salvo na voz do 
 A escolha automática de voz para um personagem SHALL considerar como banco as vozes do VoxCPM2 do workspace, com o gênero e a faixa etária salvos em cada uma. A escolha segue estas regras:
 - os candidatos são as vozes do banco com o mesmo gênero e a mesma faixa etária do personagem (personagem sem faixa conta como adulto);
 - sem voz da faixa, valem as vozes adultas do gênero;
-- a voz do narrador do projeto sai dos candidatos quando sobra pelo menos um outro candidato;
+- a voz do narrador do projeto e as vozes padrão de narrador (`padrao-narrador_m` e `padrao-narrador_f`) saem dos candidatos quando sobra pelo menos um outro candidato;
 - personagem sem gênero, ou gênero sem nenhuma voz, usa o banco inteiro;
 - a voz escolhida é o candidato de índice `k mod n`, onde `n` é o número de candidatos e `k` é quantos personagens do projeto já usam alguma voz candidata;
 - banco vazio não atribui voz.

@@ -53,10 +53,10 @@ describe('escolher_voz (rodízio por gênero e faixa)', () => {
     expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2'], narr)).toBe('voxcpm/padrao-adulto_f1')
   })
 
-  it('narrador de outro gênero não sai: a narradora entra no rodízio das adultas', () => {
+  it('narradores padrão ficam fora: com as adultas em uso, o rodízio volta à primeira adulta', () => {
     const narr = 'voxcpm/padrao-narrador_m'
     const em_uso = ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2']
-    expect(escolher_voz(padrao, 'feminino', em_uso, narr)).toBe('voxcpm/padrao-narrador_f')
+    expect(escolher_voz(padrao, 'feminino', em_uso, narr)).toBe('voxcpm/padrao-adulto_f1')
   })
 
   it('criança e idoso recebem vozes da própria faixa', () => {

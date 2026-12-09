@@ -9,6 +9,7 @@
 // NUNCA lança: qualquer falha ou dado ausente cai na voz do narrador.
 // Tipos estruturais próprios (o campo `voz` ainda não existe em `personagens`).
 
+import { e_narrador_padrao } from '../../compartilhado/contratos/vozes_padrao'
 import { ErroOperacional } from './erros'
 
 export type ModoVoz = 'narrado' | 'personagens'
@@ -113,11 +114,10 @@ export function escolher_voz(vozes: VozBanco[], genero: GeneroVoz | null, vozes_
   const do_genero = por_genero(da_faixa).length > 0 ? por_genero(da_faixa) : por_genero(adultas)
   const banco = da_faixa.length > 0 ? da_faixa : adultas.length > 0 ? adultas : vozes
   let candidatos = (do_genero.length > 0 ? do_genero : banco).map((v) => v.id)
-  // O narrador fica fora do rodízio quando sobra outro candidato.
-  if (voz_narrador) {
-    const sem_narrador = candidatos.filter((id) => id !== voz_narrador.trim())
-    if (sem_narrador.length > 0) candidatos = sem_narrador
-  }
+  // O narrador do projeto e as vozes padrão de narrador ficam fora do rodízio quando sobra outro candidato.
+  const narrador = voz_narrador?.trim()
+  const sem_narrador = candidatos.filter((id) => id !== narrador && !e_narrador_padrao(id))
+  if (sem_narrador.length > 0) candidatos = sem_narrador
   const k = vozes_em_uso.filter((id) => candidatos.includes(id)).length
   return candidatos[k % candidatos.length]
 }

@@ -32,6 +32,19 @@ describe('escolher_voz', () => {
     expect(escolher_voz(banco, 'masculino', [], 'pf_dora')).toBe('voxcpm/alex')
   })
 
+  it('os narradores padrão ficam fora do rodízio dos personagens adultos', () => {
+    const padrao = [voz('padrao-narrador_m', 'masculino'), voz('padrao-adulto_m1', 'masculino'), voz('padrao-adulto_m2', 'masculino')]
+    const escolhidas = [0, 1, 2, 3].map((n) =>
+      escolher_voz(padrao, 'masculino', Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'voxcpm/padrao-adulto_m1' : 'voxcpm/padrao-adulto_m2'))))
+    expect(escolhidas).not.toContain('voxcpm/padrao-narrador_m')
+    expect(escolhidas).toEqual(['voxcpm/padrao-adulto_m1', 'voxcpm/padrao-adulto_m2', 'voxcpm/padrao-adulto_m1', 'voxcpm/padrao-adulto_m2'])
+  })
+
+  it('narrador padrão só entra quando é a única voz do gênero', () => {
+    const so_narradora = [voz('padrao-narrador_f', 'feminino'), voz('padrao-adulto_m1', 'masculino')]
+    expect(escolher_voz(so_narradora, 'feminino', [])).toBe('voxcpm/padrao-narrador_f')
+  })
+
   it('banco vazio devolve null', () => {
     expect(escolher_voz([], 'feminino', [])).toBeNull()
   })
