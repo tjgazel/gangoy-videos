@@ -163,7 +163,7 @@ describe('F0 T-15 · smoke final (C-1…C-13)', () => {
       ferramentas: Array<{ nome: string; estado: string; mensagem: string }>
     }
     expect(corpo.ferramentas.map((f) => f.nome).sort()).toEqual([
-      'comfyui', 'ffmpeg', 'ollama', 'python', 'transcritor', 'voxcpm', // vozes-gratis 2.6
+      'comfyui', 'download', 'ffmpeg', 'ollama', 'python', 'transcritor', 'voxcpm', // vozes-gratis 2.6; estudar-referencias 1.1
     ])
     const por_nome = Object.fromEntries(corpo.ferramentas.map((f) => [f.nome, f.estado]))
     expect(por_nome.ffmpeg).toBe('ok')

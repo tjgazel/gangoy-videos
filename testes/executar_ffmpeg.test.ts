@@ -29,6 +29,15 @@ describe('criar_executar_ffmpeg (fake)', () => {
     expect(linhas.some((linha) => linha.includes('frame=60'))).toBe(true)
   })
 
+  // estudar-referencias · D7 · cada linha do stderr chega ao callback, mesmo na falha.
+  it('ao_stderr_linha_recebe_linhas', async () => {
+    const linhas: string[] = []
+    await expect(executar(['--falha'], { ao_stderr_linha: (linha) => linhas.push(linha) })).rejects.toBeInstanceOf(
+      ErroOperacional,
+    )
+    expect(linhas).toContain('erro simulado do ffmpeg fake')
+  })
+
   it('codigo_diferente_de_zero', async () => {
     const rejeicao = executar(['--falha'], {})
     await expect(rejeicao).rejects.toBeInstanceOf(ErroOperacional)

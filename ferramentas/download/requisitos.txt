@@ -1,0 +1,5 @@
+# estudar-referencias D1 · Ferramenta de download de vídeos: instalada com
+# `pip install --no-deps --upgrade --target ferramentas/download/site -r` no Python embutido.
+# Versões conferidas no PyPI em 09/12/2026 (yt-dlp 2026.12.6 fixa yt-dlp-ejs==0.9.0).
+yt-dlp==2026.12.6
+yt-dlp-ejs==0.9.0

@@ -4,6 +4,10 @@ GangoyVideosWorkspace/
 ferramentas/*
 !ferramentas/tts/
 ferramentas/tts/__pycache__/
+!ferramentas/download/
+ferramentas/download/*
+!ferramentas/download/requisitos.txt
+!ferramentas/download/rodar_ytdlp.py
 *.log
 .DS_Store
 .vite/

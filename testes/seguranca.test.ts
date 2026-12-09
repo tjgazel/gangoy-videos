@@ -31,6 +31,12 @@ beforeEach(async () => {
   app.get('/api/midia/:id/*caminho', (_req, res) => {
     res.send('arquivo')
   })
+  app.get('/api/referencias/:id/quadros/:video/:arquivo', (_req, res) => {
+    res.send('quadro')
+  })
+  app.get('/api/referencias/:id', (_req, res) => {
+    res.json({})
+  })
   app.post('/api/ferramentas/ffmpeg/instalar', (_req, res) => {
     rotas_executadas.push('instalar')
     res.json({ ok: true })
@@ -84,6 +90,17 @@ describe('token na query só para eventos e mídia', () => {
     const r = await fetch(`${base}/api/midia/p1/cena_1/imagem.png?v=5&t=${TOKEN}`)
     expect(r.status).toBe(200)
     expect(await r.text()).toBe('arquivo')
+  })
+
+  it('quadro_de_referencia_com_t_servido', async () => {
+    const r = await fetch(`${base}/api/referencias/r1/quadros/abc/quadro_001.jpg?t=${TOKEN}`)
+    expect(r.status).toBe(200)
+    expect(await r.text()).toBe('quadro')
+  })
+
+  it('query_nao_vale_na_referencia_fora_dos_quadros', async () => {
+    const r = await fetch(`${base}/api/referencias/r1?t=${TOKEN}`)
+    expect(r.status).toBe(401)
   })
 
   it('query_nao_vale_em_outra_rota', async () => {

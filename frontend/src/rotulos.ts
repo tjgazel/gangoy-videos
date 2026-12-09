@@ -54,6 +54,8 @@ const ROTULOS_JOB: Record<string, string> = {
   render_video: 'Gerando vídeo',
   render_movimento: 'Gerando movimento',
   exportar: 'Exportando vídeo',
+  estudar_video: 'Estudando vídeo de referência',
+  resumir_canal: 'Resumindo o canal de referência',
 }
 
 export function rotulo_job(nome: string): string {

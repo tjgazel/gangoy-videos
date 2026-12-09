@@ -9,6 +9,9 @@
 // inválido, erro ao abrir, timeout, abort) vira {estado:'erro', mensagem} em
 // pt-BR. Assim o job (3.3) decide sozinho: ausente → "não verificada"; erro →
 // também pode marcar "não verificada" sem derrubar a síntese.
+// estudar-referencias · D4: `transcrever_segmentos` chama o script com
+// `--segmentos` (idioma automático, aceita vídeo direto) e recebe
+// {texto, idioma, segmentos:[{inicio, fim, texto}]}. Mesmas regras de nunca lançar.
 import { spawn } from 'node:child_process'
 import type { FilhoProcesso, FuncaoSpawn } from './servico_tts'
 
@@ -16,6 +19,13 @@ export const TIMEOUT_PADRAO_MS = 2 * 60 * 1000
 
 export type ResultadoTranscricao =
   | { estado: 'ok'; texto: string }
+  | { estado: 'ausente' }
+  | { estado: 'erro'; mensagem: string }
+
+export interface SegmentoFala { inicio: number; fim: number; texto: string }
+
+export type ResultadoSegmentos =
+  | { estado: 'ok'; texto: string; idioma: string; segmentos: SegmentoFala[] }
   | { estado: 'ausente' }
   | { estado: 'erro'; mensagem: string }
 
@@ -27,11 +37,13 @@ export interface DepsTranscritor {
   modelo: string
   ffmpeg: string
   pronto: () => boolean | Promise<boolean>
+  /** Limite de `transcrever`; em `transcrever_segmentos` é o piso (ver limite_segmentos_ms). */
   timeout_ms?: number
 }
 
 export interface Transcritor {
   transcrever(wav: string, signal?: AbortSignal): Promise<ResultadoTranscricao>
+  transcrever_segmentos(arquivo: string, duracao_s: number, signal?: AbortSignal): Promise<ResultadoSegmentos>
 }
 
 const ERRO_PADRAO = 'O transcritor falhou ao ler o áudio.'
@@ -42,17 +54,48 @@ const ERRO_ABRIR = 'Não foi possível abrir o transcritor Python.'
 
 const spawnar_real: FuncaoSpawn = (binario, args, ops) => spawn(binario, args, ops) as unknown as FilhoProcesso
 
+/**
+ * Tempo limite do modo com segmentos (D4): max(base, 1,5 × duração). A base é
+ * o `timeout_ms` das deps quando dado (piso, útil nos testes) ou os 2 min padrão.
+ * Duração inválida (NaN, negativa) fica só com a base.
+ */
+export function limite_segmentos_ms(duracao_s: number, base_ms: number = TIMEOUT_PADRAO_MS): number {
+  const proporcional = Number.isFinite(duracao_s) && duracao_s > 0 ? Math.round(1.5 * duracao_s * 1000) : 0
+  return Math.max(base_ms, proporcional)
+}
+
+type Falha = { estado: 'erro'; mensagem: string }
+
+function validar_segmentos(corpo: unknown): ResultadoSegmentos | null {
+  if (!corpo || typeof corpo !== 'object') return null
+  const c = corpo as { texto?: unknown; idioma?: unknown; segmentos?: unknown }
+  if (typeof c.texto !== 'string' || typeof c.idioma !== 'string' || !Array.isArray(c.segmentos)) return null
+  const segmentos: SegmentoFala[] = []
+  for (const s of c.segmentos as unknown[]) {
+    if (!s || typeof s !== 'object') return null
+    const { inicio, fim, texto } = s as { inicio?: unknown; fim?: unknown; texto?: unknown }
+    if (typeof inicio !== 'number' || typeof fim !== 'number' || typeof texto !== 'string') return null
+    if (!Number.isFinite(inicio) || !Number.isFinite(fim) || fim < inicio) return null
+    segmentos.push({ inicio, fim, texto })
+  }
+  return { estado: 'ok', texto: c.texto, idioma: c.idioma, segmentos }
+}
+
 export function criar_transcritor(deps: DepsTranscritor): Transcritor {
   const spawnar = deps.spawn ?? spawnar_real
   const limite = deps.timeout_ms ?? TIMEOUT_PADRAO_MS
 
-  async function transcrever(wav: string, signal?: AbortSignal): Promise<ResultadoTranscricao> {
+  // Abre o script, aplica tempo limite e abort, e entrega a stdout ao `ler`
+  // (que devolve null quando o JSON não tem o formato esperado).
+  async function executar<R extends { estado: string }>(
+    args: string[], limite_ms: number, ler: (corpo: unknown) => R | null, signal?: AbortSignal,
+  ): Promise<R | Falha | { estado: 'ausente' }> {
     let pronto = false
     try { pronto = await deps.pronto() } catch { pronto = false }
     if (!pronto) return { estado: 'ausente' }
     if (signal?.aborted) return { estado: 'erro', mensagem: ERRO_CANCELADO }
 
-    return new Promise<ResultadoTranscricao>((resolve) => {
+    return new Promise((resolve) => {
       const env: NodeJS.ProcessEnv = {
         ...process.env,
         PYTHONUTF8: '1',
@@ -62,7 +105,7 @@ export function criar_transcritor(deps: DepsTranscritor): Transcritor {
       }
       let filho: FilhoProcesso
       try {
-        filho = spawnar(deps.python, [deps.script, deps.modelo, wav, deps.ffmpeg], { stdio: ['pipe', 'pipe', 'pipe'], env })
+        filho = spawnar(deps.python, args, { stdio: ['pipe', 'pipe', 'pipe'], env })
       } catch {
         resolve({ estado: 'erro', mensagem: ERRO_ABRIR })
         return
@@ -70,7 +113,7 @@ export function criar_transcritor(deps: DepsTranscritor): Transcritor {
       let saida = ''
       let falha = ''
       let encerrado = false
-      const terminar = (r: ResultadoTranscricao): void => {
+      const terminar = (r: R | Falha): void => {
         if (encerrado) return
         encerrado = true
         clearTimeout(timer)
@@ -79,7 +122,7 @@ export function criar_transcritor(deps: DepsTranscritor): Transcritor {
       }
       // Timeout e abort matam o processo e resolvem na hora (não esperam o close).
       const ao_abortar = (): void => { filho.kill(); terminar({ estado: 'erro', mensagem: ERRO_CANCELADO }) }
-      const timer = setTimeout(() => { filho.kill(); terminar({ estado: 'erro', mensagem: ERRO_TEMPO }) }, limite)
+      const timer = setTimeout(() => { filho.kill(); terminar({ estado: 'erro', mensagem: ERRO_TEMPO }) }, limite_ms)
       signal?.addEventListener('abort', ao_abortar, { once: true })
 
       filho.stdout.on('data', (d: unknown) => { saida += String(d) })
@@ -93,9 +136,8 @@ export function criar_transcritor(deps: DepsTranscritor): Transcritor {
           return
         }
         try {
-          const corpo = JSON.parse(saida) as { texto?: unknown }
-          if (typeof corpo?.texto !== 'string') { terminar({ estado: 'erro', mensagem: ERRO_JSON }); return }
-          terminar({ estado: 'ok', texto: corpo.texto })
+          const r = ler(JSON.parse(saida))
+          terminar(r ?? { estado: 'erro', mensagem: ERRO_JSON })
         } catch {
           terminar({ estado: 'erro', mensagem: ERRO_JSON })
         }
@@ -104,5 +146,26 @@ export function criar_transcritor(deps: DepsTranscritor): Transcritor {
     })
   }
 
-  return { transcrever }
+  function transcrever(wav: string, signal?: AbortSignal): Promise<ResultadoTranscricao> {
+    return executar<ResultadoTranscricao>(
+      [deps.script, deps.modelo, wav, deps.ffmpeg],
+      limite,
+      (corpo) => {
+        const texto = (corpo as { texto?: unknown } | null)?.texto
+        return typeof texto === 'string' ? { estado: 'ok', texto } : null
+      },
+      signal,
+    )
+  }
+
+  function transcrever_segmentos(arquivo: string, duracao_s: number, signal?: AbortSignal): Promise<ResultadoSegmentos> {
+    return executar<ResultadoSegmentos>(
+      [deps.script, '--segmentos', deps.modelo, arquivo, deps.ffmpeg],
+      limite_segmentos_ms(duracao_s, limite),
+      validar_segmentos,
+      signal,
+    )
+  }
+
+  return { transcrever, transcrever_segmentos }
 }

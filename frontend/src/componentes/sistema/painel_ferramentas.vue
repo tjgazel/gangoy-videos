@@ -156,6 +156,7 @@ const ICONES: Record<string, string> = {
   python: mdiLanguagePython,
   comfyui: mdiImage,
   voxcpm: mdiMicrophone,
+  download: mdiDownload,
 }
 function icone_de(nome: StatusFerramenta['nome']): string {
   return ICONES[String(nome)] ?? mdiCogOutline

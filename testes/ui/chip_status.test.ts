@@ -30,6 +30,8 @@ describe('chip_status', () => {
   it('rotulo_job traduz nomes conhecidos', () => {
     expect(rotulo_job('sintetizar_voz')).toBe('Sintetizando voz')
     expect(rotulo_job('gerar_enredo')).toBe('Gerando roteiro')
+    expect(rotulo_job('estudar_video')).toBe('Estudando vídeo de referência')
+    expect(rotulo_job('resumir_canal')).toBe('Resumindo o canal de referência')
     expect(rotulo_job('outro')).toBe('outro')
   })
 })

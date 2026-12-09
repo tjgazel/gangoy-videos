@@ -3,7 +3,7 @@
 // código escolhido; no modo "mudo" só fecha quando é morto.
 import { describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
-import { criar_transcritor, TIMEOUT_PADRAO_MS } from '../backend/modulos/transcritor'
+import { criar_transcritor, limite_segmentos_ms, TIMEOUT_PADRAO_MS } from '../backend/modulos/transcritor'
 
 interface Roteiro { saida?: string; erro?: string; codigo?: number; mudo?: boolean }
 
@@ -129,6 +129,105 @@ describe('transcritor', () => {
   it('JSON sem "texto" vira o estado de erro', async () => {
     const { t } = montar({ saida: '{"outro":1}' })
     expect((await t.transcrever('a.wav')).estado).toBe('erro')
+  })
+
+  describe('transcrever_segmentos (estudar-referencias D4)', () => {
+    const corpo_ok = {
+      texto: 'Olá. Tudo bem?',
+      idioma: 'pt',
+      segmentos: [{ inicio: 0, fim: 1.25, texto: 'Olá.' }, { inicio: 1.25, fim: 2.5, texto: 'Tudo bem?' }],
+    }
+
+    it('passa --segmentos e devolve texto, idioma e segmentos', async () => {
+      const { t, chamadas } = montar({ saida: JSON.stringify(corpo_ok) })
+      const r = await t.transcrever_segmentos('C:/ref/video.mp4', 10)
+      expect(r).toEqual({ estado: 'ok', ...corpo_ok })
+      expect(chamadas[0].args).toEqual([
+        'C:/app/ferramentas/tts/transcrever.py',
+        '--segmentos',
+        'C:/app/ferramentas/voz_local/whisper',
+        'C:/ref/video.mp4',
+        'C:/app/ferramentas/ffmpeg.exe',
+      ])
+      expect(chamadas[0].env?.CUDA_VISIBLE_DEVICES).toBe('')
+    })
+
+    it('aceita lista de segmentos vazia (áudio sem fala)', async () => {
+      const { t } = montar({ saida: JSON.stringify({ texto: '', idioma: 'en', segmentos: [] }) })
+      expect(await t.transcrever_segmentos('a.wav', 3)).toEqual({ estado: 'ok', texto: '', idioma: 'en', segmentos: [] })
+    })
+
+    it('o transcrever simples continua sem --segmentos', async () => {
+      const { t, chamadas } = montar({ saida: '{"texto":"x"}' })
+      await t.transcrever('a.wav')
+      expect(chamadas[0].args).not.toContain('--segmentos')
+    })
+
+    it.each([
+      ['não é json', 'isto não é json'],
+      ['sem segmentos', JSON.stringify({ texto: 'a', idioma: 'pt' })],
+      ['sem idioma', JSON.stringify({ texto: 'a', segmentos: [] })],
+      ['tempo não numérico', JSON.stringify({ texto: 'a', idioma: 'pt', segmentos: [{ inicio: '0', fim: 1, texto: 'a' }] })],
+      ['fim antes do início', JSON.stringify({ texto: 'a', idioma: 'pt', segmentos: [{ inicio: 2, fim: 1, texto: 'a' }] })],
+      ['tempo infinito', '{"texto":"a","idioma":"pt","segmentos":[{"inicio":0,"fim":1e999,"texto":"a"}]}'],
+      ['texto do segmento ausente', JSON.stringify({ texto: 'a', idioma: 'pt', segmentos: [{ inicio: 0, fim: 1 }] })],
+    ])('JSON inválido (%s) vira erro', async (_nome, saida) => {
+      const { t } = montar({ saida })
+      const r = await t.transcrever_segmentos('a.wav', 3)
+      expect(r.estado).toBe('erro')
+      if (r.estado === 'erro') expect(r.mensagem).toMatch(/inválida/i)
+    })
+
+    it('sem o transcritor instalado, devolve "ausente" sem abrir processo', async () => {
+      const { t, spawn } = montar({ saida: '{}' }, { pronto: () => false })
+      await expect(t.transcrever_segmentos('a.wav', 3)).resolves.toEqual({ estado: 'ausente' })
+      expect(spawn).not.toHaveBeenCalled()
+    })
+
+    it('exit diferente de 0 vira erro com o stderr', async () => {
+      const { t } = montar({ erro: 'Traceback: boom', codigo: 1 })
+      const r = await t.transcrever_segmentos('a.wav', 3)
+      expect(r.estado).toBe('erro')
+      if (r.estado === 'erro') expect(r.mensagem).toContain('boom')
+    })
+
+    it('limite = max(base, 1,5 × duração)', () => {
+      expect(limite_segmentos_ms(10)).toBe(TIMEOUT_PADRAO_MS)
+      expect(limite_segmentos_ms(600)).toBe(900_000)
+      expect(limite_segmentos_ms(0.1, 20)).toBe(150)
+      expect(limite_segmentos_ms(0.001, 20)).toBe(20)
+      expect(limite_segmentos_ms(Number.NaN)).toBe(TIMEOUT_PADRAO_MS)
+    })
+
+    it('o tempo limite cresce com a duração', async () => {
+      vi.useFakeTimers()
+      try {
+        const { t, filhos } = montar({ mudo: true }, { timeout_ms: 20 })
+        let fim: unknown = null
+        const p = t.transcrever_segmentos('a.wav', 0.1).then((r) => { fim = r })
+        await vi.advanceTimersByTimeAsync(100)
+        expect(fim).toBeNull()
+        expect(filhos[0].kill).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(60)
+        await p
+        expect(filhos[0].kill).toHaveBeenCalled()
+        expect(fim).toMatchObject({ estado: 'erro' })
+        if ((fim as { estado: string }).estado === 'erro') expect((fim as { mensagem: string }).mensagem).toMatch(/tempo/i)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('o abort encerra o processo', async () => {
+      const { t, filhos } = montar({ mudo: true })
+      const ctrl = new AbortController()
+      const p = t.transcrever_segmentos('a.wav', 3, ctrl.signal)
+      await new Promise((r) => setTimeout(r, 5))
+      ctrl.abort()
+      const r = await p
+      expect(r.estado).toBe('erro')
+      expect(filhos[0].kill).toHaveBeenCalled()
+    })
   })
 
   it('falha ao abrir o processo vira o estado de erro', async () => {

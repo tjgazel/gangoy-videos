@@ -36,8 +36,17 @@ import {
   type DepsVozLocal,
   type SondaVozLocal,
 } from './instalar_voz_local'
+import {
+  caminhos_download,
+  deps_download_reais,
+  instalar_download,
+  sondar_download,
+  type CaminhosDownload,
+  type DepsDownload,
+  type SondaDownload,
+} from './instalar_download'
 
-export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'voxcpm' | 'transcritor'
+export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'voxcpm' | 'transcritor' | 'download'
 export type EstadoFerramenta = 'ok' | 'ausente' | 'falha'
 
 export interface StatusFerramenta {
@@ -74,10 +83,14 @@ export interface ProbesFerramentas {
   // probes sem ela (testes antigos) mostram as duas como "ausente", sem rodar nada.
   voz_local?: DepsVozLocal
   caminhos_voz_local?: CaminhosVozLocal
+  // estudar-referencias 1.1 · sonda e instalação do yt-dlp + Deno. Opcional: sem ela
+  // (testes antigos) a ferramenta aparece como "ausente", sem rodar nada.
+  download?: DepsDownload
+  caminhos_download?: CaminhosDownload
 }
 
 export const NOMES_FERRAMENTAS: readonly NomeFerramenta[] = [
-  'ffmpeg', 'ollama', 'python', 'comfyui', 'voxcpm', 'transcritor',
+  'ffmpeg', 'ollama', 'python', 'comfyui', 'voxcpm', 'transcritor', 'download',
 ]
 
 const ROTULOS: Record<NomeFerramenta, string> = {
@@ -87,6 +100,7 @@ const ROTULOS: Record<NomeFerramenta, string> = {
   comfyui: 'ComfyUI (renderização de imagem e vídeo)',
   voxcpm: 'VoxCPM2 (voz local na GPU)',
   transcritor: 'Transcritor (checagem de pronúncia)',
+  download: 'Download de vídeos (estudo de referências)',
 }
 
 function nome_valido(nome: string): nome is NomeFerramenta {
@@ -130,6 +144,22 @@ function status_voz_local(nome: NomeVozLocal, sonda: SondaVozLocal | null): Stat
     nome,
     'ausente',
     `${sonda.motivo} Use o botão "Instalar": o app instala os pacotes numa pasta isolada, sem tocar no torch, e baixa o modelo.`,
+  )
+}
+
+// estudar-referencias 1.1 · sonda do download → chip: pronto = ok; senão ausente.
+async function sondar_ferramenta_download(probes: ProbesFerramentas): Promise<SondaDownload | null> {
+  if (!probes.download) return null
+  return sondar_download(probes.download, probes.caminhos_download ?? caminhos_download())
+}
+
+function status_download(sonda: SondaDownload | null): StatusFerramenta {
+  if (!sonda) return status('download', 'ausente', `${ROTULOS.download}: sonda não configurada.`)
+  if (sonda.estado === 'pronto') return status('download', 'ok', sonda.motivo)
+  return status(
+    'download',
+    'ausente',
+    `${sonda.motivo} Use o botão "Instalar": o app instala o yt-dlp numa pasta isolada do Python embutido e baixa o Deno, sem pedir administrador.`,
   )
 }
 
@@ -202,6 +232,8 @@ export async function verificar_ferramenta(
     case 'voxcpm':
     case 'transcritor':
       return status_voz_local(nome, await sondar_voz_local(probes, nome))
+    case 'download':
+      return status_download(await sondar_ferramenta_download(probes))
   }
 }
 
@@ -251,6 +283,17 @@ export async function instalar_ferramenta(
       return status(nome, 'falha', `Não foi possível instalar: ${resultado.erro}. Verifique a rede e tente de novo.`)
     }
     return status_voz_local(nome, await sondar_voz_local(probes, nome))
+  }
+  if (nome === 'download') {
+    // estudar-referencias 1.1 · idempotente por etapa (pacotes e Deno).
+    const sonda = await sondar_ferramenta_download(probes)
+    if (!sonda || !probes.download) return status_download(sonda)
+    if (sonda.estado === 'pronto' && !forcar) return ja_disponivel('download')
+    const resultado = await instalar_download(probes.download, { caminhos: probes.caminhos_download, aoProgresso, forcar })
+    if (!resultado.ok) {
+      return status('download', 'falha', `Não foi possível instalar: ${resultado.erro}. Verifique a rede e tente de novo.`)
+    }
+    return status_download(await sondar_ferramenta_download(probes))
   }
   const deps = depsInstalar ?? deps_instalar_reais()
   if (nome === 'ffmpeg') {
@@ -361,5 +404,7 @@ export function probes_reais(): ProbesFerramentas {
     },
     // vozes-gratis 2.6 · sondas reais do VoxCPM2 e do transcritor.
     voz_local: deps_voz_local_reais(),
+    // estudar-referencias 1.1 · yt-dlp + Deno em ferramentas/download/.
+    download: deps_download_reais(),
   }
 }

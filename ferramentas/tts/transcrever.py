@@ -1,6 +1,9 @@
 # vozes-gratis 3.2 . Transcritor da checagem de pronuncia (design D5).
-# Uso: python transcrever.py <pasta_modelo_whisper> <arquivo.wav> <ffmpeg>
+# Uso: python transcrever.py [--segmentos] <pasta_modelo_whisper> <arquivo> <ffmpeg>
 # Stdout: so um JSON {"texto": ...}. Logs e erros vao para o stderr.
+# Com --segmentos (estudar-referencias D4, em qualquer posicao): idioma
+# automatico e {"texto", "idioma", "segmentos": [{"inicio", "fim", "texto"}]},
+# tempos em segundos com 2 casas. Aceita video direto (o ffmpeg decodifica).
 # O Python embutido ignora o PYTHONPATH (python311._pth): a pasta de pacotes
 # chega em GANGOY_VOZ_LOCAL_SITE e entra no sys.path antes dos imports.
 # O audio e decodificado pelo ffmpeg (f32le, mono, 16 kHz) porque o PyAV 19 e
@@ -16,10 +19,13 @@ def log(msg):
 
 
 def main():
-    if len(sys.argv) != 4:
-        log('uso: transcrever.py <modelo_whisper> <arquivo.wav> <ffmpeg>')
+    args = sys.argv[1:]
+    com_segmentos = '--segmentos' in args
+    args = [a for a in args if a != '--segmentos']
+    if len(args) != 3:
+        log('uso: transcrever.py [--segmentos] <modelo_whisper> <arquivo> <ffmpeg>')
         return 2
-    modelo, wav, ffmpeg = sys.argv[1], sys.argv[2], sys.argv[3]
+    modelo, wav, ffmpeg = args[0], args[1], args[2]
 
     site = os.environ.get('GANGOY_VOZ_LOCAL_SITE')
     if site:
@@ -40,10 +46,22 @@ def main():
 
     log('carregando o whisper de ' + modelo)
     m = WhisperModel(modelo, device='cpu', compute_type='int8')
-    segmentos, _ = m.transcribe(audio, language='pt', beam_size=5)
-    texto = ' '.join(s.text.strip() for s in segmentos).strip()
+    if not com_segmentos:
+        segmentos, _ = m.transcribe(audio, language='pt', beam_size=5)
+        texto = ' '.join(s.text.strip() for s in segmentos).strip()
+        sys.stdout.write(json.dumps({'texto': texto}, ensure_ascii=False))
+        sys.stdout.flush()
+        return 0
 
-    sys.stdout.write(json.dumps({'texto': texto}, ensure_ascii=False))
+    segmentos, info = m.transcribe(audio, language=None, beam_size=5)
+    lista = []
+    for s in segmentos:
+        inicio = round(float(s.start), 2)
+        fim = max(inicio, round(float(s.end), 2))
+        lista.append({'inicio': inicio, 'fim': fim, 'texto': s.text.strip()})
+    texto = ' '.join(x['texto'] for x in lista).strip()
+    corpo = {'texto': texto, 'idioma': info.language or '', 'segmentos': lista}
+    sys.stdout.write(json.dumps(corpo, ensure_ascii=False))
     sys.stdout.flush()
     return 0
 

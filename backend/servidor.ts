@@ -95,6 +95,9 @@ import { criar_transcritor, type Transcritor } from './modulos/transcritor'
 import { criar_executar_ffmpeg } from './modulos/executar_ffmpeg'
 import { gpu_voz_efetiva } from './modulos/agendador_gpu'
 import { registrar_rotas_vozes_locais } from './rotas/vozes_locais'
+import { registrar_rotas_referencias, type ContextoRotasReferencias } from './rotas/referencias'
+import { caminhos_download, sondar_download } from './modulos/instalar_download'
+import { criar_youtube_download } from './modulos/youtube_download'
 import { criar_router_projetos } from './rotas/projetos'
 import { faixa_duracao } from './modulos/visuais'
 import { estado_render_cenas, estado_render_final } from './modulos/servico_estado_projeto'
@@ -136,6 +139,9 @@ export interface DepsServidor {
   // Sem `deps_voz_local` (testes antigos), o provedor não é ligado: o catálogo segue sem o VoxCPM2.
   // Sem `pronto`, o VoxCPM2 fica "não instalado" (testes nunca abrem Python); `iniciar_servidor`
   // passa a sonda real em cache. Sem `motor`, o real (só sobe o Python na primeira síntese).
+  // estudar-referencias · 3.3 · Sonda da ferramenta de download, yt-dlp, ffprobe e limite do arquivo
+  // local injetáveis (testes). Sem eles, os reais: a sonda usa `probes.download` (ausente = não instalado).
+  deps_referencias?: Partial<Pick<ContextoRotasReferencias, 'sondar_download' | 'youtube' | 'sondar_duracao' | 'limite_arquivo'>>
   deps_voz_local?: {
     motor?: Pick<MotorVoxcpm, 'sintetizar' | 'encerrar'>
     pronto?: () => boolean | Promise<boolean>
@@ -274,17 +280,22 @@ export function criar_servidor(
   if (voxcpm_ligado) definir_provedor_voxcpm(provedor_voxcpm)
   // vozes-gratis · 3.3 · D5 · Transcritor real: abre o Python a cada chamada; o ffmpeg do app é
   // resolvido a cada uso (sem ele, a transcrição falha e a cena fica `nao_verificada`).
+  const transcritor_real = (): Transcritor | null => {
+    const ffmpeg = (deps.probes ?? probes_reais()).ffmpeg_binario()
+    if (!ffmpeg) return null
+    const c = caminhos_voz_local()
+    return criar_transcritor({
+      python: c.python, site: c.site, modelo: c.whisper, ffmpeg,
+      script: path.join(config_padrao().dir_ferramentas, 'tts', 'transcrever.py'),
+      pronto: voz_local.pronto_transcritor ?? (() => false),
+    })
+  }
+  const sem_ffmpeg = { estado: 'erro', mensagem: 'O ffmpeg não está instalado.' } as const
   const transcritor_voz: Transcritor | undefined = !voxcpm_ligado ? undefined : voz_local.transcritor ?? {
-    transcrever: async (wav, signal) => {
-      const ffmpeg = (deps.probes ?? probes_reais()).ffmpeg_binario()
-      if (!ffmpeg) return { estado: 'erro', mensagem: 'O ffmpeg não está instalado.' }
-      const c = caminhos_voz_local()
-      return criar_transcritor({
-        python: c.python, site: c.site, modelo: c.whisper, ffmpeg,
-        script: path.join(config_padrao().dir_ferramentas, 'tts', 'transcrever.py'),
-        pronto: voz_local.pronto_transcritor ?? (() => false),
-      }).transcrever(wav, signal)
-    },
+    transcrever: async (wav, signal) => transcritor_real()?.transcrever(wav, signal) ?? sem_ffmpeg,
+    // estudar-referencias · D4 · Fala com tempos (idioma automático).
+    transcrever_segmentos: async (arquivo, duracao_s, signal) =>
+      transcritor_real()?.transcrever_segmentos(arquivo, duracao_s, signal) ?? sem_ffmpeg,
   }
   const barramento = deps.barramento ?? criar_barramento()
   vincular_barramento(banco, barramento)
@@ -666,6 +677,23 @@ export function criar_servidor(
   registrar_rotas_voz(app, { banco, executor, resolver_workspace, sintetizar_previa: deps_voz?.sintetizar, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
   registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, chat: voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal)) })
   registrar_rotas_personagens(app, { banco })
+  registrar_rotas_referencias(app, {
+    banco,
+    resolver_workspace,
+    executor,
+    sondar_download: async () => {
+      const p = deps.probes ?? probes_reais()
+      if (!p.download) return { estado: 'nao_instalado', motivo: 'Sonda do download não configurada.' }
+      return sondar_download(p.download, p.caminhos_download ?? caminhos_download())
+    },
+    youtube: () => {
+      const binario = (deps.probes ?? probes_reais()).ffmpeg_binario()
+      if (!binario) throw new ErroOperacional('O ffmpeg não está instalado.', 'Instale o ffmpeg no painel Sistema e tente de novo.', 409)
+      return criar_youtube_download({ caminhos: caminhos_download(), ffmpeg: binario })
+    },
+    sondar_duracao: deps.sondar ?? null,
+    ...deps.deps_referencias,
+  })
 
   // estudio-shell-ui · Router de projetos (pipeline), antes do 404 genérico.
   app.use('/api/projetos', criar_router_projetos({ banco, resolver_workspace }))

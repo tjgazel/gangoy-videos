@@ -19,6 +19,9 @@ export interface OpcoesExecutarFfmpeg {
   signal?: AbortSignal
   // Chamado a cada linha completa do stdout (com `-progress pipe:1`, as linhas `frame=…`).
   ao_progresso_linha?: (linha: string) => void
+  // estudar-referencias · D7 · Chamado a cada linha completa do stderr (onde `showinfo`,
+  // `ebur128` e `silencedetect` escrevem). Não muda o log das últimas linhas em falha.
+  ao_stderr_linha?: (linha: string) => void
   // Diretório de trabalho do processo (padrão: o do servidor).
   cwd?: string
 }
@@ -93,6 +96,21 @@ export function criar_executar_ffmpeg(binario: string, args_prefixo: string[] = 
         if (resto) opcoes.ao_progresso_linha?.(resto)
         resto = ''
       })
+      const ao_stderr = opcoes.ao_stderr_linha
+      if (ao_stderr) {
+        let resto_err = ''
+        filho.stderr?.setEncoding('utf8')
+        filho.stderr?.on('data', (pedaco: string) => {
+          resto_err += pedaco
+          const linhas = resto_err.split(/\r?\n|\r/)
+          resto_err = linhas.pop() ?? ''
+          for (const linha of linhas) ao_stderr(linha)
+        })
+        filho.stderr?.on('end', () => {
+          if (resto_err) ao_stderr(resto_err)
+          resto_err = ''
+        })
+      }
     })
 }
 

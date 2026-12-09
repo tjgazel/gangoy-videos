@@ -21,6 +21,8 @@ export interface ModeloOllama {
 export interface MensagemChat {
   role: 'system' | 'user' | 'assistant'
   content: string
+  // estudar-referencias · D5 · Imagens em base64 puro (sem prefixo `data:`), para modelos com visão.
+  images?: string[]
 }
 
 export interface PedidoChatOllama {
@@ -69,6 +71,37 @@ export async function obter_versao(url_base = URL_OLLAMA_PADRAO): Promise<string
   const corpo = await ler_json(`${url_base}/api/version`)
   const versao = (corpo as { version?: unknown })?.version
   return typeof versao === 'string' ? versao : null
+}
+
+// estudar-referencias · D5 · POST /api/show → `capabilities` do modelo (ex.: completion, vision).
+// Qualquer falha (serviço parado, modelo inexistente, resposta sem o campo) → [].
+export async function capacidades_modelo(nome: string, url_base = URL_OLLAMA_PADRAO): Promise<string[]> {
+  try {
+    const res = await fetch(`${url_base}/api/show`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: nome }),
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!res.ok) return []
+    const caps: unknown = ((await res.json()) as { capabilities?: unknown })?.capabilities
+    return Array.isArray(caps) ? caps.filter((c): c is string => typeof c === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+// estudar-referencias · D5 · Modelo de visão: o configurado, se tiver `vision`; senão o primeiro
+// instalado com `vision`; nenhum → null (quem chama avisa com MSG_SEM_MODELO_VISAO).
+export async function escolher_modelo_visao(
+  configurado: string | null,
+  url_base = URL_OLLAMA_PADRAO,
+): Promise<string | null> {
+  if (configurado && (await capacidades_modelo(configurado, url_base)).includes('vision')) return configurado
+  for (const m of await listar_modelos(url_base)) {
+    if ((await capacidades_modelo(m.nome, url_base)).includes('vision')) return m.nome
+  }
+  return null
 }
 
 // Política D-6 por request: só zera a retenção quando o job disputa a
@@ -142,7 +175,7 @@ export function construir_pedido_chat(
 ): PedidoChatOllama {
   return {
     model: modelo,
-    messages: mensagens.map((m) => ({ ...m })),
+    messages: mensagens.map((m) => ({ ...m, ...(m.images ? { images: [...m.images] } : {}) })),
     stream: false,
     keep_alive: keep_alive_para(opcoes.job_gpu ?? null, opcoes.contexto_gpu ?? null),
     think: false,

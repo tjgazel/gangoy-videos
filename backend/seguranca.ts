@@ -1,6 +1,6 @@
 // endurecer-app · 3.1 · Middleware de token de sessão e origem (D1 a D3).
 // Origem fora da lista → 403 (antes do token); token em `X-Gangoy-Token` (ou `?t=` só em
-// GET /api/eventos e GET /api/midia/*) → 401 se ausente ou diferente. Só o preflight passa sem token.
+// GET /api/eventos, GET /api/midia/* e GET /api/referencias/:id/quadros/:video/:arquivo) → 401 se ausente ou diferente. Só o preflight passa sem token.
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
@@ -18,9 +18,12 @@ function tokens_iguais(recebido: string, esperado: string): boolean {
   return timingSafeEqual(a, b)
 }
 
+// estudar-referencias · 4.2 · Os quadros da ficha também vão em <img>, que não manda header.
+const RE_QUADRO_REFERENCIA = /^\/api\/referencias\/[^/]+\/quadros\/[^/]+\/[^/]+$/
+
 function aceita_token_na_query(req: Request): boolean {
   if (req.method !== 'GET') return false
-  return req.path === '/api/eventos' || req.path.startsWith('/api/midia/')
+  return req.path === '/api/eventos' || req.path.startsWith('/api/midia/') || RE_QUADRO_REFERENCIA.test(req.path)
 }
 
 function extrair_token(req: Request): string | null {

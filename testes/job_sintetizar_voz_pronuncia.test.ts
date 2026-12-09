@@ -71,6 +71,7 @@ function voxcpm_falso(): { deps: DepsProvedorVoxcpm; sementes: number[] } {
 function transcritor_por_conteudo(mapa: Record<string, number>): Transcritor & { chamadas: number } {
   const t = {
     chamadas: 0,
+    transcrever_segmentos: async () => ({ estado: 'ausente' as const }),
     async transcrever(wav: string): Promise<ResultadoTranscricao> {
       t.chamadas++
       const conteudo = readFileSync(wav, 'utf8')
@@ -158,7 +159,7 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     const { projeto_id, audio } = preparar('voxcpm/abc')
     let n = 0
     const falsa = async (pedido: PedidoSintese) => { n++; writeFileSync(pedido.saida, 'falsa'); return { ok: true } }
-    const ausente: Transcritor = { transcrever: async () => ({ estado: 'ausente' }) }
+    const ausente: Transcritor = { transcrever: async () => ({ estado: 'ausente' }), transcrever_segmentos: async () => ({ estado: 'ausente' }) }
     const final = await rodar(projeto_id, { sintetizar_voz: falsa, transcritor: ausente })
     expect(final?.status).toBe('concluido')
     expect(n).toBe(1)
@@ -169,7 +170,7 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
   it('erro do transcritor ou transcritor não injetado também deixam "nao_verificada"', async () => {
     const falsa = async (pedido: PedidoSintese) => { writeFileSync(pedido.saida, 'falsa'); return { ok: true } }
     const com_erro = preparar('voxcpm/abc')
-    const erro: Transcritor = { transcrever: async () => ({ estado: 'erro', mensagem: 'falhou' }) }
+    const erro: Transcritor = { transcrever: async () => ({ estado: 'erro', mensagem: 'falhou' }), transcrever_segmentos: async () => ({ estado: 'ausente' }) }
     expect((await rodar(com_erro.projeto_id, { sintetizar_voz: falsa, transcritor: erro }))?.status).toBe('concluido')
     expect(cena(com_erro.projeto_id).pronuncia_estado).toBe('nao_verificada')
     const sem = preparar('voxcpm/abc')
@@ -184,6 +185,7 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     const controle = new AbortController()
     const transcritor: Transcritor = {
       async transcrever() { controle.abort(); return { estado: 'ok', texto: com_semelhanca(0.5) } },
+      transcrever_segmentos: async () => ({ estado: 'ausente' }),
     }
     const job = criar_job(banco, { nome: 'sintetizar_voz', prioridade: 'batch', projeto_id, gpu: '1', parametros: { projeto_id, ordem: 1, workspace: raiz } })
     const final = await executar_como_job(

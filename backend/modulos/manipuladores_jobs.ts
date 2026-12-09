@@ -25,8 +25,11 @@ import type { FuncaoSintetizar } from './servico_tts'
 import { criar_manipulador_exportar, type FuncaoFfmpeg } from './job_exportar'
 import type { Relogio } from './relogio'
 import { probes_reais } from './ferramentas'
+import { criar_manipulador_estudar_video, deps_estudar_video_padrao, type DepsEstudarVideo } from './job_estudar_video'
+import { criar_referencias } from './referencias'
+import { criar_ao_concluir_estudo, criar_manipulador_resumir_canal, deps_resumir_canal_padrao } from './job_resumir_canal'
 
-export type NomeJob = 'gerar_enredo' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'exportar'
+export type NomeJob = 'gerar_enredo' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'exportar' | 'estudar_video' | 'resumir_canal'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -49,6 +52,8 @@ export interface DepsManipuladores {
   // movimento-real-comfyui · D10/D13 · GPUs do perfil e GPU efetiva do ComfyUI, para a checagem de VRAM.
   listar_gpus?: () => Gpu[]
   gpu_comfyui?: string | (() => string)
+  // estudar-referencias · 3.1 · Dependências do `estudar_video` (testes trocam download, ffmpeg e Ollama).
+  deps_estudar_video?: Partial<DepsEstudarVideo>
 }
 
 export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<NomeJob, ManipuladorJob>> {
@@ -90,6 +95,13 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     }),
     sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, sintetizar_voz: deps.funcao_sintetizar, transcritor: deps.transcritor }),
     exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
+    estudar_video: criar_manipulador_estudar_video({
+      ...deps_estudar_video_padrao({ banco: deps.banco, url_ollama: deps.url_ollama, chat, transcritor: deps.transcritor }),
+      // estudar-referencias · 3.2 · D9 · O último vídeo selecionado estudado enfileira `resumir_canal`.
+      ao_concluir: criar_ao_concluir_estudo({ banco: deps.banco, referencias: criar_referencias({ banco: deps.banco }), obter_executor: deps.obter_executor }),
+      ...deps.deps_estudar_video,
+    }),
+    resumir_canal: criar_manipulador_resumir_canal(deps_resumir_canal_padrao({ banco: deps.banco, url_ollama: deps.url_ollama, chat })),
   }
 }
 

@@ -6,6 +6,7 @@ import Sistema from './telas/sistema.vue'
 import Jobs from './telas/jobs.vue'
 import Configuracoes from './telas/configuracoes.vue'
 import Projetos from './telas/projetos.vue'
+import Referencias from './telas/referencias.vue'
 import NovoProjeto from './telas/novo_projeto.vue'
 import AbaEpisodios from './telas/projeto/aba_episodios.vue'
 import AbaPlano from './telas/projeto/aba_plano.vue'
@@ -33,6 +34,7 @@ export const roteador = createRouter({
     { path: '/jobs', name: 'jobs', component: Jobs, meta: { migalha: 'Jobs' } },
     { path: '/configuracoes', name: 'configuracoes', component: Configuracoes, meta: { migalha: 'Configurações' } },
     { path: '/projetos', name: 'projetos', component: Projetos, meta: { migalha: 'Projetos' } },
+    { path: '/referencias', name: 'referencias', component: Referencias, meta: { migalha: 'Referências' } },
     {
       path: '/projetos/novo',
       name: 'novo-projeto',

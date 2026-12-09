@@ -14,6 +14,8 @@ import {
   TEMPO_LIMITE_CHAT_MS,
   keep_alive_para,
   listar_modelos,
+  capacidades_modelo,
+  escolher_modelo_visao,
   obter_versao,
   type PedidoChatOllama,
 } from '../backend/modulos/servico_ollama'
@@ -50,6 +52,25 @@ beforeAll(async () => {
           return
         }
         res.end(JSON.stringify({ message: { role: 'assistant', content: 'ok' } }))
+      })
+      return
+    }
+    if (req.url === '/api/show') {
+      let corpo = ''
+      req.on('data', (d) => (corpo += d))
+      req.on('end', () => {
+        const { model } = JSON.parse(corpo) as { model: string }
+        res.setHeader('Content-Type', 'application/json')
+        const caps: Record<string, string[]> = {
+          'llama3.2:3b': ['completion', 'tools'],
+          'qwen3.8:27b': ['completion', 'vision'],
+        }
+        if (!caps[model]) {
+          res.statusCode = 404
+          res.end(JSON.stringify({ error: 'model not found' }))
+          return
+        }
+        res.end(JSON.stringify({ capabilities: caps[model] }))
       })
       return
     }
@@ -129,3 +150,26 @@ describe('projetos-e-cast · verificação na tela — enredo sem raciocínio lo
   })
 })
 
+
+describe('estudar-referencias · D5 — modelo de visão', () => {
+  it('MensagemChat aceita images e o pedido as repassa ao /api/chat', async () => {
+    const pedido = construir_pedido_chat('m', [{ role: 'user', content: 'veja', images: ['QUJD'] }])
+    expect(pedido.messages[0].images).toEqual(['QUJD'])
+    pedidos_chat.length = 0
+    await chat_ollama(pedido, base)
+    expect((pedidos_chat[0].messages as Array<{ images?: string[] }>)[0].images).toEqual(['QUJD'])
+  })
+
+  it('capacidades_modelo: lê capabilities do /api/show; falha → []', async () => {
+    expect(await capacidades_modelo('qwen3.8:27b', base)).toEqual(['completion', 'vision'])
+    expect(await capacidades_modelo('inexistente', base)).toEqual([])
+    expect(await capacidades_modelo('qwen3.8:27b', 'http://127.0.0.1:1')).toEqual([])
+  })
+
+  it('escolher_modelo_visao: configurado com vision; senão o primeiro instalado com vision; nenhum → null', async () => {
+    expect(await escolher_modelo_visao('qwen3.8:27b', base)).toBe('qwen3.8:27b')
+    expect(await escolher_modelo_visao('llama3.2:3b', base)).toBe('qwen3.8:27b')
+    expect(await escolher_modelo_visao(null, base)).toBe('qwen3.8:27b')
+    expect(await escolher_modelo_visao(null, 'http://127.0.0.1:1')).toBeNull()
+  })
+})

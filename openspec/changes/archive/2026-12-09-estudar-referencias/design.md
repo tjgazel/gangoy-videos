@@ -17,6 +17,12 @@ O app já tem Python embutido com `pip --target`, faster-whisper (no site da voz
 - **D9 · Jobs.** `estudar_video` (um por vídeo, fila compartilhada sem GPU fixa, como os jobs de LLM; o Ollama gerencia a própria VRAM) apaga `tmp/` num `finally` e regrava a ficha pelo id do vídeo, então a retomada não duplica. O último `estudar_video` de um canal enfileira `resumir_canal`.
 - **D10 · Arquivo local.** Corpo cru com limite de 4 GB (mesmo padrão da voz clonada), gravado em `tmp/` e estudado pelo mesmo job, sem o passo de download.
 
+- **D11 · Modelo de texto sem projeto.** A ficha não pertence a um projeto, então o modelo de texto vem da config `ollama_modelo_texto`; vazia, do `modelo` do projeto atualizado mais recentemente; sem projeto, do próprio modelo de visão. Vídeo sem áudio ou sem transcritor não derruba o job: som e fala ficam nulos.
+
+## Medição (09/12/2026, RTX 5070 Ti)
+
+Canal real com 264 vídeos: listagem e pré-seleção corretas (60 vídeos datados, 4 no último ano). Cinco vídeos de 6 a 13 min levaram de 2,6 a 4,6 min cada (cerca de 20 min no total) e o `resumir_canal`, cerca de 10 s. Os títulos estavam em inglês, mas o áudio foi detectado como `pt`: o idioma da ficha vem da fala, não do título.
+
 ## Riscos
 
 - Termos do YouTube: o usuário aceitou o risco. Mitigação: sem conta, ritmo de um download por vez e nada republicado.

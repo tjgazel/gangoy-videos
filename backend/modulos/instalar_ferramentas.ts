@@ -77,7 +77,7 @@ function mensagem_erro(erro: unknown, ferramenta: string): string {
 // ffmpeg-release-essentials/, ComfyUI-master/). O probe aceita o arquivo
 // direto em ferramentas/<ferramenta>/ — move-se o conteúdo da subpasta para
 // o topo e ela é removida. Sem subpasta e sem o marcador → erro pt-BR.
-async function desaninhar(destino: string, marcador: string, ferramenta: string): Promise<void> {
+export async function desaninhar(destino: string, marcador: string, ferramenta: string): Promise<void> {
   if (existsSync(path.join(destino, marcador))) return
   const entradas = await readdir(destino, { withFileTypes: true })
   const candidatas = await Promise.all(

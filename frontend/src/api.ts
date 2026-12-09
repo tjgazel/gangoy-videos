@@ -37,6 +37,12 @@ import type {
   RespostaVozLocal,
   VozLocalApi,
 } from '@compartilhado/contratos/vozes_locais';
+import type {
+  Referencia,
+  RespostaListaReferencias,
+  RespostaReferencia,
+  VideoReferencia,
+} from '@compartilhado/contratos/referencias';
 import { API_BASE, obter_token } from './config';
 
 type ProblemaErro = NonNullable<Erro['problemas']>[number];
@@ -1042,4 +1048,104 @@ export async function remover_campo_provedor(id: string, campo: string): Promise
   return request<ProvedorListadoApi>(`/api/provedores/${encodeURIComponent(id)}/${encodeURIComponent(campo)}`, {
     method: 'DELETE',
   });
+}
+
+// estudar-referencias · 4.1 · Referências estudadas localmente (contrato em referencias.ts; rotas em
+// backend/rotas/referencias.ts). Erros viram ErroApi (409 da ferramenta de download com a mensagem).
+export type { Referencia, VideoReferencia };
+
+// GET /api/referencias → lista com os vídeos de cada referência.
+export async function listar_referencias(): Promise<Referencia[]> {
+  const { referencias } = await request<RespostaListaReferencias>('/api/referencias');
+  return referencias;
+}
+
+export async function obter_referencia(id: string): Promise<Referencia> {
+  const { referencia } = await request<RespostaReferencia>(`/api/referencias/${encodeURIComponent(id)}`);
+  return referencia;
+}
+
+// POST { url } → 201 com a referência em "listando" (canal) ou "pronta" (vídeo avulso).
+export async function cadastrar_referencia(url: string): Promise<Referencia> {
+  const { referencia } = await request<RespostaReferencia>('/api/referencias', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  });
+  return referencia;
+}
+
+// O tsconfig.node (que também checa este arquivo) não tem a lib DOM: tipo mínimo do XHR.
+interface XhrMin {
+  status: number;
+  statusText: string;
+  responseText: string;
+  upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null };
+  onload: (() => void) | null;
+  onerror: (() => void) | null;
+  open(metodo: string, url: string): void;
+  setRequestHeader(nome: string, valor: string): void;
+  send(corpo: unknown): void;
+}
+
+// POST cru com o vídeo no corpo e o nome na query. Usa XMLHttpRequest para informar o
+// progresso do envio (0 a 100); o tratamento de erro segue o de `request`.
+export function enviar_arquivo_referencia(arquivo: File, ao_progresso?: (pct: number) => void): Promise<Referencia> {
+  return new Promise<Referencia>((resolver, rejeitar) => {
+    const Xhr = (globalThis as unknown as { XMLHttpRequest: new () => XhrMin }).XMLHttpRequest;
+    const xhr = new Xhr();
+    xhr.open('POST', `${API_BASE}/api/referencias/arquivo?nome=${encodeURIComponent(arquivo.name)}`);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    const token = obter_token();
+    if (token) xhr.setRequestHeader('X-Gangoy-Token', token);
+    if (ao_progresso) {
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) ao_progresso(Math.round((e.loaded / e.total) * 100));
+      };
+    }
+    xhr.onerror = () =>
+      rejeitar(
+        new ErroApi(
+          'Não foi possível falar com o servidor do app.',
+          undefined,
+          'Confira se o app está aberto; se o problema continuar, reinicie o app.',
+        ),
+      );
+    xhr.onload = () => {
+      let corpo: (Partial<Erro> & { mensagem?: string } & Partial<RespostaReferencia>) | null = null;
+      try {
+        corpo = JSON.parse(xhr.responseText);
+      } catch {
+        corpo = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && corpo?.referencia) {
+        resolver(corpo.referencia);
+        return;
+      }
+      const err = new ErroApi(corpo?.erro ?? corpo?.mensagem ?? (xhr.statusText || 'Erro na requisição'), undefined, corpo?.sugestao);
+      err.status = xhr.status;
+      rejeitar(err);
+    };
+    xhr.send(arquivo);
+  });
+}
+
+// PUT { video_ids } → referência com a seleção nova (1 a 10 vídeos; fora disso, 400).
+export async function definir_selecao_referencia(id: string, video_ids: string[]): Promise<Referencia> {
+  const { referencia } = await request<RespostaReferencia>(`/api/referencias/${encodeURIComponent(id)}/selecao`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ video_ids }),
+  });
+  return referencia;
+}
+
+// POST → { jobs } enfileirados; 409 enquanto lista ou sem a ferramenta de download.
+export async function estudar_referencia(id: string): Promise<{ jobs: number }> {
+  return request<{ jobs: number }>(`/api/referencias/${encodeURIComponent(id)}/estudar`, { method: 'POST' });
+}
+
+// DELETE → 204; apaga a referência, as fichas e os quadros.
+export async function excluir_referencia(id: string): Promise<void> {
+  await request<void>(`/api/referencias/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
