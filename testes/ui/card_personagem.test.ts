@@ -31,7 +31,7 @@ const doc = (globalThis as unknown as { document: { body: unknown; querySelector
 
 const vozes = [
   { id: 'pm_alex', nome: 'Alex', genero: 'masculino' as const },
-  { id: 'pf_dora', nome: 'Dora', genero: 'feminino' as const },
+  { id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', genero: 'feminino' as const },
   { id: 'pm_santa', nome: 'Santa', genero: 'masculino' as const },
   { id: 'pf_ines', nome: 'Inês', genero: 'feminino' as const },
 ]
@@ -80,7 +80,7 @@ describe('card_personagem', () => {
   it('o seletor mostra só as vozes do gênero do personagem', () => {
     const { w } = montar_card()
     const ids = (w.vm as unknown as { vozes_ordenadas: { id: string }[] }).vozes_ordenadas.map((v) => v.id)
-    expect(ids).toEqual(['pf_dora', 'pf_ines'])
+    expect(ids).toEqual(['voxcpm/padrao-adulto_f1', 'pf_ines'])
   })
 
   it('vozes pt-BR vêm antes das de outros idiomas, só do gênero do personagem', () => {
@@ -88,11 +88,11 @@ describe('card_personagem', () => {
       { id: 'af_bella', nome: 'Af Bella', genero: 'feminino' as const },
       { id: 'am_adam', nome: 'Am Adam', genero: 'masculino' as const },
       { id: 'pm_alex', nome: 'Pm Alex', genero: 'masculino' as const },
-      { id: 'pf_dora', nome: 'Pf Dora', genero: 'feminino' as const },
+      { id: 'voxcpm/padrao-adulto_f1', nome: 'Pf Dora', genero: 'feminino' as const },
     ]
     const { w } = montar_card({ vozes })
     const ids = (w.vm as unknown as { vozes_ordenadas: { id: string }[] }).vozes_ordenadas.map((v) => v.id)
-    expect(ids).toEqual(['pf_dora', 'af_bella'])
+    expect(ids).toEqual(['voxcpm/padrao-adulto_f1', 'af_bella'])
   })
 
   it('genero_trocado_no_card: a lista segue o gênero escolhido, antes de salvar', async () => {
@@ -117,21 +117,21 @@ describe('card_personagem', () => {
     previa_voz.mockReset().mockResolvedValue(new Blob(['x']))
     vi.stubGlobal('Audio', class { src = ''; play = async () => {}; pause() {} })
     URL.createObjectURL = vi.fn(() => 'blob:falso')
-    const { w } = montar_card({ personagem: { ...personagem, voz: 'pf_dora' } })
+    const { w } = montar_card({ personagem: { ...personagem, voz: 'voxcpm/padrao-adulto_f1' } })
     expect(w.findComponent(SeletorVoz).exists()).toBe(true)
     await w.get('[data-testid="ouvir-voz"]').trigger('click')
     await flushPromises()
-    expect(previa_voz).toHaveBeenCalledWith('pf_dora')
+    expect(previa_voz).toHaveBeenCalledWith('voxcpm/padrao-adulto_f1')
     expect(w.get('[data-testid="personagem-salvar"]').attributes('disabled')).toBeDefined()
   })
 
-  it('Faixa etária e vozes infantis: marcar "Criança" envia faixa_etaria e o seletor lista primeiro as vozes masculinas de criança', async () => {
+  it('Faixa etária e vozes infantis: marcar "Criança" envia faixa_etaria e o seletor lista as masculinas, padrão na ordem da lista', async () => {
     const leo = { ...personagem, id: 'p2', nome: 'Léo', genero: 'masculino' as const, tipo: 'personagem' as const, faixa_etaria: null }
     const banco = [
-      { id: 'pm_alex', nome: 'Alex', genero: 'masculino' as const, faixa_etaria: 'adulto' as const },
-      { id: 'pm_kid', nome: 'Kid', genero: 'masculino' as const, faixa_etaria: 'crianca' as const },
-      { id: 'pf_dora', nome: 'Dora', genero: 'feminino' as const, faixa_etaria: 'adulto' as const },
-      { id: 'pm_mini', nome: 'Mini', genero: 'masculino' as const, faixa_etaria: 'crianca' as const },
+      { id: 'voxcpm/padrao-adulto_m1', nome: 'Alex', genero: 'masculino' as const, faixa_etaria: 'adulto' as const },
+      { id: 'voxcpm/padrao-crianca_m2', nome: 'Kid', genero: 'masculino' as const, faixa_etaria: 'crianca' as const },
+      { id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', genero: 'feminino' as const, faixa_etaria: 'adulto' as const },
+      { id: 'voxcpm/padrao-crianca_m1', nome: 'Mini', genero: 'masculino' as const, faixa_etaria: 'crianca' as const },
     ]
     const salvar = vi.fn().mockResolvedValue(undefined)
     const w = montar(CardPersonagem, { props: { personagem: leo, vozes: banco, salvar }, attachTo: doc.body } as never)
@@ -145,9 +145,9 @@ describe('card_personagem', () => {
     await w.get('[data-testid="personagem-voz"] .v-field').trigger('mousedown')
     await flushPromises()
     const titulos = Array.from(doc.querySelectorAll('.v-list-item-title')).map((c) => c.textContent?.trim())
-    expect(titulos).toEqual(['Kid', 'Mini', 'Alex'])
+    expect(titulos).toEqual(['Mini', 'Kid', 'Alex'])
     const chips = Array.from(doc.querySelectorAll('[data-testid="faixa-voz"]')).map((c) => c.textContent?.trim())
-    expect(chips).toEqual(['Criança', 'Criança'])
+    expect(chips).toEqual(['Criança', 'Criança', 'Adulto'])
     w.unmount()
   })
 

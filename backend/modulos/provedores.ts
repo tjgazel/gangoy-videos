@@ -25,20 +25,8 @@ export interface DefinicaoProvedor {
   campos: CampoProvedor[]
 }
 
-// D3: a `vozes-gratis` e a `publicacao-automatica` só acrescentam entradas aqui.
+// D3: novos provedores só acrescentam entradas aqui. vozes-padrao · 3.2: o ElevenLabs saiu.
 export const REGISTRO_PROVEDORES: readonly DefinicaoProvedor[] = [
-  {
-    id: 'elevenlabs',
-    nome: 'ElevenLabs',
-    secao: 'voz_ia',
-    testavel: true,
-    campos: [
-      { id: 'api_key', rotulo: 'Chave da API', tipo: 'segredo', env: 'ELEVENLABS_API_KEY' },
-      { id: 'cota_creditos_mensal', rotulo: 'Cota mensal de créditos', tipo: 'numero', env: 'ELEVENLABS_COTA_CREDITOS', padrao: 10000 },
-      { id: 'preco_credito_usd', rotulo: 'Preço do crédito (US$)', tipo: 'numero', env: 'ELEVENLABS_PRECO_CREDITO_USD', padrao: 0 },
-      { id: 'cambio_brl', rotulo: 'Câmbio (R$ por US$)', tipo: 'numero', env: 'ELEVENLABS_CAMBIO_BRL', padrao: 1, positivo: true },
-    ],
-  },
   {
     id: 'youtube',
     nome: 'YouTube',
@@ -75,14 +63,6 @@ export interface ProvedorListado {
   secao: SecaoProvedor
   testavel: boolean
   campos: CampoListado[]
-}
-
-// Mesmo formato dos campos do ElevenLabs em `Config` (backend/config.ts).
-export interface ConfigEleven {
-  elevenlabs_api_key: string | null
-  elevenlabs_cota_creditos_mensal: number
-  elevenlabs_preco_credito_usd: number
-  elevenlabs_cambio_brl: number
 }
 
 type Ambiente = Record<string, string | undefined>
@@ -248,23 +228,7 @@ export function criar_repo_provedores(opcoes: OpcoesRepoProvedores) {
     return saida
   }
 
-  async function numero_eleven(campo: string): Promise<number> {
-    const r = await valor('elevenlabs', campo)
-    if (typeof r.valor === 'number') return r.valor
-    return Number(definicao_campo('elevenlabs', campo).padrao ?? 0)
-  }
-
-  async function config_eleven(): Promise<ConfigEleven> {
-    const chave = await valor('elevenlabs', 'api_key')
-    return {
-      elevenlabs_api_key: typeof chave.valor === 'string' ? chave.valor : null,
-      elevenlabs_cota_creditos_mensal: await numero_eleven('cota_creditos_mensal'),
-      elevenlabs_preco_credito_usd: await numero_eleven('preco_credito_usd'),
-      elevenlabs_cambio_brl: await numero_eleven('cambio_brl'),
-    }
-  }
-
-  return { salvar, remover, valor, listar, config_eleven }
+  return { salvar, remover, valor, listar }
 }
 
 export type RepoProvedores = ReturnType<typeof criar_repo_provedores>

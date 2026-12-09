@@ -24,8 +24,8 @@ class AudioFalso {
 }
 
 const items = [
-  { id: 'pf_dora', nome: 'Dora' },
-  { id: 'pf_dora:60+if_sara:40', nome: 'Dora e Sara' },
+  { id: 'voxcpm/padrao-adulto_f1', nome: 'Dora' },
+  { id: 'voxcpm/mistura_lia', nome: 'Dora e Sara' },
 ]
 
 beforeEach(() => {
@@ -40,21 +40,20 @@ beforeEach(() => {
 describe('seletor_voz', () => {
   it('etiqueta_de_origem_em_cada_opcao', async () => {
     const wrapper = montar(SeletorVoz, {
-      props: { modelValue: 'pf_dora', items, label: 'Voz' },
+      props: { modelValue: 'voxcpm/padrao-adulto_f1', items, label: 'Voz' },
       attachTo: doc.body,
     } as never)
     await wrapper.get('.v-field').trigger('mousedown')
     await flushPromises()
     const chips = Array.from(doc.querySelectorAll('[data-testid="origem-voz"]')).map((c) => c.textContent?.trim())
-    expect(chips).toEqual(['Original', 'Mistura'])
-    const idiomas = Array.from(doc.querySelectorAll('[data-testid="idioma-voz"]')).map((c) => c.textContent?.trim())
-    expect(idiomas).toEqual(['Português', 'Português'])
+    // vozes-padrao · 4.4 · Voz padrão (pelo id) e voz do usuário sem origem (Design).
+    expect(chips).toEqual(['Padrão', 'Design'])
     wrapper.unmount()
   })
 
   it('ouve_uma_opcao_da_lista', async () => {
     const wrapper = montar(SeletorVoz, {
-      props: { modelValue: 'pf_dora', items, label: 'Voz' },
+      props: { modelValue: 'voxcpm/padrao-adulto_f1', items, label: 'Voz' },
       attachTo: doc.body,
     } as never)
     await wrapper.get('.v-field').trigger('mousedown')
@@ -63,7 +62,7 @@ describe('seletor_voz', () => {
     expect(botoes).toHaveLength(2)
     botoes[1].click()
     await flushPromises()
-    expect(previa_voz).toHaveBeenCalledWith('pf_dora:60+if_sara:40')
+    expect(previa_voz).toHaveBeenCalledWith('voxcpm/mistura_lia')
     expect(play).toHaveBeenCalledTimes(1)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     wrapper.unmount()
@@ -76,7 +75,7 @@ describe('seletor_voz', () => {
   })
 
   it('cache_da_previa', async () => {
-    const wrapper = montar(SeletorVoz, { props: { modelValue: 'pf_dora', items, label: 'Voz' } })
+    const wrapper = montar(SeletorVoz, { props: { modelValue: 'voxcpm/padrao-adulto_f1', items, label: 'Voz' } })
     await wrapper.get('[data-testid="ouvir-voz"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="ouvir-voz"]').trigger('click')

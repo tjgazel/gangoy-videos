@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { definir_config, obter_config } from '../banco'
+import { VOZES_PADRAO, e_voz_padrao, id_voz_padrao, type VozPadrao } from '../../compartilhado/contratos/vozes_padrao'
 import { ErroOperacional } from './erros'
 import type { ExecutarFfmpeg, FuncaoSondar } from './executar_ffmpeg'
 
@@ -14,6 +16,10 @@ export type GeneroVoz = 'feminino' | 'masculino'
 export type FaixaEtariaVoz = 'crianca' | 'adulto' | 'idoso'
 
 export const PREFIXO_VOXCPM = 'voxcpm/'
+// vozes-padrao · design D3: chaves já semeadas (JSON) e estado do aviso único ('pendente' | 'visto').
+export const CHAVE_VOZES_PADRAO_SEMEADAS = 'vozes_padrao_semeadas'
+export const CHAVE_AVISO_VOZES_PADRAO = 'aviso_vozes_padrao'
+export type AvisoVozesPadrao = 'pendente' | 'visto'
 export const REFERENCIA_MIN_S = 5
 export const REFERENCIA_MAX_S = 30
 export const TEXTO_AUTORIZACAO = 'Tenho autorização para usar esta voz'
@@ -31,6 +37,7 @@ export interface VozLocal {
   faixa_etaria: FaixaEtariaVoz | null
   autorizacao_em: number | null
   criada_em: number
+  padrao: boolean // id `padrao-<chave>` (design D1)
 }
 
 interface Comuns {
@@ -57,6 +64,7 @@ export interface DepsVozesLocais {
   ffmpeg: ExecutarFfmpeg
   agora?: () => number
   gerar_id?: () => string
+  vozes_padrao?: readonly VozPadrao[] // padrão: VOZES_PADRAO (testes injetam versões da lista)
 }
 
 export interface VozesLocais {
@@ -65,6 +73,13 @@ export interface VozesLocais {
   criar_desenhada(dados: DadosVozDesenhada): VozLocal
   clonar(dados: DadosVozClonada): Promise<VozLocal>
   excluir(id: string): void
+  // vozes-padrao: cadastra as chaves ainda não semeadas neste workspace e devolve as inseridas.
+  semear_padrao(): VozLocal[]
+  // Recria as vozes padrão que faltam (mesmo id, descrição e semente) e devolve as recriadas.
+  restaurar_padrao(): VozLocal[]
+  faltam_padrao(): number
+  aviso_padrao(): AvisoVozesPadrao | null
+  marcar_aviso_padrao_visto(): void
 }
 
 interface Linha {
@@ -101,10 +116,29 @@ function validar_comuns(dados: Comuns): { nome: string; genero: GeneroVoz | null
   return { nome, genero, faixa }
 }
 
+// vozes-padrao · 2.2 · D5 · Banco do elenco automático (spec personagens — "Voz automática do
+// personagem pelo VoxCPM2"): id qualificado, gênero e faixa lidos direto da tabela, mesmo com o
+// motor desligado (não depende do workspace nem do motor). Ordem: as padrão na ordem da lista,
+// depois as do usuário por data e nome.
+export function vozes_do_elenco(
+  banco: DatabaseSync,
+): { id: string; genero: GeneroVoz | null; faixa_etaria: FaixaEtariaVoz | null }[] {
+  const ordem = new Map(VOZES_PADRAO.map((v, i) => [id_voz_padrao(v.chave), i]))
+  const linhas = banco
+    .prepare('SELECT id, genero, faixa_etaria FROM vozes_locais ORDER BY criada_em, nome')
+    .all() as unknown as { id: string; genero: GeneroVoz | null; faixa_etaria: FaixaEtariaVoz | null }[]
+  return linhas
+    .map((l, i) => ({ l, i, o: ordem.get(l.id) ?? Number.MAX_SAFE_INTEGER }))
+    .sort((a, b) => a.o - b.o || a.i - b.i)
+    .map(({ l }) => ({ id: PREFIXO_VOXCPM + l.id, genero: l.genero ?? null, faixa_etaria: l.faixa_etaria ?? null }))
+}
+
 export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
   const { banco, workspace, ffprobe, ffmpeg } = deps
   const agora = deps.agora ?? Date.now
   const gerar_id = deps.gerar_id ?? randomUUID
+  const lista_padrao = deps.vozes_padrao ?? VOZES_PADRAO
+  const ordem_padrao = new Map(lista_padrao.map((v, i) => [id_voz_padrao(v.chave), i]))
 
   const para_voz = (l: Linha): VozLocal => ({
     id: l.id,
@@ -119,6 +153,7 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
     faixa_etaria: l.faixa_etaria,
     autorizacao_em: num(l.autorizacao_em),
     criada_em: Number(l.criada_em),
+    padrao: e_voz_padrao(l.id),
   })
 
   const obter = (id: string): VozLocal | null => {
@@ -154,9 +189,56 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
     ]
   }
 
+  const inserir_padrao = (v: VozPadrao): VozLocal =>
+    inserir({
+      id: id_voz_padrao(v.chave), nome: v.nome, tipo: 'desenhada', descricao: v.descricao, semente: v.semente,
+      arquivo_referencia: null, transcricao_referencia: null, genero: v.genero, faixa_etaria: v.faixa_etaria,
+      autorizacao_em: null, criada_em: agora(),
+    })
+
+  const ausentes = (): VozPadrao[] => lista_padrao.filter((v) => obter(id_voz_padrao(v.chave)) === null)
+
+  const ler_semeadas = (): string[] => {
+    try {
+      const valor = JSON.parse(obter_config(banco, CHAVE_VOZES_PADRAO_SEMEADAS) ?? '[]') as unknown
+      return Array.isArray(valor) ? valor.filter((c): c is string => typeof c === 'string') : []
+    } catch {
+      return []
+    }
+  }
+
   return {
+    // Padrão primeiro, na ordem da lista; depois as do usuário por data e nome (spec telas-projeto).
     listar: () =>
-      (banco.prepare('SELECT * FROM vozes_locais ORDER BY criada_em, nome').all() as unknown as Linha[]).map(para_voz),
+      (banco.prepare('SELECT * FROM vozes_locais ORDER BY criada_em, nome').all() as unknown as Linha[])
+        .map(para_voz)
+        .map((v, i) => ({ v, i, o: ordem_padrao.get(v.id) ?? Number.MAX_SAFE_INTEGER }))
+        .sort((a, b) => a.o - b.o || a.i - b.i)
+        .map((x) => x.v),
+
+    semear_padrao() {
+      const semeadas = new Set(ler_semeadas())
+      const novas = lista_padrao.filter((v) => !semeadas.has(v.chave))
+      if (novas.length === 0) return []
+      const inseridas = novas.filter((v) => obter(id_voz_padrao(v.chave)) === null).map(inserir_padrao)
+      for (const v of novas) semeadas.add(v.chave)
+      definir_config(banco, CHAVE_VOZES_PADRAO_SEMEADAS, JSON.stringify([...semeadas]))
+      if (inseridas.length > 0 && obter_config(banco, CHAVE_AVISO_VOZES_PADRAO) !== 'visto') {
+        definir_config(banco, CHAVE_AVISO_VOZES_PADRAO, 'pendente')
+      }
+      return inseridas
+    },
+
+    restaurar_padrao: () => ausentes().map(inserir_padrao),
+
+    faltam_padrao: () => ausentes().length,
+
+    aviso_padrao() {
+      const valor = obter_config(banco, CHAVE_AVISO_VOZES_PADRAO)
+      return valor === 'pendente' || valor === 'visto' ? valor : null
+    },
+
+    marcar_aviso_padrao_visto: () => definir_config(banco, CHAVE_AVISO_VOZES_PADRAO, 'visto'),
 
     obter,
 

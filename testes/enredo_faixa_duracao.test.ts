@@ -7,8 +7,6 @@ import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
 } from './auxiliar_enredo'
 
-const vozes_fake = async () => [{ id: 'pf_dora', nome: 'Dora' }]
-
 let tmp: BancoTemporario
 afterEach(() => {
   tmp?.fechar()
@@ -19,8 +17,8 @@ async function projeto_no_modo(modo: 'ken_burns' | 'movimento', cenas_da_chamada
   const id = projeto_de_teste(tmp.banco)
   tmp.banco.prepare('UPDATE projetos SET modo_video = ?, max_min_episodio = 10 WHERE id = ?').run(modo, id)
   const fake = chat_fake_fases({ episodios: episodios_fake(1, 2), cenas_por_episodio: cenas_da_chamada })
-  await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
-  return { id, deps: { chat: fake.chat, listar_vozes: vozes_fake }, pedidos: fake.pedidos }
+  await gerar_plano(tmp.banco, id, { chat: fake.chat })
+  return { id, deps: { chat: fake.chat }, pedidos: fake.pedidos }
 }
 
 describe('enredo_faixa_duracao · faixa por modo', () => {

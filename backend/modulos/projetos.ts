@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import type { ProjetoCriacao } from '../contratos/esquema_projeto'
 import { VISUAIS } from './visuais'
 import { obter_modelo } from './catalogo_modelos'
+import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 
 // Entrada de criar/atualizar: `modo_video` é opcional aqui (a API sempre o preenche pelo default do
 // contrato); ausente = 'ken_burns' na criação e preserva o atual na atualização.
@@ -19,8 +20,6 @@ export interface Projeto extends Omit<ProjetoCriacao, 'max_min_episodio' | 'segu
   visual: string | null
   max_min_episodio: number
   seguir_documento: boolean
-  // voz-provedores · 1.7 · D7 · Migration 031; ausente na entrada = 'local' na criação.
-  provedor_elenco: 'local' | 'nuvem'
   documento_nome: string | null
   documento_caracteres: number
   // documento-por-paginas · 1.5 · intervalo e total de páginas; nulos sem documento.
@@ -73,7 +72,7 @@ function mapear(linha: Record<string, unknown>): Projeto {
     // F3 · T-2.2 · Colunas da migration 007; fallback defensivo para linhas
     // escritas antes da migração (o DEFAULT do SQLite já cobre a maioria).
     modo_voz: (linha.modo_voz ?? 'narrado') as 'narrado' | 'personagens',
-    voz_narrador: (linha.voz_narrador ?? 'pf_dora') as string,
+    voz_narrador: (linha.voz_narrador ?? VOZ_NARRADOR_PADRAO) as string,
     // video-ken-burns · coluna da migration 011 (DEFAULT 'ken_burns').
     modo_video: (linha.modo_video ?? 'ken_burns') as 'ken_burns' | 'movimento',
     // movimento-real-comfyui · D1 · colunas da migration 014 (DEFAULT 'ltx' e 1).
@@ -87,8 +86,6 @@ function mapear(linha: Record<string, unknown>): Projeto {
     documento_caracteres: (linha.documento_caracteres ?? 0) as number,
     // documento-por-paginas · 1.5 · coluna da migration 020 (DEFAULT 1); booleano na leitura.
     seguir_documento: (linha.seguir_documento ?? 1) === 1,
-    // voz-provedores · 1.7 · coluna da migration 031 (DEFAULT 'local').
-    provedor_elenco: (linha.provedor_elenco ?? 'local') as 'local' | 'nuvem',
     documento_paginas_total: (linha.documento_paginas_total ?? null) as number | null,
     documento_pagina_inicio: (linha.documento_pagina_inicio ?? null) as number | null,
     documento_pagina_fim: (linha.documento_pagina_fim ?? null) as number | null,
@@ -119,8 +116,8 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
   banco.prepare(`
     INSERT INTO projetos
       (id, titulo, descricao, modelo, estilo, resolucao, duracao_cena_s, num_cenas,
-       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, seguir_documento, provedor_elenco, visual, criado_em, atualizado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, seguir_documento, visual, criado_em, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     dados.titulo,
@@ -139,7 +136,6 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Proje
     (dados.fallback_ken_burns ?? true) ? 1 : 0,
     dados.max_min_episodio ?? 5,
     (dados.seguir_documento ?? true) ? 1 : 0,
-    dados.provedor_elenco ?? 'local',
     visual,
     agora,
     agora,
@@ -190,7 +186,7 @@ export function atualizar_projeto(
       resolucao = ?, duracao_cena_s = ?, num_cenas = ?,
       modo_voz = ?, voz_narrador = ?, checkpoint = ?, modo_video = ?,
       modelo_movimento = ?, fallback_ken_burns = ?, max_min_episodio = ?,
-      seguir_documento = ?, provedor_elenco = ?, visual = ?, atualizado_em = ?
+      seguir_documento = ?, visual = ?, atualizado_em = ?
     WHERE id = ?
   `).run(
     dados.titulo,
@@ -209,8 +205,6 @@ export function atualizar_projeto(
     (dados.fallback_ken_burns ?? existente.fallback_ken_burns) ? 1 : 0,
     dados.max_min_episodio ?? existente.max_min_episodio,
     (dados.seguir_documento ?? existente.seguir_documento) ? 1 : 0,
-    // Ausente preserva o provedor atual (como o seguir_documento).
-    dados.provedor_elenco ?? existente.provedor_elenco,
     visual,
     agora,
     id,
@@ -224,7 +218,5 @@ export function excluir_projeto(banco: DatabaseSync, id: string): void {
   // `documento_paginas` não tem chave estrangeira, então é apagada aqui, junto com os episódios.
   banco.prepare('DELETE FROM documento_paginas WHERE projeto_id = ?').run(id)
   banco.prepare('DELETE FROM episodios WHERE projeto_id = ?').run(id)
-  // voz-provedores · 1.7 · o ledger de voz também é filho do projeto (a FK já tem cascade).
-  banco.prepare('DELETE FROM consumo_voz WHERE projeto_id = ?').run(id)
   banco.prepare('DELETE FROM projetos WHERE id = ?').run(id)
 }

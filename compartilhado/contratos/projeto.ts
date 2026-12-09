@@ -21,8 +21,6 @@ export const esquema_projeto_resposta = z
     fallback_ken_burns: z.boolean(),
     max_min_episodio: z.number(),
     seguir_documento: z.boolean(),
-    // voz-provedores · 1.7 · Provedor do elenco automático (migration 031; 'local' padrão).
-    provedor_elenco: z.enum(['local', 'nuvem']),
     // Só o nome e o tamanho do documento; o texto nunca vai na resposta.
     documento_nome: z.string().nullable(),
     documento_caracteres: z.number(),

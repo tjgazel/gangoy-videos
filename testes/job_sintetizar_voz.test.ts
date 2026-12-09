@@ -6,10 +6,9 @@
 //  - resolucao_de_voz_no_job: modo 'personagens' → voz do personagem (falante
 //    'Ana'); falante 'narrador' → voz do narrador
 //  - cena_inexistente: job 'erro' com mensagem em pt-BR
-// Motor fake injetado via deps.funcao_sintetizar (padrão F0: nunca tts_real
+// Motor fake injetado via deps.sintetizar_voz (padrão F0: nunca o VoxCPM2 real
 // em teste; o fake grava o "WAV" para validar o caminho do workspace).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -25,7 +24,7 @@ import { criar_personagem } from '../backend/modulos/personagens'
 import { criar_job, listar_jobs } from '../backend/modulos/fila_jobs'
 import { assinatura_voz_atual } from '../backend/modulos/assinatura_cena'
 import { obter_projeto } from '../backend/modulos/projetos'
-import { chamar_python_com, type PedidoSintese } from '../backend/modulos/servico_tts'
+import type { PedidoSintese } from '../backend/modulos/servico_tts'
 
 let dir_app: string
 let workspace: string
@@ -62,7 +61,7 @@ function executar(projeto_id: string, ordem: number): Promise<Job> {
   return rodar_job(
     banco,
     'sintetizar_voz',
-    criar_manipulador_sintetizar_voz({ banco, funcao_sintetizar: fake }),
+    criar_manipulador_sintetizar_voz({ banco, sintetizar_voz: fake }),
     { projeto_id, ordem, workspace },
     { projeto_id, referencia: `voz:${projeto_id}:cena_${ordem}` },
   )
@@ -78,7 +77,7 @@ function criar_projeto_teste(opcoes?: { modo_voz?: 'narrado' | 'personagens'; vo
     duracao_cena_s: 5,
     num_cenas: 1,
     modo_voz: opcoes?.modo_voz ?? 'narrado',
-    voz_narrador: opcoes?.voz_narrador ?? 'pf_dora',
+    voz_narrador: opcoes?.voz_narrador ?? 'voxcpm/padrao-narrador_f',
   })
   return projeto.id
 }
@@ -93,7 +92,7 @@ const ultimo_job = () => listar_jobs(banco).filter((j) => j.nome === 'sintetizar
 
 describe('F3 T-3.3 — job sintetizar_voz', () => {
   it('sintese_bem_sucedida: WAV em projetos/<alias>/cena_1/audio.wav + job concluido (prioridade batch)', async () => {
-    const projeto_id = criar_projeto_teste({ modo_voz: 'narrado', voz_narrador: 'pf_dora' })
+    const projeto_id = criar_projeto_teste({ modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-narrador_f' })
     inserir_cena(projeto_id, 1, 'Cena de abertura', 'Olá, mundo!', 'narrador')
     const alias = banco.prepare('SELECT alias FROM projetos WHERE id = ?').get(projeto_id) as { alias: string }
 
@@ -106,7 +105,7 @@ describe('F3 T-3.3 — job sintetizar_voz', () => {
     // O motor recebeu o texto_fala da cena e a voz do narrador (modo 'narrado').
     expect(pedidos.length).toBe(1)
     expect(pedidos[0].texto).toBe('Olá, mundo!')
-    expect(pedidos[0].voz).toBe('pf_dora')
+    expect(pedidos[0].voz).toBe('voxcpm/padrao-narrador_f')
     // permissao-na-origem D1: o motor grava audio.tmp.wav na pasta da cena (dentro do workspace) e o Node renomeia.
     expect(pedidos[0].saida.startsWith(workspace)).toBe(true)
     expect(pedidos[0].saida).toBe(path.join(path.dirname(caminho_esperado), 'audio.tmp.wav'))
@@ -155,8 +154,8 @@ describe('F3 T-3.3 — job sintetizar_voz', () => {
   it('motor_ausente: job "erro" com mensagem + sugestao pt-BR, sem arquivo', async () => {
     comportamento = () => ({
       ok: false,
-      erro: 'Kokoro-TTS não está instalado nesta máquina.',
-      sugestao: 'Instale o Kokoro-TTS no painel Ferramentas (ação idempotente) e tente de novo.',
+      erro: 'O VoxCPM2 não está instalado nesta máquina.',
+      sugestao: 'Instale o VoxCPM2 no painel Ferramentas e tente de novo.',
     })
     const projeto_id = criar_projeto_teste()
     inserir_cena(projeto_id, 1, 'Cena 1', 'Fala da cena', 'narrador')
@@ -164,18 +163,32 @@ describe('F3 T-3.3 — job sintetizar_voz', () => {
     const resultado = await executar(projeto_id, 1)
 
     expect(resultado.status, 'job deve falhar').toBe('erro')
-    expect(resultado.mensagem).toBe('Kokoro-TTS não está instalado nesta máquina.')
-    expect(resultado.sugestao).toBe('Instale o Kokoro-TTS no painel Ferramentas (ação idempotente) e tente de novo.')
+    expect(resultado.mensagem).toBe('O VoxCPM2 não está instalado nesta máquina.')
+    expect(resultado.sugestao).toBe('Instale o VoxCPM2 no painel Ferramentas e tente de novo.')
     const wav = path.join(workspace, 'projetos', (banco.prepare('SELECT alias FROM projetos WHERE id = ?').get(projeto_id) as { alias: string }).alias, 'cena_1', 'audio.wav')
     expect(existsSync(wav), 'audio.wav não deve existir').toBe(false)
 
     const job = ultimo_job()
     expect(job, 'deve haver job "sintetizar_voz" na fila').toBeTruthy()
     expect(job!.status).toBe('erro')
-    expect(job!.mensagem).toBe('Kokoro-TTS não está instalado nesta máquina.')
-    expect(job!.sugestao).toBe('Instale o Kokoro-TTS no painel Ferramentas (ação idempotente) e tente de novo.')
+    expect(job!.mensagem).toBe('O VoxCPM2 não está instalado nesta máquina.')
+    expect(job!.sugestao).toBe('Instale o VoxCPM2 no painel Ferramentas e tente de novo.')
     // restaura o comportamento padrão de sucesso para os próximos testes
     comportamento = (pedido) => { writeFileSync(pedido.saida, Buffer.from('RIFF-fake-wav')); return { ok: true } }
+  })
+
+  // vozes-padrao · Prefixo recusado: voz antiga falha em pt-BR sem chamar o motor e sem arquivo.
+  it('voz_sem_prefixo_voxcpm: pf_dora e eleven/abc123 falham sem chamar o motor', async () => {
+    for (const voz of ['pf_dora', 'eleven/abc123']) {
+      const antes = pedidos.length
+      const projeto_id = criar_projeto_teste({ voz_narrador: voz })
+      inserir_cena(projeto_id, 1, 'Cena 1', 'Fala da cena', 'narrador')
+      const resultado = await executar(projeto_id, 1)
+      expect(resultado.status).toBe('erro')
+      expect(resultado.mensagem).toMatch(/voxcpm\/|Provedor de voz desconhecido/)
+      expect(resultado.sugestao).toBeTruthy()
+      expect(pedidos.length).toBe(antes)
+    }
   })
 
   it('permission_error_vira_erro_com_sugestao_icacls', async () => {
@@ -192,18 +205,18 @@ describe('F3 T-3.3 — job sintetizar_voz', () => {
   })
 
   it('resolucao_de_voz_no_job: modo personagens → voz do personagem; falante narrador → voz do narrador', async () => {
-    const projeto_id = criar_projeto_teste({ modo_voz: 'personagens', voz_narrador: 'pf_dora' })
-    criar_personagem(banco, projeto_id, { nome: 'Ana', descricao_visual: 'moça de chapéu', voz: 'pm_alex' })
+    const projeto_id = criar_projeto_teste({ modo_voz: 'personagens', voz_narrador: 'voxcpm/padrao-narrador_f' })
+    criar_personagem(banco, projeto_id, { nome: 'Ana', descricao_visual: 'moça de chapéu', voz: 'voxcpm/padrao-adulto_m1' })
     inserir_cena(projeto_id, 1, 'Cena da Ana', 'Oi, eu sou a Ana!', 'Ana')
     inserir_cena(projeto_id, 2, 'Cena narrada', 'Narração da cena 2.', 'narrador')
 
     const r1 = await executar(projeto_id, 1)
     expect(r1.status).toBe('concluido')
-    expect(pedidos.at(-1)?.voz, 'falante "Ana" → voz do personagem').toBe('pm_alex')
+    expect(pedidos.at(-1)?.voz, 'falante "Ana" → voz do personagem').toBe('voxcpm/padrao-adulto_m1')
 
     const r2 = await executar(projeto_id, 2)
     expect(r2.status).toBe('concluido')
-    expect(pedidos.at(-1)?.voz, 'falante "narrador" → voz do narrador').toBe('pf_dora')
+    expect(pedidos.at(-1)?.voz, 'falante "narrador" → voz do narrador').toBe('voxcpm/padrao-narrador_f')
   })
 
   it('cena_inexistente: ordem sem cena → job "erro" com mensagem pt-BR', async () => {
@@ -239,7 +252,7 @@ describe('executor-jobs — manipulador sintetizar_voz', () => {
     const projeto_id = criar_projeto_teste()
     inserir_cena(projeto_id, 1, 'Cena', 'Fala da cena', 'narrador')
     const job = enfileirar(projeto_id, 1)
-    const manipulador = criar_manipulador_sintetizar_voz({ banco, funcao_sintetizar: fake })
+    const manipulador = criar_manipulador_sintetizar_voz({ banco, sintetizar_voz: fake })
     const chamadas: Array<{ progresso: number; etapa: string | null | undefined }> = []
 
     const final = await executar_como_job(
@@ -263,27 +276,24 @@ describe('executor-jobs — manipulador sintetizar_voz', () => {
     expect(final!.progresso).toBe(100)
   })
 
-  it('abort mata o filho falso (kill chamado) e o job fica interrompido', async () => {
+  it('abort chega à síntese falsa e o job fica interrompido', async () => {
     const projeto_id = criar_projeto_teste()
     inserir_cena(projeto_id, 1, 'Cena', 'Fala da cena', 'narrador')
     const job = enfileirar(projeto_id, 1)
 
-    // Filho falso que nunca fecha sozinho: só o `kill` do abort encerra a síntese.
-    const kill = vi.fn(() => true)
-    const stdin = Object.assign(new EventEmitter(), { write: () => true, end: () => {} })
-    const filho = {
-      stdin,
-      stdout: new EventEmitter(),
-      stderr: new EventEmitter(),
-      on: () => {},
-      kill,
-    }
+    // Síntese falsa que nunca termina sozinha: só o abort a encerra (como o motor cancelado).
+    const cancelou = vi.fn()
     let iniciou = false
-    const funcao = (pedido: PedidoSintese, signal?: AbortSignal) => {
+    const funcao = (_pedido: PedidoSintese, signal?: AbortSignal) => {
       iniciou = true
-      return chamar_python_com('python.exe', { acao: 'sintetizar', texto: pedido.texto }, () => filho, signal)
+      return new Promise<{ ok: boolean; erro: string; sugestao: string }>((resolve) => {
+        signal?.addEventListener('abort', () => {
+          cancelou()
+          resolve({ ok: false, erro: 'A síntese da voz foi cancelada.', sugestao: 'Sintetize a voz de novo quando quiser.' })
+        }, { once: true })
+      })
     }
-    const manipulador = criar_manipulador_sintetizar_voz({ banco, funcao_sintetizar: funcao })
+    const manipulador = criar_manipulador_sintetizar_voz({ banco, sintetizar_voz: funcao })
     const ctl = new AbortController()
     const execucao = executar_como_job({ banco, relogio: relogio_real }, { job_id: job.id, signal: ctl.signal }, manipulador)
 
@@ -291,7 +301,7 @@ describe('executor-jobs — manipulador sintetizar_voz', () => {
     ctl.abort()
     const final = await execucao
 
-    expect(kill).toHaveBeenCalledTimes(1)
+    expect(cancelou).toHaveBeenCalledTimes(1)
     expect(final!.status).toBe('interrompido')
   })
 })
@@ -302,14 +312,14 @@ describe('episodio-editavel � assinatura_voz gravada pelo job', () => {
     (banco.prepare('SELECT assinatura_voz AS a FROM cenas WHERE projeto_id = ? AND ordem = 1').get(projeto_id) as { a: string | null }).a
 
   it('ao concluir, a assinatura � igual � atual', async () => {
-    const projeto_id = criar_projeto_teste({ modo_voz: 'narrado', voz_narrador: 'pf_dora' })
+    const projeto_id = criar_projeto_teste({ modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-narrador_f' })
     inserir_cena(projeto_id, 1, 'Cena', 'Ol�, mundo!', 'narrador')
     expect(ler(projeto_id)).toBeNull()
     const resultado = await executar(projeto_id, 1)
     expect(resultado.status).toBe('concluido')
     expect(ler(projeto_id)).toBe(assinatura_voz_atual(banco, obter_projeto(banco, projeto_id)!, 1))
     expect(ler(projeto_id)).toMatch(/^[0-9a-f]{64}$/)
-    expect((banco.prepare('SELECT voz_audio AS v FROM cenas WHERE projeto_id = ? AND ordem = 1').get(projeto_id) as { v: string | null }).v).toBe('kokoro/pf_dora')
+    expect((banco.prepare('SELECT voz_audio AS v FROM cenas WHERE projeto_id = ? AND ordem = 1').get(projeto_id) as { v: string | null }).v).toBe('voxcpm/padrao-narrador_f')
   })
 
   it('em erro, a assinatura continua nula', async () => {

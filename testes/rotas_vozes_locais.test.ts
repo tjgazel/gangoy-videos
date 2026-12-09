@@ -14,6 +14,8 @@ import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import type { FonteRecursos } from '../backend/modulos/perfil_recursos'
 import type { PedidoMotor } from '../backend/modulos/motor_voxcpm'
+import type { FuncaoChatOllama } from '../backend/modulos/enredo'
+import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
 import type {
   RespostaListaVozesLocais,
   RespostaPreviaVozLocal,
@@ -34,6 +36,15 @@ const fonte_duas_gpus: FonteRecursos = {
 }
 
 const chamadas_motor: { pedido: PedidoMotor; gpu: string }[] = []
+// vozes-padrao · 4.10 · Chat falso do Ollama: traduz a descrição (ou falha, com `chat_falha`).
+const pedidos_chat: PedidoChatOllama[] = []
+let chat_falha = false
+const TRADUCAO = 'young cheerful female voice'
+const chat_falso: FuncaoChatOllama = async (pedido) => {
+  pedidos_chat.push(pedido)
+  if (chat_falha) return { message: { content: '{"ok": false}' } }
+  return { message: { content: JSON.stringify({ ok: true, texto: TRADUCAO }) } }
+}
 let duracao_fake: number | null = 10
 let encerrou_motor = 0
 
@@ -46,7 +57,9 @@ const motor_falso = {
   encerrar() { encerrou_motor++ },
 }
 // ffmpeg falso: copia a entrada (`-i <x>`) para a saída (último argumento).
+const chamadas_ffmpeg: string[][] = []
 const ffmpeg_falso = async (args: string[]): Promise<void> => {
+  chamadas_ffmpeg.push(args)
   copyFileSync(args[args.indexOf('-i') + 1], args[args.length - 1])
 }
 
@@ -66,7 +79,7 @@ beforeAll(async () => {
     caminho_banco: path.join(dirA, 'teste.sqlite'),
     porta: 0,
     fonte_recursos: fonte_duas_gpus,
-    deps_voz_local: { motor: motor_falso, pronto: () => true, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso },
+    deps_voz_local: { motor: motor_falso, pronto: () => true, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso, chat: chat_falso },
   })
   await instA.iniciar()
   baseA = `http://127.0.0.1:${instA.porta}`
@@ -180,27 +193,94 @@ describe('rotas de vozes próprias', () => {
 
   it('POST prévia: devolve o WAV e a semente, na GPU escolhida (não a "0")', async () => {
     chamadas_motor.length = 0
-    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz jovem e animada', semente: 7 }))
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'young cheerful voice', semente: 7 }))
     expect(r.status).toBe(200)
     const corpo = (await r.json()) as RespostaPreviaVozLocal
     expect(corpo.semente).toBe(7)
     expect(Buffer.from(corpo.wav_base64, 'base64').equals(WAV_FALSO)).toBe(true)
     expect(chamadas_motor).toHaveLength(1)
     expect(chamadas_motor[0].gpu).toBe('1')
-    expect(chamadas_motor[0].pedido.descricao).toBe('voz jovem e animada')
+    expect(chamadas_motor[0].pedido.descricao).toBe('young cheerful voice')
     expect(chamadas_motor[0].pedido.semente).toBe(7)
     expect(uploads_restantes(wsA)).toEqual([])
   })
 
+  // vozes-padrao · 4.9 · A prévia passa pelo mesmo ffmpeg das cenas (loudnorm + WAV mono 24 kHz).
+  it('POST prévia: normaliza o WAV bruto com o ffmpeg (loudnorm) e apaga os temporários', async () => {
+    chamadas_motor.length = 0
+    chamadas_ffmpeg.length = 0
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'calm voice', semente: 9 }))
+    expect(r.status).toBe(200)
+    expect(chamadas_ffmpeg).toHaveLength(1)
+    const args = chamadas_ffmpeg[0]
+    expect(args[args.indexOf('-af') + 1]).toBe('loudnorm=I=-16:TP=-1.5:LRA=11')
+    expect(args).toEqual(expect.arrayContaining(['-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le']))
+    expect(args[args.indexOf('-i') + 1]).toBe(chamadas_motor[0].pedido.saida)
+    expect(args[args.length - 1]).not.toBe(chamadas_motor[0].pedido.saida)
+    const pasta = path.join(wsA, '.tmp', 'previas')
+    expect(existsSync(pasta) ? readdirSync(pasta) : []).toEqual([])
+  })
+
   it('POST prévia sem semente: sorteia um inteiro e o devolve', async () => {
     chamadas_motor.length = 0
-    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz idosa', texto: 'Era uma vez.' }))
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'old voice', texto: 'Era uma vez.' }))
     expect(r.status).toBe(200)
     const corpo = (await r.json()) as RespostaPreviaVozLocal
     expect(Number.isSafeInteger(corpo.semente)).toBe(true)
     expect(corpo.semente).toBeGreaterThanOrEqual(0)
     expect(chamadas_motor[0].pedido.semente).toBe(corpo.semente)
     expect(chamadas_motor[0].pedido.texto).toBe('Era uma vez.')
+  })
+
+  // vozes-padrao · 4.10 · O VoxCPM2 só acerta idade e gênero com a descrição em inglês.
+  it('POST prévia com descrição em português: traduz pelo Ollama e sintetiza em inglês', async () => {
+    chamadas_motor.length = 0
+    pedidos_chat.length = 0
+    const descricao = 'voz feminina jovem e animada, com sotaque do sul'
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao, semente: 5, modelo: 'qwen-teste' }))
+    expect(r.status).toBe(200)
+    const corpo = (await r.json()) as RespostaPreviaVozLocal
+    expect(corpo.descricao_modelo).toBe(TRADUCAO)
+    expect(pedidos_chat).toHaveLength(1)
+    expect(pedidos_chat[0].model).toBe('qwen-teste')
+    expect(JSON.stringify(pedidos_chat[0])).toContain(descricao)
+    expect(chamadas_motor[0].pedido.descricao).toBe(TRADUCAO)
+  })
+
+  it('POST prévia com descrição em inglês: não chama o Ollama e devolve a mesma descrição', async () => {
+    chamadas_motor.length = 0
+    pedidos_chat.length = 0
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'old man, deep raspy voice', semente: 6, modelo: 'qwen-teste' }))
+    expect(r.status).toBe(200)
+    expect(((await r.json()) as RespostaPreviaVozLocal).descricao_modelo).toBe('old man, deep raspy voice')
+    expect(pedidos_chat).toHaveLength(0)
+    expect(chamadas_motor[0].pedido.descricao).toBe('old man, deep raspy voice')
+  })
+
+  it('POST prévia em português sem modelo do Ollama: 400 sugerindo escrever em inglês', async () => {
+    chamadas_motor.length = 0
+    pedidos_chat.length = 0
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz grave de um senhor idoso', semente: 4 }))
+    expect(r.status).toBe(400)
+    const corpo = (await r.json()) as { erro: string; sugestao: string }
+    expect(corpo.sugestao).toMatch(/inglês/)
+    expect(pedidos_chat).toHaveLength(0)
+    expect(chamadas_motor).toHaveLength(0)
+  })
+
+  it('POST prévia com falha na tradução: erro em pt-BR e o motor não roda', async () => {
+    chamadas_motor.length = 0
+    chat_falha = true
+    try {
+      const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz de uma criança alegre', semente: 4, modelo: 'qwen-teste' }))
+      expect(r.status).toBeGreaterThanOrEqual(400)
+      const corpo = (await r.json()) as { erro: string; sugestao: string }
+      expect(corpo.erro).toMatch(/traduzir/)
+      expect(corpo.sugestao).toMatch(/inglês/)
+      expect(chamadas_motor).toHaveLength(0)
+    } finally {
+      chat_falha = false
+    }
   })
 
   it('POST prévia sem descrição: 400 em pt-BR', async () => {
@@ -210,7 +290,7 @@ describe('rotas de vozes próprias', () => {
   })
 
   it('POST prévia com o motor não pronto: 503 em pt-BR', async () => {
-    const r = await fetch(`${baseB}/api/vozes-locais/previa`, json({ descricao: 'qualquer voz' }))
+    const r = await fetch(`${baseB}/api/vozes-locais/previa`, json({ descricao: 'any voice' }))
     expect(r.status).toBe(503)
     expect(((await r.json()) as { erro: string }).erro).toContain('VoxCPM2 não está instalado')
   })
@@ -234,10 +314,10 @@ describe('rotas de vozes próprias', () => {
     })
     expect((await definir('0')).status).toBe(200)
     try {
-      const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'GPU zero', descricao: 'voz grave', semente: 11 }))
+      const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'GPU zero', descricao: 'deep voice', semente: 11 }))
       const { voz } = (await criada.json()) as RespostaVozLocal
       chamadas_motor.length = 0
-      expect((await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz grave', semente: 11 }))).status).toBe(200)
+      expect((await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'deep voice', semente: 11 }))).status).toBe(200)
       expect((await fetch(`${baseA}/api/vozes/previa`, json({ voz: voz.voz_id }))).status).toBe(200)
       expect(chamadas_motor.map((c) => c.gpu)).toEqual(['0', '0'])
     } finally {

@@ -1,6 +1,6 @@
 // voz-provedores · 1.6 · POST /api/vozes/previa com texto e arquivo temporário único
 // (spec voz-tts — "Prévia de voz"). Workspace em pasta temporária e TTS falso que grava
-// um WAV mínimo; nada de Kokoro, ffmpeg, rede ou banco real.
+// um WAV mínimo; nada de VoxCPM2, ffmpeg, rede ou banco real.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,7 +24,6 @@ beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'gangoy-previa-texto-app-'))
   ws = mkdtempSync(path.join(tmpdir(), 'gangoy-previa-texto-ws-'))
   inst = criar_servidor(path.join(dir, 'teste.sqlite'), 0, fonte_sistema, 'http://127.0.0.1:1', 'http://127.0.0.1:1', ffmpeg_vedado, {
-    listar_vozes: async () => [],
     sintetizar: async (pedido: PedidoSintese) => {
       pedidos.push(pedido)
       if (atraso > 0) await new Promise((r) => setTimeout(r, atraso))
@@ -71,27 +70,27 @@ describe('POST /api/vozes/previa com texto', () => {
   it('texto customizado chega ao TTS', async () => {
     pedidos.length = 0
     falha = false
-    const res = await postar({ voz: 'kokoro/pf_dora', texto: 'Boa noite.' })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f', texto: 'Boa noite.' })
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('audio/wav')
     expect(pedidos).toHaveLength(1)
     expect(pedidos[0].texto).toBe('Boa noite.')
-    expect(pedidos[0].voz).toBe('pf_dora')
+    expect(pedidos[0].voz).toBe('voxcpm/padrao-narrador_f')
   })
 
   it('sem texto usa a frase fixa e o id qualificado chega sem prefixo', async () => {
     pedidos.length = 0
     falha = false
-    const res = await postar({ voz: 'kokoro/pf_dora' })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f' })
     expect(res.status).toBe(200)
     expect(pedidos).toHaveLength(1)
     expect(pedidos[0].texto).toBe(FRASE)
-    expect(pedidos[0].voz).toBe('pf_dora')
+    expect(pedidos[0].voz).toBe('voxcpm/padrao-narrador_f')
   })
 
   it('texto acima de 300 caracteres: 400 sem chamar o TTS', async () => {
     pedidos.length = 0
-    const res = await postar({ voz: 'kokoro/pf_dora', texto: 'a'.repeat(301) })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f', texto: 'a'.repeat(301) })
     expect(res.status).toBe(400)
     const corpo = await res.json() as { erro: string; sugestao: string }
     expect(corpo.erro).toBeTruthy()
@@ -102,7 +101,7 @@ describe('POST /api/vozes/previa com texto', () => {
   it('texto vazio ou só espaços: 400 sem chamar o TTS', async () => {
     pedidos.length = 0
     for (const texto of ['', '   ', '\n\t ']) {
-      const res = await postar({ voz: 'kokoro/pf_dora', texto })
+      const res = await postar({ voz: 'voxcpm/padrao-narrador_f', texto })
       expect(res.status).toBe(400)
       const corpo = await res.json() as { erro: string; sugestao: string }
       expect(corpo.erro).toBeTruthy()
@@ -114,7 +113,7 @@ describe('POST /api/vozes/previa com texto', () => {
   it('arquivo temporário apagado ao terminar a resposta (sucesso)', async () => {
     pedidos.length = 0
     falha = false
-    const res = await postar({ voz: 'kokoro/pf_dora', texto: 'Boa noite.' })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f', texto: 'Boa noite.' })
     expect(res.status).toBe(200)
     await res.arrayBuffer()
     const saida = pedidos[0].saida
@@ -127,7 +126,7 @@ describe('POST /api/vozes/previa com texto', () => {
   it('arquivo parcial apagado na falha da síntese (422)', async () => {
     pedidos.length = 0
     falha = true
-    const res = await postar({ voz: 'kokoro/pf_dora' })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f' })
     expect(res.status).toBe(422)
     const corpo = await res.json() as { erro: string; sugestao: string }
     expect(corpo.erro).toBeTruthy()
@@ -140,7 +139,7 @@ describe('POST /api/vozes/previa com texto', () => {
     pedidos.length = 0
     falha = false
     atraso = 40
-    const vozes = ['kokoro/pf_dora', 'kokoro/pm_alex', 'kokoro/pf_ana', 'kokoro/pm_bruno']
+    const vozes = ['voxcpm/padrao-narrador_f', 'voxcpm/padrao-adulto_m1', 'voxcpm/padrao-adulto_f1', 'voxcpm/padrao-idoso_m']
     const respostas = await Promise.all(vozes.map((voz) => postar({ voz, texto: `Prévia ${voz}` })))
     atraso = 0
     for (const res of respostas) expect(res.status).toBe(200)
@@ -149,7 +148,7 @@ describe('POST /api/vozes/previa com texto', () => {
     expect(new Set(caminhos).size).toBe(4)
     // Cada resposta traz o áudio da própria voz: nenhuma sobrescreveu a outra.
     const corpos = await Promise.all(respostas.map((res) => res.arrayBuffer()))
-    expect(corpos.map((c) => Buffer.from(c).toString())).toEqual(vozes.map((v) => `RIFF-${v.split('/')[1]}`))
+    expect(corpos.map((c) => Buffer.from(c).toString())).toEqual(vozes.map((v) => `RIFF-${v}`))
     for (const caminho of caminhos) expect(await sumiu(caminho)).toBe(true)
   })
 })

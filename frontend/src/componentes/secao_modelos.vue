@@ -76,7 +76,11 @@
     <p class="text-body-2 text-medium-emphasis mb-3" data-testid="explicacao-movimento">
       Transformam a imagem da cena em vídeo com movimento real; cada pacote é instalado de uma vez.
     </p>
-    <PacoteMovimento v-for="id in IDS_PACOTES" :key="id" :pacote_id="id" />
+    <PacoteMovimento v-for="id in IDS_PACOTES" :key="id" :pacote_id="id">
+      <template v-if="id === 'ltx'" #default>
+        <SeletorResolucaoLtx :carregar="obter_resolucao_ltx" :gravar="definir_resolucao_ltx" />
+      </template>
+    </PacoteMovimento>
     </v-card>
   </section>
 </template>
@@ -84,10 +88,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import type { Modelo, ModeloProgresso } from '@compartilhado/contratos'
-import { instalar_modelo, listar_modelos } from '../api'
+import { definir_resolucao_ltx, instalar_modelo, listar_modelos, obter_resolucao_ltx } from '../api'
 import { useFilaStore } from '../stores/fila'
 import ChipStatus from './base/chip_status.vue'
 import PacoteMovimento from './pacote_movimento.vue'
+import SeletorResolucaoLtx from './seletor_resolucao_ltx.vue'
 
 const fila = useFilaStore()
 const modelos = ref<Modelo[]>([])

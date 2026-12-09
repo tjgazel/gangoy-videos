@@ -66,7 +66,8 @@ describe('F3 T-3.1 — CRUD com voz (HTTP)', () => {
     expect(resp.status).toBe(200)
     const { projeto } = (await resp.json()) as { projeto: Record<string, unknown> }
     expect(projeto.modo_voz).toBe('narrado')
-    expect(projeto.voz_narrador).toBe('pf_dora')
+    // vozes-padrao · 2.2: o narrador de projeto novo é a narradora padrão do VoxCPM2.
+    expect(projeto.voz_narrador).toBe('voxcpm/padrao-narrador_f')
   })
 
   it('modo_pessoa_personagens_via_PUT: modo_voz personagens + pm_alex persistem (PUT e GET)', async () => {

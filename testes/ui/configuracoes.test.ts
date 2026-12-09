@@ -5,17 +5,6 @@ import { flushPromises } from '@vue/test-utils'
 import { montar } from './montar'
 import type { ProvedorListadoApi } from '../../compartilhado/contratos/provedores'
 
-const ELEVEN: ProvedorListadoApi = {
-  id: 'elevenlabs',
-  nome: 'ElevenLabs',
-  secao: 'voz_ia',
-  testavel: true,
-  campos: [
-    { id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', configurado: false, origem: 'nenhuma' },
-    { id: 'cota', rotulo: 'Cota mensal', tipo: 'numero', configurado: false, origem: 'padrao', valor: 10000 },
-  ],
-}
-
 const YOUTUBE: ProvedorListadoApi = {
   id: 'youtube',
   nome: 'YouTube',
@@ -32,7 +21,6 @@ const api = vi.hoisted(() => ({
   listar_provedores: vi.fn(),
   salvar_provedor: vi.fn(),
   remover_campo_provedor: vi.fn(),
-  testar_conexao_eleven: vi.fn(),
   obter_workspace: vi.fn(async () => ({ pronto: true, caminho: 'C:\\ws', sugestao: 'C:\\ws' })),
   mover_workspace: vi.fn(),
   abrir_workspace: vi.fn(),
@@ -47,47 +35,44 @@ beforeEach(() => {
 })
 
 describe('configuracoes', () => {
-  it('mostra as três seções com ElevenLabs em voz, YouTube em publicação e o workspace', async () => {
-    api.listar_provedores.mockResolvedValue([ELEVEN, YOUTUBE])
+  // vozes-padrao · 4.3 · Cenário "Seções e cartões": só publicação e pasta de trabalho.
+  it('mostra as duas seções, o YouTube "Não configurado" e nenhum cartão de voz', async () => {
+    api.listar_provedores.mockResolvedValue([YOUTUBE])
     const wrapper = montar(Configuracoes)
     await flushPromises()
 
     expect(wrapper.text()).toContain('Configurações')
-    const voz = wrapper.find('[data-testid="secao-voz-ia"]')
+    expect(wrapper.find('[data-testid="secao-voz-ia"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Provedores de voz e IA')
     const publicacao = wrapper.find('[data-testid="secao-publicacao"]')
     const workspace = wrapper.find('[data-testid="secao-workspace-config"]')
-    expect(voz.text()).toContain('Provedores de voz e IA')
-    expect(voz.text()).toContain('ElevenLabs')
-    expect(voz.text()).toContain('Não configurado')
-    expect(voz.text()).not.toContain('YouTube')
     expect(publicacao.text()).toContain('Plataformas de publicação')
     expect(publicacao.text()).toContain('YouTube')
     expect(publicacao.text()).toContain('Não configurado')
-    expect(publicacao.text()).not.toContain('ElevenLabs')
     expect(workspace.text()).toContain('Pasta de trabalho')
     expect(workspace.find('[data-testid="secao-workspace"]').exists()).toBe(true)
+    expect(wrapper.findAllComponents(CartaoProvedor)).toHaveLength(1)
     wrapper.unmount()
   })
 
   it('atualizado de um cartão troca o provedor na lista', async () => {
-    api.listar_provedores.mockResolvedValue([ELEVEN, YOUTUBE])
+    api.listar_provedores.mockResolvedValue([YOUTUBE])
     const wrapper = montar(Configuracoes)
     await flushPromises()
 
     const novo: ProvedorListadoApi = {
-      ...ELEVEN,
+      ...YOUTUBE,
       campos: [
-        { id: 'chave', rotulo: 'Chave da API', tipo: 'segredo', configurado: true, origem: 'banco', final: 'abcd' },
-        ELEVEN.campos[1],
+        YOUTUBE.campos[0],
+        { id: 'client_secret', rotulo: 'Client Secret', tipo: 'segredo', configurado: true, origem: 'banco', final: 'abcd' },
       ],
     }
     wrapper.findAllComponents(CartaoProvedor)[0].vm.$emit('atualizado', novo)
     await flushPromises()
 
-    const voz = wrapper.find('[data-testid="secao-voz-ia"]')
-    expect(voz.text()).toContain('Configurado')
-    expect(voz.text()).not.toContain('Não configurado')
-    expect(wrapper.find('[data-testid="secao-publicacao"]').text()).toContain('Não configurado')
+    const publicacao = wrapper.find('[data-testid="secao-publicacao"]')
+    expect(publicacao.text()).toContain('Configurado')
+    expect(publicacao.text()).not.toContain('Não configurado')
     wrapper.unmount()
   })
 

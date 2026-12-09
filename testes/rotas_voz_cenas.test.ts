@@ -8,7 +8,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import type { PedidoSintese, VozTts } from '../backend/modulos/servico_tts'
+import type { PedidoSintese } from '../backend/modulos/servico_tts'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
 import { aguardar_cadeia_enredo, resposta_fake_em_fases } from './auxiliar_enredo'
 
@@ -68,10 +68,6 @@ beforeAll(async () => {
   // ── Instância A — motor presente ─────────────────────────────────────────
   dirA = mkdtempSync(path.join(tmpdir(), 'gangoy-f3-rotasCenas-app-'))
   wsA = mkdtempSync(path.join(tmpdir(), 'gangoy-f3-rotasCenas-ws-'))
-  const vozes_painel: VozTts[] = [
-    { id: 'pf_dora', nome: 'Dora (feminina)' },
-    { id: 'pm_alex', nome: 'Alex (masculino)' },
-  ]
   instA = criar_servidor(
     path.join(dirA, 'teste.sqlite'),
     0,
@@ -80,7 +76,6 @@ beforeAll(async () => {
     'http://127.0.0.1:1', // ComfyUI: nenhuma rota de teste usa
     ffmpeg_vedado,
     {
-      listar_vozes: async () => vozes_painel,
       sintetizar: async (pedido: PedidoSintese) => {
         writeFileSync(pedido.saida, Buffer.from('RIFF-fake-wav'))
         return { ok: true }

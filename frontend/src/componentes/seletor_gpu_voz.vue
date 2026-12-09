@@ -1,10 +1,10 @@
-<!-- vozes-gratis · 4.4 · Seletor da GPU da voz na tela Sistema ("Automática" ou uma GPU detectada).
+<!-- vozes-gratis · 4.4 · Seletor da GPU da voz no cartão do VoxCPM2 (tela Sistema, vozes-padrao 4.11) ("Automática" ou uma GPU detectada).
      Lê GET /api/recursos e grava com PUT /api/recursos/gpu-voz. Quando a GPU escolhida é a mesma
      do ComfyUI, avisa que as duas tarefas vão dividir a placa.
      A leitura e a gravação chegam por props (o cliente único api.ts é quem fala com a API). -->
 <template>
   <section data-testid="seletor-gpu-voz">
-    <h2 class="text-h6 font-weight-semibold mb-2">GPU da voz</h2>
+    <div class="text-subtitle-2 mb-1">GPU da voz</div>
     <p class="text-body-2 text-medium-emphasis mb-2">
       Voz local (VoxCPM2) e checagem rodam na GPU escolhida. A troca vale na próxima síntese.
     </p>

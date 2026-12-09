@@ -8,8 +8,6 @@ import {
 import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
 import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
 
-const vozes_fake = async () => [{ id: 'pf_dora', nome: 'Dora' }]
-
 let tmp: BancoTemporario | undefined
 afterEach(() => {
   tmp?.fechar()
@@ -37,7 +35,7 @@ async function preparar(fase2: unknown[]) {
   tmp = banco_temporario()
   const id = projeto_de_teste(tmp!.banco)
   const fake = chat_sequencial(fase2)
-  const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+  const deps = { chat: fake.chat }
   await gerar_plano(tmp!.banco, id, deps)
   return { id, deps, pedidos: fake.pedidos }
 }

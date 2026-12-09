@@ -6,8 +6,6 @@ import type { FuncaoChatOllama } from '../backend/modulos/enredo'
 import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
 
-const vozes_fake = async () => [{ id: 'pf_dora', nome: 'Dora' }]
-
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
 
@@ -50,7 +48,7 @@ async function gerar(seguir: number, respostas: CenaResp[][]) {
     .prepare('UPDATE projetos SET documento_historia = ?, max_min_episodio = 1, seguir_documento = ? WHERE id = ?')
     .run(TRECHO, seguir, id)
   const fake = chat_fake_narracao(respostas)
-  const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+  const deps = { chat: fake.chat }
   await gerar_plano(tmp.banco, id, deps)
   await gerar_cenas_episodio(tmp.banco, id, 1, deps)
   const falas = (tmp.banco

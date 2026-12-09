@@ -12,11 +12,6 @@ import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
 } from './auxiliar_enredo'
 
-const vozes_fake = async () => [
-  { id: 'pf_dora', nome: 'Dora' },
-  { id: 'pm_alex', nome: 'Alex' },
-]
-
 let tmp: BancoTemporario
 afterEach(() => {
   tmp?.fechar()
@@ -34,8 +29,8 @@ async function projeto_com_plano(num_episodios: number, cenas_da_chamada: (k: nu
     episodios: episodios_fake(num_episodios, num_momentos),
     cenas_por_episodio: cenas_da_chamada,
   })
-  await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
-  return { id, deps: { chat: fake.chat, listar_vozes: vozes_fake }, pedidos: fake.pedidos }
+  await gerar_plano(tmp.banco, id, { chat: fake.chat })
+  return { id, deps: { chat: fake.chat }, pedidos: fake.pedidos }
 }
 
 const alvo = (id: string, max_min: number) =>

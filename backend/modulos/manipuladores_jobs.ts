@@ -20,7 +20,7 @@ import { obter_projeto } from './projetos'
 import type { ExecutorJobs } from './executor_jobs'
 import { criar_manipulador_sintetizar_voz } from './job_sintetizar_voz'
 import type { Transcritor } from './transcritor'
-import type { FuncaoListarVozes, FuncaoSintetizar } from './servico_tts'
+import type { FuncaoSintetizar } from './servico_tts'
 import { criar_manipulador_exportar, type FuncaoFfmpeg } from './job_exportar'
 import type { Relogio } from './relogio'
 import { probes_reais } from './ferramentas'
@@ -34,12 +34,10 @@ export interface DepsManipuladores {
   url_comfyui: string
   // Opcional: os testes podem trocar o chat do Ollama sem servidor HTTP.
   chat?: FuncaoChatOllama
-  // Opcional: motor de voz injetável (testes usam um fake no lugar do Kokoro).
+  // Opcional: síntese de voz injetável (testes usam um fake no lugar do VoxCPM2).
   funcao_sintetizar?: FuncaoSintetizar
   // vozes-gratis · 3.3 · Transcritor da checagem de pronúncia no job de voz (ausente = `nao_verificada`).
   transcritor?: Transcritor
-  // projetos-e-cast · D-6 · Opcional: banco de vozes injetável para o cast do enredo.
-  listar_vozes?: FuncaoListarVozes
   // Opcional: ffmpeg injetável (testes usam um fake no lugar do processo real).
   ffmpeg?: FuncaoFfmpeg
   // video-ken-burns · Opcional: ffmpeg do vídeo Ken Burns (testes injetam um fake).
@@ -69,7 +67,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     enfileirar_video_cena(deps.banco, deps.obter_executor(), projeto, p.ordem, apoio.job.prioridade, p.workspace)
   }
   // episodios-e-documento · D2 · Enredo em cadeia: plano (`gerar_enredo`) → episódio 1 → … → N.
-  const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, listar_vozes: deps.listar_vozes, obter_executor: deps.obter_executor }
+  const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, obter_executor: deps.obter_executor }
   return {
     gerar_enredo: criar_manipulador_gerar_enredo(deps_enredo),
     gerar_cenas_episodio: criar_manipulador_gerar_cenas_episodio(deps_enredo),
@@ -87,7 +85,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       listar_gpus: deps.listar_gpus ?? (() => []),
       gpu_comfyui: deps.gpu_comfyui ?? '0',
     }),
-    sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, funcao_sintetizar: deps.funcao_sintetizar, transcritor: deps.transcritor }),
+    sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, sintetizar_voz: deps.funcao_sintetizar, transcritor: deps.transcritor }),
     exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
   }
 }

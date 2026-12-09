@@ -235,18 +235,18 @@ describe('Ferramentas (obter / ação)', () => {
     });
   });
 
-  it('acao_ferramenta() rejeita com ErroApi quando a ferramenta é desconhecida (404)', async () => {
+  it('acao_ferramenta() rejeita com ErroApi quando a ferramenta é desconhecida (400)', async () => {
     mockarFetch(
-      { erro: 'Ferramenta desconhecida. Use um dos nomes: ffmpeg, ollama, python, comfyui, kokoro.' },
+      { erro: 'Ferramenta desconhecida. Use um dos nomes: ffmpeg, ollama, python, comfyui.' },
       false,
-      404,
-      'Not Found',
+      400,
+      'Bad Request',
     );
     let capturado: unknown;
     await acao_ferramenta('gimp', 'instalar').then(() => null, (e) => (capturado = e));
     expect(capturado).toBeInstanceOf(ErroApi);
     expect((capturado as ErroApi).message).toBe(
-      'Ferramenta desconhecida. Use um dos nomes: ffmpeg, ollama, python, comfyui, kokoro.',
+      'Ferramenta desconhecida. Use um dos nomes: ffmpeg, ollama, python, comfyui.',
     );
   });
 });

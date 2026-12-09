@@ -19,7 +19,6 @@ import {
 import AvancadoConfiguracoes from '../../componentes/projeto/avancado_configuracoes.vue'
 import CardsVisual from '../../componentes/projeto/cards_visual.vue'
 import VozConfig from '../../componentes/voz/voz_config.vue'
-import CustoVoz from '../../componentes/voz/custo_voz.vue'
 import { useProjetoAtualStore } from '../../stores/projeto_atual'
 
 type ModoVoz = 'narrado' | 'personagens'
@@ -213,9 +212,6 @@ onMounted(async () => {
         :salvar_voz_personagem="definir_voz_personagem"
         @vozes-alteradas="recarregar_vozes"
       />
-
-      <!-- voz-provedores · 2.5 · Custo previsto e cota da voz, sem precisar gerar áudio. -->
-      <custo-voz v-if="projeto_atual.projeto" :projeto_id="projeto_atual.projeto.id" />
 
       <v-expansion-panels class="mb-4">
         <v-expansion-panel title="Avançado" data-testid="painel-avancado">

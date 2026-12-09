@@ -18,8 +18,6 @@ import { obter_projeto } from '../backend/modulos/projetos'
 import type { DatabaseSync } from 'node:sqlite'
 import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
 
-const vozes_vazias = async () => []
-
 function montar(chat: FuncaoChatOllama): { tmp: BancoTemporario; executor: ExecutorJobs; projeto_id: string } {
   const tmp = banco_temporario()
   const projeto_id = projeto_de_teste(tmp.banco)
@@ -30,7 +28,6 @@ function montar(chat: FuncaoChatOllama): { tmp: BancoTemporario; executor: Execu
     url_ollama: 'http://127.0.0.1:1',
     url_comfyui: 'http://127.0.0.1:1',
     chat,
-    listar_vozes: vozes_vazias,
     obter_executor: () => executor!,
   })
   executor = criar_executor({ banco: tmp.banco, relogio: relogio_real, manipuladores, gpus: [] })
@@ -75,7 +72,7 @@ describe('episodios-e-documento 4.10 — enredo em cadeia por bloco', () => {
     const { tmp, executor, projeto_id } = montar(chat)
     try {
       await executor.aguardar(enfileirar_enredo(executor, projeto_id).id)
-      const deps = { chat, listar_vozes: vozes_vazias }
+      const deps = { chat }
       expect(await gerar_cenas_bloco(tmp.banco, projeto_id, 1, 1, deps)).toEqual({ cenas: 3, proximo: { episodio: 1, bloco: 2 } })
       expect(await gerar_cenas_bloco(tmp.banco, projeto_id, 1, 2, deps)).toEqual({ cenas: 3, proximo: null })
     } finally {

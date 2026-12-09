@@ -9,11 +9,6 @@ import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
 } from './auxiliar_enredo'
 
-const vozes_fake = async () => [
-  { id: 'pf_dora', nome: 'Dora' },
-  { id: 'pm_alex', nome: 'Alex' },
-]
-
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
 
@@ -65,7 +60,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const id = projeto_com_documento(texto, 1, 'Tom de fábula.')
     const fake = chat_fake_lotes()
 
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
     const prompt = conteudo(fake.pedidos[0])
     for (const parte of partes) expect(prompt).toContain(parte)
@@ -90,7 +85,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const id = projeto_com_documento(texto, 3)
     const fake = chat_fake_lotes()
 
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
     const linhas = tmp.banco
       .prepare('SELECT blocos FROM episodios WHERE projeto_id = ? ORDER BY numero')
@@ -106,7 +101,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const partes = dividir_em_partes(texto, 1)
     const id = projeto_com_documento(texto)
     const fake = chat_fake_lotes()
-    const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+    const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
@@ -127,7 +122,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const id = projeto_com_documento(texto)
     const fake = chat_fake_lotes()
 
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
     const tamanho = conteudo(fake.pedidos[0]).length
     expect(tamanho).toBeGreaterThan(12_000)
@@ -144,7 +139,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
       return { message: { role: 'assistant', content: JSON.stringify(corpo) } }
     }
 
-    await expect(gerar_plano(tmp.banco, id, { chat, listar_vozes: vozes_fake })).rejects.toThrow(/validação/)
+    await expect(gerar_plano(tmp.banco, id, { chat })).rejects.toThrow(/validação/)
     expect(pedidos).toHaveLength(2)
     const { total } = tmp.banco
       .prepare('SELECT COUNT(*) AS total FROM episodios WHERE projeto_id = ?')
@@ -157,7 +152,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const id = projeto_de_teste(tmp.banco)
     const fake = chat_fake_fases({ episodios: episodios_fake(2) })
 
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
     expect(fake.pedidos[0].options).toBeUndefined()
     expect(conteudo(fake.pedidos[0])).not.toMatch(/EXATAMENTE \d+ episódios/)
@@ -178,7 +173,7 @@ describe('enredo_documento · seguir_documento nos prompts', () => {
     const id = projeto_com_documento(texto)
     tmp.banco.prepare('UPDATE projetos SET seguir_documento = 1 WHERE id = ?').run(id)
     const fake = chat_fake_lotes()
-    const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+    const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
@@ -202,7 +197,7 @@ describe('enredo_documento · seguir_documento nos prompts', () => {
     const id = projeto_com_documento(texto)
     tmp.banco.prepare('UPDATE projetos SET seguir_documento = 0 WHERE id = ?').run(id)
     const fake = chat_fake_lotes()
-    const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+    const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
@@ -238,7 +233,7 @@ ${paragrafo(n + 100, 500)}`)
 
 ${paragrafo(n + 100, 500)}` })), 1)
     const fake = chat_fake_lotes()
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
     const linhas = tmp.banco
       .prepare('SELECT pagina_inicio, pagina_fim FROM episodios WHERE projeto_id = ? ORDER BY numero')

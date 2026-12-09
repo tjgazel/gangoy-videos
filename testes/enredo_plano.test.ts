@@ -6,13 +6,8 @@ import { gerar_enredo, gerar_plano, listar_cenas } from '../backend/modulos/enre
 import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
 import { obter_projeto } from '../backend/modulos/projetos'
 import {
-  banco_temporario, chat_fake, chat_fake_fases, episodios_fake, momentos_fake, projeto_de_teste, type BancoTemporario,
+  banco_temporario, chat_fake, chat_fake_fases, episodios_fake, momentos_fake, projeto_de_teste, semear_vozes, type BancoTemporario,
 } from './auxiliar_enredo'
-
-const vozes_fake = async () => [
-  { id: 'pf_dora', nome: 'Dora' },
-  { id: 'pm_alex', nome: 'Alex' },
-]
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
@@ -30,10 +25,11 @@ function episodios_do(banco: DatabaseSync, projeto_id: string) {
     .all(projeto_id) as Array<{ numero: number; titulo: string; resumo: string }>
 }
 
-// Projeto com enredo, cenas e um plano anterior já gravados.
+// Projeto com enredo, cenas, um plano anterior e duas vozes no banco (vozes_locais).
 async function projeto_com_historia(): Promise<string> {
   const id = projeto_de_teste(tmp.banco)
-  await gerar_enredo(tmp.banco, id, chat_fake([{}, {}, {}]), vozes_fake)
+  semear_vozes(tmp.banco, [{ id: 'pf_dora', genero: 'feminino' }, { id: 'pm_alex', genero: 'masculino' }])
+  await gerar_enredo(tmp.banco, id, chat_fake([{}, {}, {}]))
   tmp.banco.prepare("INSERT INTO episodios (projeto_id, numero, titulo, resumo) VALUES (?, 1, 'Antigo', 'Resumo antigo')").run(id)
   return id
 }
@@ -53,7 +49,7 @@ describe('enredo_plano · Plano gravado', () => {
       ],
       episodios: episodios_fake(3, 4),
     })
-    const resultado = await gerar_plano(tmp.banco, id, { chat, listar_vozes: vozes_fake })
+    const resultado = await gerar_plano(tmp.banco, id, { chat })
 
     expect(pedidos).toHaveLength(1)
     expect(resultado.episodios.map((e) => e.numero)).toEqual([1, 2, 3])
@@ -74,9 +70,9 @@ describe('enredo_plano · Plano gravado', () => {
     const rui = cast.find((p) => p.nome === 'Rui')!
     expect(ana.descricao_visual).toBe('mulher ruiva')
     expect(ana.origem).toBe('usuario')
-    expect(ana.voz).toBe('pf_dora')
+    expect(ana.voz).toBe('voxcpm/pf_dora')
     expect(rui.origem).toBe('modelo')
-    expect(rui.voz).toBe('pm_alex')
+    expect(rui.voz).toBe('voxcpm/pm_alex')
   })
 
 })

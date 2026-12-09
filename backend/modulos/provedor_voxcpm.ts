@@ -1,9 +1,10 @@
 // vozes-gratis · 2.4 · Provedor VoxCPM2 (design D2 e D3; spec voz-local-voxcpm — 'Síntese pelo
 // VoxCPM2'; spec voz-tts — 'Catálogo com o VoxCPM2'). Lista as vozes próprias como
-// `voxcpm/<id>` (custo zero, pt-BR) e sintetiza pelo motor residente na GPU do job:
+// `voxcpm/<id>` (pt-BR) e sintetiza pelo motor residente na GPU do job:
 // descrição + semente (desenhada) ou referência + transcrição + semente (clonada). O motor grava
 // um WAV bruto num temporário; o ffmpeg o normaliza para WAV mono 16 bits de 24 kHz num segundo
-// temporário, que só vira `saida` no sucesso. Falha nunca toca em `saida` e nunca cai no Kokoro.
+// temporário, que só vira `saida` no sucesso. Falha nunca toca em `saida`.
+// vozes-padrao · D10 · Motor não pronto: o aviso do catálogo é o `motivo` da sonda (cita os 8 GB).
 import { renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -18,6 +19,8 @@ export interface DepsProvedorVoxcpm {
   motor: Pick<MotorVoxcpm, 'sintetizar'>
   // A ferramenta está instalada? (a sonda real vem na tarefa 2.6)
   pronto: () => boolean | Promise<boolean>
+  // vozes-padrao · D10 · Motivo da última sonda (lido depois de `pronto`); ausente, o aviso padrão.
+  motivo?: () => string | null
   ffmpeg: ExecutarFfmpeg | null
 }
 
@@ -42,24 +45,32 @@ export interface ProvedorVoxcpm {
   sintetizar(pedido: PedidoVoxcpm, gpu: string, signal?: AbortSignal): Promise<ResultadoVoxcpm>
 }
 
-export const AVISO_VOXCPM_AUSENTE = 'O VoxCPM2 não está instalado nesta máquina; as vozes próprias ficam de fora.'
-export const AVISO_VOXCPM_SEM_VOZES = 'O VoxCPM2 está pronto, mas ainda não há vozes próprias criadas.'
+export const AVISO_VOXCPM_AUSENTE = 'A voz do app exige uma placa NVIDIA com 8 GB ou mais e o VoxCPM2 instalado no painel Ferramentas.'
+export const AVISO_VOXCPM_SEM_VOZES = 'O VoxCPM2 está pronto, mas não há nenhuma voz cadastrada. Restaure as vozes padrão ou crie uma voz.'
 export const ERRO_VOXCPM_AUSENTE = 'O VoxCPM2 não está instalado nesta máquina.'
 export const SUGESTAO_VOXCPM_AUSENTE = 'Instale o VoxCPM2 no painel Ferramentas e tente de novo.'
 const ERRO_VOZ_INEXISTENTE = (id: string) => `A voz própria "voxcpm/${id}" não existe mais.`
 const SUGESTAO_VOZ_INEXISTENTE = 'Escolha outra voz para o narrador ou para o personagem.'
 const ERRO_SEM_REFERENCIA = 'Esta voz clonada não tem o áudio de referência.'
 const SUGESTAO_SEM_REFERENCIA = 'Clone a voz de novo a partir de um áudio.'
-const ERRO_AJUSTE = 'O ajuste de tom e a mistura de vozes são só do Kokoro; esta voz do VoxCPM2 não aceita @ ou +.'
-const SUGESTAO_AJUSTE = 'Escolha a voz do VoxCPM2 sem ajuste ou volte para uma voz do Kokoro.'
-const ERRO_SEM_FFMPEG = 'O ffmpeg não está instalado, e o VoxCPM2 precisa dele para normalizar o áudio.'
-const SUGESTAO_SEM_FFMPEG = 'Instale o ffmpeg no painel Sistema e tente de novo.'
+const ERRO_AJUSTE = 'Esta voz do VoxCPM2 não aceita ajuste de tom nem mistura (@ ou +).'
+const SUGESTAO_AJUSTE = 'Escolha a voz do VoxCPM2 sem ajuste.'
 const ERRO_MOTOR = 'Falha ao sintetizar a voz com o VoxCPM2.'
 const SUGESTAO_MOTOR = 'Confira o VoxCPM2 no painel Ferramentas e tente de novo.'
 const ERRO_NORMALIZAR = 'Falha ao normalizar o áudio do VoxCPM2.'
 const SUGESTAO_NORMALIZAR = 'Confira o ffmpeg no painel Sistema e tente de novo.'
 const ERRO_CANCELADO = 'A síntese da voz foi cancelada.'
 const SUGESTAO_CANCELADO = 'Sintetize a voz de novo quando quiser.'
+
+// vozes-padrao · 4.9 · Argumentos do ffmpeg que normalizam o WAV bruto do motor: volume igual
+// entre as falas (loudnorm) e o formato da voz do app (WAV mono 16 bits, 24 kHz). Compartilhado
+// com a prévia do "Criar voz" (`rotas/vozes_locais.ts`) para os dois caminhos não divergirem.
+export const FILTRO_LOUDNORM = 'loudnorm=I=-16:TP=-1.5:LRA=11'
+export function args_normalizar_voxcpm(bruto: string, saida: string): string[] {
+  return ['-y', '-i', bruto, '-af', FILTRO_LOUDNORM, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', saida]
+}
+export const ERRO_SEM_FFMPEG = 'O ffmpeg não está instalado, e o VoxCPM2 precisa dele para normalizar o áudio.'
+export const SUGESTAO_SEM_FFMPEG = 'Instale o ffmpeg no painel Sistema e tente de novo.'
 
 function falha(erro: string, sugestao: string): ResultadoVoxcpm {
   return { ok: false, caminho: null, erro, sugestao }
@@ -77,6 +88,9 @@ export function criar_provedor_voxcpm(deps: DepsProvedorVoxcpm): ProvedorVoxcpm 
   const pronto = async (): Promise<boolean> => {
     try { return Boolean(await deps.pronto()) } catch { return false }
   }
+  const motivo_sonda = (): string | null => {
+    try { return deps.motivo?.() || null } catch { return null }
+  }
 
   return {
     async catalogo(): Promise<ProvedorVoz> {
@@ -84,7 +98,7 @@ export function criar_provedor_voxcpm(deps: DepsProvedorVoxcpm): ProvedorVoxcpm 
       return {
         nome: 'voxcpm',
         // Pronto e sem vozes: o catálogo avisa que falta criar uma (e não que falta instalar).
-        aviso_indisponivel: disponivel ? AVISO_VOXCPM_SEM_VOZES : AVISO_VOXCPM_AUSENTE,
+        aviso_indisponivel: disponivel ? AVISO_VOXCPM_SEM_VOZES : (motivo_sonda() ?? AVISO_VOXCPM_AUSENTE),
         disponivel,
         listar: async (): Promise<VozProvedor[]> =>
           deps.vozes.listar().map((v) => ({
@@ -94,9 +108,8 @@ export function criar_provedor_voxcpm(deps: DepsProvedorVoxcpm): ProvedorVoxcpm 
             genero: v.genero,
             faixa_etaria: v.faixa_etaria ?? 'adulto',
             origem: v.tipo === 'desenhada' ? 'design' : 'clonada',
+            padrao: v.padrao,
           })),
-        custo_creditos_por_caractere: 0,
-        modelo_padrao: 'voxcpm2',
       }
     },
 
@@ -127,8 +140,8 @@ export function criar_provedor_voxcpm(deps: DepsProvedorVoxcpm): ProvedorVoxcpm 
           return falha_de(e, ERRO_MOTOR, SUGESTAO_MOTOR)
         }
         if (signal?.aborted) return falha(ERRO_CANCELADO, SUGESTAO_CANCELADO)
-        // Mesmo padrão do ElevenLabs: WAV mono 16 bits, 24 kHz.
-        const args = ['-y', '-i', bruto, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', normalizado]
+        // Volume igualado (loudnorm) e formato da voz do app: WAV mono 16 bits, 24 kHz.
+        const args = args_normalizar_voxcpm(bruto, normalizado)
         try { await deps.ffmpeg(args, { signal }) }
         catch (e: unknown) {
           if (signal?.aborted) return falha(ERRO_CANCELADO, SUGESTAO_CANCELADO)

@@ -41,7 +41,7 @@ beforeAll(async () => {
     porta: 0,
     fonte_recursos: fonte_sistema,
     url_ollama,
-    deps_voz: { listar_vozes: async () => [] },
+    deps_voz: {},
   })
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`

@@ -120,6 +120,11 @@
               {{ item.mensagem }}
             </template>
           </div>
+          <!-- vozes-padrao · 4.11: conteúdo extra do cartão, por ferramenta (slot `cartao-<nome>`),
+               como a GPU do VoxCPM2 e do ComfyUI e os botões de voz, que a tela Sistema preenche. -->
+          <div v-if="$slots[`cartao-${item.nome}`]" class="mt-3 ps-10" :data-testid="`extra-${item.nome}`">
+            <slot :name="`cartao-${item.nome}`" :item="item" />
+          </div>
         </v-card>
       </v-col>
     </v-row>
@@ -150,7 +155,7 @@ const ICONES: Record<string, string> = {
   ollama: mdiRobot,
   python: mdiLanguagePython,
   comfyui: mdiImage,
-  kokoro: mdiMicrophone,
+  voxcpm: mdiMicrophone,
 }
 function icone_de(nome: StatusFerramenta['nome']): string {
   return ICONES[String(nome)] ?? mdiCogOutline

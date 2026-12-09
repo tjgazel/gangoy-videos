@@ -6,11 +6,15 @@ Painel de ferramentas (ffmpeg, Ollama, Python embutido) com ações idempotentes
 ## Requirements
 
 ### Requirement: Painel de ferramentas idempotente
-O painel Ferramentas SHALL listar ffmpeg, Ollama, Python embutido, ComfyUI e Kokoro-TTS, cada um com chip de status. O ffmpeg, o Python embutido, o ComfyUI e o Kokoro-TTS SHALL ter botão "Instalar" que baixa e instala a ferramenta em `ferramentas/` (D-4/D-8), de forma idempotente. O Ollama SHALL ter apenas botão "Verificar" e nunca ser instalado pelo app (D-6). Uma falha de instalação ou de rede SHALL exibir mensagem em pt-BR. A instalação do ComfyUI SHALL deixar o repo importável pelo Python embutido: o caminho do repo em `ferramentas/comfyui/` entra no `pythonXX._pth` do Python embutido, para que o `main.py` encontre o pacote `comfy` (o build embeddable resolve o `sys.path` só pelo `_pth`, relativo à pasta do Python, e bloqueia `PYTHONPATH`). O chip do ComfyUI SHALL refletir o status de **instalação** (repo presente em `ferramentas/comfyui/` + dependências ok), e não o de execução; o estado de execução ("ativo em 127.0.0.1:8188" ou "pronto para iniciar no boot") SHALL ser reportado à parte no card da ferramenta.
+O painel Ferramentas SHALL listar ffmpeg, Ollama, Python embutido e ComfyUI, cada um com chip de status. O ffmpeg, o Python embutido e o ComfyUI SHALL ter botão "Instalar" que baixa e instala a ferramenta em `ferramentas/` (D-4/D-8), de forma idempotente. O Ollama SHALL ter apenas botão "Verificar" e nunca ser instalado pelo app (D-6). Uma falha de instalação ou de rede SHALL exibir mensagem em pt-BR. A instalação do ComfyUI SHALL deixar o repo importável pelo Python embutido: o caminho do repo em `ferramentas/comfyui/` entra no `pythonXX._pth` do Python embutido, para que o `main.py` encontre o pacote `comfy` (o build embeddable resolve o `sys.path` só pelo `_pth`, relativo à pasta do Python, e bloqueia `PYTHONPATH`). O chip do ComfyUI SHALL refletir o status de **instalação** (repo presente em `ferramentas/comfyui/` + dependências ok), e não o de execução; o estado de execução ("ativo em 127.0.0.1:8188" ou "pronto para iniciar no boot") SHALL ser reportado à parte no card da ferramenta.
+
+#### Scenario: Kokoro fora do painel (teste automatizado)
+- **WHEN** o painel Ferramentas é renderizado
+- **THEN** não há item Kokoro-TTS, e o backend recusa `instalar` para `kokoro` com 400
 
 #### Scenario: Status e ações por ferramenta (C-5, teste automatizado e verificação na tela)
 - **WHEN** o usuário abre a tela Ferramentas e aciona verificar/instalar mais de uma vez
-- **THEN** cada item mostra seu status, a ação é idempotente, ffmpeg/Python/ComfyUI/Kokoro instalam de verdade em `ferramentas/` e o Ollama só é verificado; uma falha mostra mensagem em pt-BR
+- **THEN** cada item mostra seu status, a ação é idempotente, ffmpeg/Python/ComfyUI instalam de verdade em `ferramentas/` e o Ollama só é verificado; uma falha mostra mensagem em pt-BR
 
 #### Scenario: Instalar ffmpeg e Python embutido (teste automatizado)
 - **WHEN** o usuário aciona "Instalar" no ffmpeg ou no Python embutido com a ferramenta ausente em `ferramentas/`

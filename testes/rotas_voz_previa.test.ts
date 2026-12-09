@@ -1,5 +1,5 @@
 // vozes-femininas · 3.1 · POST /api/vozes/previa (spec voz-tts — "Prévia de voz").
-// Workspace em pasta temporária e TTS falso que grava um WAV mínimo (nunca o Kokoro real).
+// Workspace em pasta temporária e TTS falso que grava um WAV mínimo (nunca o VoxCPM2 real).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +22,6 @@ beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'gangoy-previa-app-'))
   ws = mkdtempSync(path.join(tmpdir(), 'gangoy-previa-ws-'))
   inst = criar_servidor(path.join(dir, 'teste.sqlite'), 0, fonte_sistema, 'http://127.0.0.1:1', 'http://127.0.0.1:1', ffmpeg_vedado, {
-    listar_vozes: async () => [],
     sintetizar: async (pedido: PedidoSintese) => {
       pedidos.push(pedido)
       if (falha) return { ok: false, erro: 'Motor indisponível.', sugestao: 'Tente de novo.' }
@@ -67,13 +66,13 @@ describe('POST /api/vozes/previa', () => {
   it('Prévia sintetizada: 200 audio/wav com a frase fixa e a voz pedida', async () => {
     pedidos.length = 0
     falha = false
-    const res = await postar({ voz: 'pf_dora' })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f' })
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('audio/wav')
     await res.arrayBuffer()
     expect(pedidos).toHaveLength(1)
     expect(pedidos[0].texto).toBe(FRASE)
-    expect(pedidos[0].voz).toBe('pf_dora')
+    expect(pedidos[0].voz).toBe('voxcpm/padrao-narrador_f')
     const saida = pedidos[0].saida
     expect(path.dirname(saida)).toBe(path.join(ws, '.tmp', 'previas'))
     expect(path.basename(saida)).toMatch(/^previa_[0-9a-f-]{36}\.wav$/)
@@ -83,7 +82,7 @@ describe('POST /api/vozes/previa', () => {
   it('Prévia com falha: 422 com erro e sugestao', async () => {
     pedidos.length = 0
     falha = true
-    const res = await postar({ voz: 'pf_dora' })
+    const res = await postar({ voz: 'voxcpm/padrao-narrador_f' })
     expect(res.status).toBe(422)
     const corpo = await res.json() as { erro: string; sugestao: string }
     expect(corpo.erro).toBeTruthy()

@@ -71,17 +71,34 @@
       </v-card>
     </template>
 
-    <PainelFerramentas class="mb-8" />
+    <!-- vozes-padrao · 4.11: a GPU fica no cartão da ferramenta que a usa, e o cartão do VoxCPM2
+         pronto cria e gerencia vozes sem abrir um projeto. -->
+    <PainelFerramentas class="mb-8">
+      <template #cartao-voxcpm="{ item }">
+        <SeletorGpuVoz :carregar="obter_gpu_voz" :gravar="definir_gpu_voz" />
+        <div v-if="item.estado === 'ok'" class="d-flex flex-wrap ga-2 mt-3">
+          <v-btn size="small" variant="tonal" data-testid="btn-criar-voz-sistema" @click="criando_voz = true">
+            Criar voz
+          </v-btn>
+          <v-btn size="small" variant="tonal" data-testid="btn-gerenciar-vozes" @click="gerenciando_vozes = true">
+            Gerenciar vozes
+          </v-btn>
+        </div>
+      </template>
+      <template #cartao-comfyui>
+        <SeletorGpuComfyui :carregar="obter_gpu_comfyui" :gravar="definir_gpu_comfyui" />
+      </template>
+    </PainelFerramentas>
 
-    <SeletorGpuVoz class="mb-8" :carregar="obter_gpu_voz" :gravar="definir_gpu_voz" />
-    <SeletorGpuComfyui class="mb-8" :carregar="obter_gpu_comfyui" :gravar="definir_gpu_comfyui" />
-    <SeletorResolucaoLtx class="mb-8" :carregar="obter_resolucao_ltx" :gravar="definir_resolucao_ltx" />
+    <CriarVoz v-if="criando_voz" escolher_modelo @fechar="criando_voz = false" />
+    <GerenciarVozes v-if="gerenciando_vozes" @fechar="gerenciando_vozes = false" />
+
     <SecaoModelos />
   </v-container>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRecursosStore } from '../stores/recursos'
 import { useFilaStore } from '../stores/fila'
 import CabecalhoPagina from '../componentes/base/cabecalho_pagina.vue'
@@ -91,11 +108,16 @@ import PainelFerramentas from '../componentes/sistema/painel_ferramentas.vue'
 import SecaoModelos from '../componentes/secao_modelos.vue'
 import SeletorGpuComfyui from '../componentes/seletor_gpu_comfyui.vue'
 import SeletorGpuVoz from '../componentes/seletor_gpu_voz.vue'
-import SeletorResolucaoLtx from '../componentes/seletor_resolucao_ltx.vue'
-import { obter_gpu_comfyui, definir_gpu_comfyui, obter_gpu_voz, definir_gpu_voz, obter_resolucao_ltx, definir_resolucao_ltx } from '../api'
+import CriarVoz from '../componentes/voz/criar_voz.vue'
+import GerenciarVozes from '../componentes/voz/gerenciar_vozes.vue'
+import { obter_gpu_comfyui, definir_gpu_comfyui, obter_gpu_voz, definir_gpu_voz } from '../api'
 
 const recursos = useRecursosStore()
 const fila = useFilaStore()
+
+// Modais de voz abertos pelo cartão do VoxCPM2.
+const criando_voz = ref(false)
+const gerenciando_vozes = ref(false)
 
 // Contagens da fila, com o status de job que o chip_status conhece.
 const contagens = computed(() => [

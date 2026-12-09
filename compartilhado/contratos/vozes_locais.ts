@@ -27,10 +27,20 @@ export interface VozLocalApi {
   faixa_etaria: FaixaEtariaVozLocalApi | null
   autorizacao_em: number | null
   criada_em: number
+  padrao: boolean // voz padrão (id `padrao-<chave>`, change vozes-padrao)
 }
 
 export interface RespostaListaVozesLocais {
   vozes: VozLocalApi[]
+}
+
+// vozes-padrao · 1.3
+// GET  /api/vozes-locais/padrao           → RespostaVozesPadrao
+// POST /api/vozes-locais/padrao/restaurar → RespostaListaVozesLocais (só as recriadas)
+// PUT  /api/vozes-locais/padrao/aviso     → 204 (aviso marcado como visto)
+export interface RespostaVozesPadrao {
+  faltam: number
+  aviso: 'pendente' | 'visto' | null
 }
 
 export interface RespostaVozLocal {
@@ -60,9 +70,15 @@ export interface CorpoPreviaVozLocal {
   descricao: string
   texto?: string // até 300 caracteres; ausente = frase padrão
   semente?: number // inteiro ≥ 0; ausente = sorteada
+  // vozes-padrao · 4.10 · Modelo do Ollama (o do projeto) que traduz a descrição em português.
+  // Sem ele, descrição em português → 400 sugerindo escrever em inglês.
+  modelo?: string
 }
 
 export interface RespostaPreviaVozLocal {
   semente: number
   wav_base64: string
+  // vozes-padrao · 4.10 · Descrição enviada ao VoxCPM2 (em inglês; igual à digitada se já estava).
+  // O front a reusa nas outras variações e ao salvar a voz, para o som não mudar.
+  descricao_modelo: string
 }

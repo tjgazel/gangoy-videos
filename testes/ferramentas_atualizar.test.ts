@@ -16,7 +16,6 @@ const probes_presentes: ProbesFerramentas = {
   comfyui_saude: async () => false,
   comfyui_repo_presente: async () => true,
   comfyui_deps_ok: async () => true,
-  kokoro_presente: async () => true,
   comfyui_torch_cuda: async () => false,
 }
 
@@ -92,14 +91,17 @@ describe('permissoes-ferramentas 6.2: versão disponível e atualizar', () => {
     expect(baixados).toEqual([URL_FFMPEG])
   })
 
-  it('POST kokoro/atualizar roda pip install -U kokoro no Python embutido', async () => {
-    const r = await fetch(`${base()}/api/ferramentas/kokoro/atualizar`, { method: 'POST' })
-    expect(r.status).toBe(200)
-    expect(pacotes).toEqual([{ pacotes: ['kokoro'], opcoes: ['-U'] }])
+  // vozes-padrao · 3.5 · Kokoro fora do painel: o backend recusa com 400, sem pip.
+  it('POST kokoro/instalar e kokoro/atualizar respondem 400 sem rodar o pip', async () => {
+    for (const acao of ['instalar', 'atualizar']) {
+      const r = await fetch(`${base()}/api/ferramentas/kokoro/${acao}`, { method: 'POST' })
+      expect(r.status).toBe(400)
+    }
+    expect(pacotes).toEqual([])
   })
 
-  it('POST atualizar com nome desconhecido responde 404', async () => {
+  it('POST atualizar com nome desconhecido responde 400', async () => {
     const r = await fetch(`${base()}/api/ferramentas/gpt/atualizar`, { method: 'POST' })
-    expect(r.status).toBe(404)
+    expect(r.status).toBe(400)
   })
 })

@@ -8,7 +8,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { PersonagemCriacao, PersonagemEdicao } from '../contratos/esquema_personagem'
 import { ErroOperacional } from './erros'
 import { hash_par, par_desatualizado } from './pares_traducao'
-import type { FaixaEtaria } from './vozes_derivadas'
+import type { FaixaEtaria } from './voz'
 
 export type TipoFicha = 'personagem' | 'objeto' | 'cenario'
 

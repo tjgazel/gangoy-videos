@@ -17,7 +17,7 @@ O instalador SHALL instalar o app para o usuário atual em `%LOCALAPPDATA%\Progr
 - **THEN** não aparece pedido de administrador e o app fica em `%LOCALAPPDATA%\Programs\<app>`
 
 ### Requirement: Ferramentas na pasta de instalação
-No app instalado, as ferramentas (Python, ffmpeg, ComfyUI, Kokoro) SHALL ser instaladas e procuradas em `<instalação>\ferramentas\`, e o workspace padrão SHALL ficar fora da pasta de instalação (em `Documentos\GangoyVideosWorkspace`). Uma atualização do app SHALL preservar `ferramentas\`; a desinstalação SHALL remover `ferramentas\` e SHALL NOT tocar no workspace.
+No app instalado, as ferramentas (Python, ffmpeg, ComfyUI e os pacotes e o modelo do VoxCPM2) SHALL ser instaladas e procuradas em `<instalação>\ferramentas\`, e o workspace padrão SHALL ficar fora da pasta de instalação (em `Documentos\GangoyVideosWorkspace`). Uma atualização do app SHALL preservar `ferramentas\`; a desinstalação SHALL remover `ferramentas\` e SHALL NOT tocar no workspace.
 
 #### Scenario: Ferramenta instalada no lugar certo (verificação na tela)
 - **WHEN** no app instalado o usuário instala o ffmpeg pelo painel Ferramentas

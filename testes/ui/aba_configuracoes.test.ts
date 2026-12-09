@@ -8,7 +8,6 @@ const api = vi.hoisted(() => {
   class ErroApi extends Error {}
   return {
     ErroApi,
-    custo_voz: vi.fn(async () => null),
     atualizar_projeto: vi.fn(),
     gerar_enredo: vi.fn(),
     listar_modelos: vi.fn(),
@@ -17,6 +16,7 @@ const api = vi.hoisted(() => {
     listar_vozes: vi.fn(),
     listar_pacotes_movimento: vi.fn(),
     instalar_pacote_movimento: vi.fn(),
+    obter_vozes_padrao: vi.fn(async () => ({ faltam: 0, aviso: null })),
   }
 })
 vi.mock('../../frontend/src/api', () => api)
@@ -46,7 +46,7 @@ import { useProjetoAtualStore } from '../../frontend/src/stores/projeto_atual'
 
 const projeto = {
   id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', modelo: 'llama3', estilo: null, resolucao: '720p',
-  duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'pf_dora', checkpoint: 'a.safetensors',
+  duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-adulto_f1', checkpoint: 'a.safetensors',
   modo_video: 'ken_burns', modelo_movimento: 'ltx', fallback_ken_burns: false, max_min_episodio: 5,
   seguir_documento: true, documento_nome: 'historia.pdf', documento_caracteres: 100, documento_paginas_total: 12,
   documento_pagina_inicio: 1, documento_pagina_fim: 12, alias: 'p1', enredo: 'x', criado_em: 1, atualizado_em: 1,
@@ -90,7 +90,7 @@ beforeEach(() => {
   ])
   api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3', tamanho_bytes: 4 * GB }])
   api.listar_loras.mockResolvedValue(['anime'])
-  api.listar_vozes.mockResolvedValue([{ id: 'pf_dora', nome: 'Dora', idioma: 'pt-BR', genero: 'f' }])
+  api.listar_vozes.mockResolvedValue([{ id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', idioma: 'pt-BR', genero: 'f' }])
 })
 
 describe('aba_configuracoes', () => {

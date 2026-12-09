@@ -24,7 +24,6 @@ const probes: ProbesFerramentas = {
   comfyui_saude: async () => false,
   comfyui_repo_presente: async () => false,
   comfyui_deps_ok: async () => false,
-  kokoro_presente: async () => false,
   comfyui_torch_cuda: async () => false,
 }
 

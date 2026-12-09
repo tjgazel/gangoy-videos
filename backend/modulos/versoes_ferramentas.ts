@@ -8,7 +8,6 @@ import { config_padrao, NOME_PYTHON_EXE } from '../config'
 
 export const URL_VERSAO_FFMPEG = 'https://www.gyan.dev/ffmpeg/builds/release-version'
 export const URL_VERSAO_COMFYUI = 'https://api.github.com/repos/comfyanonymous/ComfyUI/releases/latest'
-export const URL_VERSAO_KOKORO = 'https://pypi.org/pypi/kokoro/json'
 
 export const VALIDADE_CACHE_MS = 6 * 60 * 60 * 1000
 
@@ -57,10 +56,6 @@ async function mais_recente(nome: string, buscar_texto: DepsChecadorVersoes['bus
     const json = JSON.parse(await buscar_texto(URL_VERSAO_COMFYUI)) as { tag_name?: unknown }
     return typeof json.tag_name === 'string' ? normalizar(json.tag_name) : undefined
   }
-  if (nome === 'kokoro') {
-    const json = JSON.parse(await buscar_texto(URL_VERSAO_KOKORO)) as { info?: { version?: unknown } }
-    return typeof json.info?.version === 'string' ? normalizar(json.info.version) : undefined
-  }
   return undefined // python (fixo) e ollama: sem atualização por aqui
 }
 
@@ -86,7 +81,7 @@ export function criar_checador_versoes(deps: DepsChecadorVersoes): ChecadorVerso
     },
     async versao_disponivel(nome) {
       try {
-        if (nome !== 'ffmpeg' && nome !== 'comfyui' && nome !== 'kokoro') return undefined
+        if (nome !== 'ffmpeg' && nome !== 'comfyui') return undefined
         const instalada = await deps.ler_instalada(nome)
         if (!instalada || !normalizar(instalada)) return undefined
         const recente = await recente_com_cache(nome)
@@ -152,12 +147,6 @@ export function ler_instalada_real(raiz_ferramentas: string = config_padrao().di
       if (nome === 'python') {
         const python = path.join(raiz_ferramentas, 'python', NOME_PYTHON_EXE)
         return existsSync(python) ? extrair_versao_python(await executar(python, ['--version'])) : undefined
-      }
-      if (nome === 'kokoro') {
-        const python = path.join(raiz_ferramentas, 'python', NOME_PYTHON_EXE)
-        if (!existsSync(python)) return undefined
-        const saida = await executar(python, ['-c', "import importlib.metadata as m; print(m.version('kokoro'))"])
-        return saida.trim() || undefined
       }
     } catch {
       /* ilegível: sem botão Atualizar */

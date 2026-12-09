@@ -1,12 +1,14 @@
-// voz-provedores · 2.1 · Cliente da API: catálogo unificado, prévia com texto e custo da voz.
+// voz-provedores · 2.1 · Cliente da API: catálogo unificado e prévia com texto.
+// vozes-padrao · 4.1/4.5 · Só o VoxCPM2 (sem custo) e as rotas das vozes padrão.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  custo_voz,
+  fechar_aviso_vozes_padrao,
   listar_catalogo_vozes,
   listar_vozes,
+  obter_vozes_padrao,
   previa_voz,
+  restaurar_vozes_padrao,
   type CatalogoVozes,
-  type CustoVoz,
   type OrigemVoz,
   type ProvedorVoz,
   type VozCatalogo,
@@ -36,20 +38,19 @@ describe('listar_catalogo_vozes', () => {
     const corpo = {
       vozes: [
         {
-          id: 'kokoro/pf_dora',
-          provedor: 'kokoro',
-          voice_id: 'pf_dora',
-          nome: 'Dora',
+          id: 'voxcpm/padrao-adulto_f1',
+          provedor: 'voxcpm',
+          voice_id: 'padrao-adulto_f1',
+          nome: 'Mulher determinada',
           idioma: 'pt-BR',
           genero: 'feminino',
           faixa_etaria: 'adulto',
-          origem: 'original',
+          origem: 'design',
+          padrao: true,
           disponivel: true,
-          custo_creditos_por_caractere: 0,
-          modelo_padrao: 'kokoro',
         },
       ],
-      avisos: ['O ElevenLabs não está configurado.'],
+      avisos: [],
     }
     const fetchMock = mockarFetch(corpo)
 
@@ -61,7 +62,7 @@ describe('listar_catalogo_vozes', () => {
 describe('listar_vozes', () => {
   it('continua desembrulhando a lista antiga de vozes', async () => {
     vi.stubGlobal('window', {})
-    const vozes = [{ id: 'kokoro/pf_dora', nome: 'Dora', faixa_etaria: 'adulto' }]
+    const vozes = [{ id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', faixa_etaria: 'adulto' }]
     const fetchMock = mockarFetch({ vozes })
 
     await expect(listar_vozes()).resolves.toEqual(vozes)
@@ -74,13 +75,13 @@ describe('previa_voz', () => {
     vi.stubGlobal('window', {})
     const fetchMock = mockarFetch(undefined)
 
-    const audio = await previa_voz('kokoro/pf_dora')
+    const audio = await previa_voz('voxcpm/padrao-adulto_f1')
 
     expect(audio).toBeInstanceOf(Blob)
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe(`${BASE}/api/vozes/previa`)
     expect(init.method).toBe('POST')
-    expect(init.body).toBe(JSON.stringify({ voz: 'kokoro/pf_dora' }))
+    expect(init.body).toBe(JSON.stringify({ voz: 'voxcpm/padrao-adulto_f1' }))
     expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' })
   })
 
@@ -88,66 +89,56 @@ describe('previa_voz', () => {
     vi.stubGlobal('window', {})
     const fetchMock = mockarFetch(undefined)
 
-    const audio = await previa_voz('eleven/abc123', 'Bom dia, viajante.')
+    const audio = await previa_voz('voxcpm/lia', 'Bom dia, viajante.')
 
     expect(audio).toBeInstanceOf(Blob)
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(init.body).toBe(JSON.stringify({ voz: 'eleven/abc123', texto: 'Bom dia, viajante.' }))
+    expect(init.body).toBe(JSON.stringify({ voz: 'voxcpm/lia', texto: 'Bom dia, viajante.' }))
   })
 })
 
-describe('custo_voz', () => {
-  const custo = {
-    mes: '2026-12',
-    previsto: { caracteres: 1200, por_provedor: { kokoro: 900, eleven: 300 }, creditos: 300, reais: 1.5 },
-    realizado: { caracteres: 400, creditos: 100, reais: 0.5 },
-    cota: { creditos: 1000, restante: 900, percentual: 10, alerta: false },
-  }
-
-  it('sem mês não põe query e devolve previsto, realizado e cota', async () => {
+describe('vozes padrão', () => {
+  it('obter_vozes_padrao faz GET e devolve faltam e aviso', async () => {
     vi.stubGlobal('window', {})
-    const fetchMock = mockarFetch(custo)
-
-    await expect(custo_voz('p1')).resolves.toEqual(custo)
-    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos/p1/voz/custo`, undefined)
+    const fetchMock = mockarFetch({ faltam: 2, aviso: 'pendente' })
+    await expect(obter_vozes_padrao()).resolves.toEqual({ faltam: 2, aviso: 'pendente' })
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/vozes-locais/padrao`, undefined)
   })
 
-  it('com mês envia ?mes=2026-12', async () => {
+  it('restaurar_vozes_padrao faz POST e desembrulha as vozes', async () => {
     vi.stubGlobal('window', {})
-    const fetchMock = mockarFetch(custo)
+    const vozes = [{ id: 'padrao-adulto_f1' }]
+    const fetchMock = mockarFetch({ vozes })
+    await expect(restaurar_vozes_padrao()).resolves.toEqual(vozes)
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/vozes-locais/padrao/restaurar`, { method: 'POST' })
+  })
 
-    await expect(custo_voz('p1', '2026-12')).resolves.toEqual(custo)
-    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos/p1/voz/custo?mes=2026-12`, undefined)
+  it('fechar_aviso_vozes_padrao faz PUT e aceita o 204', async () => {
+    vi.stubGlobal('window', {})
+    const fetchMock = mockarFetch(undefined, true, 204)
+    await expect(fechar_aviso_vozes_padrao()).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/vozes-locais/padrao/aviso`, { method: 'PUT' })
   })
 })
 
 describe('tipos do catálogo', () => {
   it('usa os tipos novos sem any', () => {
-    const provedor: ProvedorVoz = 'eleven'
+    const provedor: ProvedorVoz = 'voxcpm'
     const origem: OrigemVoz = 'clonada'
     const voz: VozCatalogo = {
-      id: 'eleven/abc123',
+      id: 'voxcpm/lia',
       provedor,
-      voice_id: 'abc123',
-      nome: 'Ana',
+      voice_id: 'lia',
+      nome: 'Lia',
       idioma: null,
       genero: 'feminino',
       faixa_etaria: 'adulto',
       origem,
+      padrao: false,
       disponivel: true,
-      custo_creditos_por_caractere: 1,
-      modelo_padrao: 'eleven_multilingual_v2',
     }
     const catalogo: CatalogoVozes = { vozes: [voz], avisos: [] }
-    const custo: CustoVoz = {
-      mes: '2026-12',
-      previsto: { caracteres: 0, por_provedor: { kokoro: 0, eleven: 0, voxcpm: 0 }, creditos: 0, reais: 0 },
-      realizado: { caracteres: 0, creditos: 0, reais: 0 },
-      previas: { caracteres: 0, creditos: 0, reais: 0 },
-      cota: { creditos: 0, usados: 0, restante: 0, percentual: 0, alerta: false },
-    }
 
-    expect(catalogo.vozes[0]?.id).toBe('eleven/abc123')
-    expect(custo.cota.alerta).toBe(false)
+    expect(catalogo.vozes[0]?.id).toBe('voxcpm/lia')
   })
 })

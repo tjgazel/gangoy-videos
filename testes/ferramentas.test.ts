@@ -36,7 +36,6 @@ function probes_fixas(
   ollama: string | null,
   python: string | null,
   comfyui = false, // F2 · T-4 · probe de saúde do ComfyUI (presente/ausente)
-  kokoro = false, // F3 · T-4 · Kokoro-TTS (pacote + pesos) presente/ausente
   comfyui_repo = false, // T-2 · repo extraído em ferramentas/comfyui/ (idempotência)
   comfyui_deps = false, // T-2 · dependências importáveis no Python embutido
   comfyui_torch_cuda = false, // ativar-cuda-gpu · T-3.1 · torch com CUDA disponível
@@ -48,7 +47,6 @@ function probes_fixas(
     comfyui_saude: async () => comfyui,
     comfyui_repo_presente: async () => comfyui_repo,
     comfyui_deps_ok: async () => comfyui_deps,
-    kokoro_presente: async () => kokoro,
     comfyui_torch_cuda: async () => comfyui_torch_cuda, // ativar-cuda-gpu · T-3.1
   }
 }
@@ -84,9 +82,7 @@ describe('F0 T-11 — ferramentas (C-5)', () => {
     }
     const ffmpeg_falha = await instalar_ferramenta(
       probes_fixas(null, 'v0.6.0', null),
-      'ffmpeg',
-      undefined,
-      deps,
+      'ffmpeg', deps,
     )
     expect(ffmpeg_falha?.estado).toBe('falha')
     expect(ffmpeg_falha?.mensagem).toContain('ffmpeg')
@@ -130,7 +126,7 @@ describe('F0 T-11 — ferramentas (C-5)', () => {
 describe('F2 T-4 — ComfyUI no painel (auto-abrir-comfyui: chip = instalação, não execução)', () => {
   it('instalado (repo + deps ok), porta sem responder → ok com mensagem sobre o boot (D-1)', async () => {
     const presente = await verificar_ferramenta(
-      probes_fixas(null, null, null, false, false, true, true),
+      probes_fixas(null, null, null, false, true, true),
       'comfyui',
     )
     expect(presente, 'ComfyUI deve aparecer no painel').not.toBeNull()
@@ -140,7 +136,7 @@ describe('F2 T-4 — ComfyUI no painel (auto-abrir-comfyui: chip = instalação,
 
   it('instalado e respondendo em :8188 → ok com mensagem informando a porta', async () => {
     const presente = await verificar_ferramenta(
-      probes_fixas(null, null, null, true, false, true, true),
+      probes_fixas(null, null, null, true, true, true),
       'comfyui',
     )
     expect(presente?.estado).toBe('ok')
@@ -149,7 +145,7 @@ describe('F2 T-4 — ComfyUI no painel (auto-abrir-comfyui: chip = instalação,
 
   it('repo ausente (mesmo com porta respondendo) → ausente; a porta não manda mais no chip', async () => {
     const ausente = await verificar_ferramenta(
-      probes_fixas(null, null, null, true, false, false, false),
+      probes_fixas(null, null, null, true, false, false),
       'comfyui',
     )
     expect(ausente?.estado).toBe('ausente')
@@ -159,7 +155,7 @@ describe('F2 T-4 — ComfyUI no painel (auto-abrir-comfyui: chip = instalação,
 
   it('repo ok, dependências faltando → ausente orientando o botão "Instalar"', async () => {
     const ausente = await verificar_ferramenta(
-      probes_fixas(null, null, null, false, false, true, false),
+      probes_fixas(null, null, null, false, true, false),
       'comfyui',
     )
     expect(ausente?.estado).toBe('ausente')
@@ -174,7 +170,7 @@ describe('F2 T-4 — ComfyUI no painel (auto-abrir-comfyui: chip = instalação,
 describe('ativar-cuda-gpu · T-3.1 — chip de CUDA do torch do ComfyUI no painel', () => {
   it('instalado (repo + deps), torch com CUDA disponível → ok com torch_cuda === true', async () => {
     const presente = await verificar_ferramenta(
-      probes_fixas(null, null, null, false, false, true, true, true),
+      probes_fixas(null, null, null, false, true, true, true),
       'comfyui',
     )
     expect(presente, 'ComfyUI deve aparecer no painel').not.toBeNull()
@@ -184,7 +180,7 @@ describe('ativar-cuda-gpu · T-3.1 — chip de CUDA do torch do ComfyUI no paine
 
   it('instalado e respondendo em :8188, torch com CUDA → ok com torch_cuda === true', async () => {
     const presente = await verificar_ferramenta(
-      probes_fixas(null, null, null, true, false, true, true, true),
+      probes_fixas(null, null, null, true, true, true, true),
       'comfyui',
     )
     expect(presente?.estado).toBe('ok')
@@ -194,7 +190,7 @@ describe('ativar-cuda-gpu · T-3.1 — chip de CUDA do torch do ComfyUI no paine
 
   it('instalado, torch sem CUDA → ok com torch_cuda === false (chip "desativado")', async () => {
     const presente = await verificar_ferramenta(
-      probes_fixas(null, null, null, false, false, true, true, false),
+      probes_fixas(null, null, null, false, true, true, false),
       'comfyui',
     )
     expect(presente?.estado).toBe('ok')
@@ -203,7 +199,7 @@ describe('ativar-cuda-gpu · T-3.1 — chip de CUDA do torch do ComfyUI no paine
 
   it('repo ausente → ausente com torch_cuda === null (chip CUDA não exibido)', async () => {
     const ausente = await verificar_ferramenta(
-      probes_fixas(null, null, null, false, false, false, false),
+      probes_fixas(null, null, null, false, false, false),
       'comfyui',
     )
     expect(ausente?.estado).toBe('ausente')
@@ -293,7 +289,6 @@ function probes_layout(raiz: string, ollama: string | null = null): ProbesFerram
     // (checar deps de verdade exigiria o Python embutido, fora do escopo do fake).
     comfyui_deps_ok: async () =>
       existsSync(path.join(comfyui, 'requirements.txt')) || existsSync(path.join(comfyui, 'main.py')),
-    kokoro_presente: async () => false,
     // ativar-cuda-gpu · T-3.1: o fake de layout não checa o torch real.
     comfyui_torch_cuda: async () => false,
   }
@@ -315,7 +310,7 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
 
   it('ffmpeg ausente → instala de verdade: ok com o caminho relativo em ferramentas/', async () => {
     const { deps, registro } = fakes_instalacao('ffmpeg')
-    const instalado = await instalar_ferramenta(probes_layout(raiz), 'ffmpeg', undefined, deps)
+    const instalado = await instalar_ferramenta(probes_layout(raiz), 'ffmpeg', deps)
     expect(instalado?.estado).toBe('ok')
     // D-10: a URL vem da fonte única do módulo T-1.
     expect(registro.baixados).toEqual([URL_FFMPEG])
@@ -326,7 +321,7 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
 
   it('python ausente → instala de verdade: ok com o caminho relativo e pip habilitado', async () => {
     const { deps, registro } = fakes_instalacao('python')
-    const instalado = await instalar_ferramenta(probes_layout(raiz), 'python', undefined, deps)
+    const instalado = await instalar_ferramenta(probes_layout(raiz), 'python', deps)
     expect(instalado?.estado).toBe('ok')
     expect(registro.baixados).toEqual([URL_PYTHON_EMBED])
     // D-12: o pip é habilitado no diretório do Python embutido.
@@ -337,7 +332,7 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
 
   it('comfyui ausente → instala de verdade: ok com repo + dependências no fake', async () => {
     const { deps, registro } = fakes_instalacao('comfyui')
-    const instalado = await instalar_ferramenta(probes_layout(raiz), 'comfyui', undefined, deps)
+    const instalado = await instalar_ferramenta(probes_layout(raiz), 'comfyui', deps)
     expect(instalado?.estado).toBe('ok')
     expect(instalado?.mensagem).toContain('ComfyUI')
     // D-13: repo baixado + `pip install -r requirements.txt` no Python embutido.
@@ -348,9 +343,9 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
   it('repetir com a ferramenta presente → mesmo ok (idempotente), sem novo download', async () => {
     const { deps, registro } = fakes_instalacao('ffmpeg')
     const probes = probes_layout(raiz)
-    const primeira = await instalar_ferramenta(probes, 'ffmpeg', undefined, deps)
+    const primeira = await instalar_ferramenta(probes, 'ffmpeg', deps)
     expect(primeira?.estado).toBe('ok')
-    const segunda = await instalar_ferramenta(probes, 'ffmpeg', undefined, deps)
+    const segunda = await instalar_ferramenta(probes, 'ffmpeg', deps)
     expect(segunda?.estado).toBe('ok')
     // O download e a extração acontecem só na primeira vez.
     expect(registro.baixados).toHaveLength(1)
@@ -360,8 +355,8 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
   it('comfyui presente (repo extraído) → no-op ok, sem baixar de novo nem repetir o pip', async () => {
     const { deps, registro } = fakes_instalacao('comfyui')
     const probes = probes_layout(raiz)
-    await instalar_ferramenta(probes, 'comfyui', undefined, deps)
-    const segunda = await instalar_ferramenta(probes, 'comfyui', undefined, deps)
+    await instalar_ferramenta(probes, 'comfyui', deps)
+    const segunda = await instalar_ferramenta(probes, 'comfyui', deps)
     expect(segunda?.estado).toBe('ok')
     expect(registro.baixados).toHaveLength(1)
     // Presença = repo no disco (requirements.txt), não a porta 8188.
@@ -372,8 +367,8 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
     const { deps, registro } = fakes_instalacao('comfyui')
     // O repo está no disco, mas as dependências não são importáveis no Python
     // embutido (o pip/uv falhou no meio): o no-op não pode valer.
-    const probes = probes_fixas(null, null, null, false, false, true, false)
-    const resultado = await instalar_ferramenta(probes, 'comfyui', undefined, deps)
+    const probes = probes_fixas(null, null, null, false, true, false)
+    const resultado = await instalar_ferramenta(probes, 'comfyui', deps)
     expect(resultado?.estado).toBe('ok')
     expect(registro.baixados).toEqual([URL_COMFYUI])
     expect(registro.requisitos).toHaveLength(1)
@@ -381,8 +376,8 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
 
   it('comfyui: repo + dependências presentes → no-op ok, sem download nem pip', async () => {
     const { deps, registro } = fakes_instalacao('comfyui')
-    const probes = probes_fixas(null, null, null, false, false, true, true)
-    const resultado = await instalar_ferramenta(probes, 'comfyui', undefined, deps)
+    const probes = probes_fixas(null, null, null, false, true, true)
+    const resultado = await instalar_ferramenta(probes, 'comfyui', deps)
     expect(resultado?.estado).toBe('ok')
     expect(registro.baixados).toHaveLength(0)
     expect(registro.requisitos).toHaveLength(0)
@@ -391,13 +386,13 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
   it('ollama → no-op de verificação (mensagem D-6), sem download nem extração', async () => {
     const { deps, registro } = fakes_instalacao('ffmpeg') // não pode ser chamado
     // Respondendo: o estado de verificação é "ok", mas nada é instalado (D-6/D-14).
-    const responde = await instalar_ferramenta(probes_layout(raiz, 'v0.6.0'), 'ollama', undefined, deps)
+    const responde = await instalar_ferramenta(probes_layout(raiz, 'v0.6.0'), 'ollama', deps)
     expect(responde?.estado).toBe('ok')
     expect(responde?.versao).toBe('v0.6.0')
     expect(responde?.mensagem).toContain('Ollama')
     expect(responde?.mensagem).toContain('D-6')
     // Mudo: o no-op relê o estado "ausente" com a mesma orientação D-6.
-    const mudo = await instalar_ferramenta(probes_layout(raiz), 'ollama', undefined, deps)
+    const mudo = await instalar_ferramenta(probes_layout(raiz), 'ollama', deps)
     expect(mudo?.estado).toBe('ausente')
     expect(mudo?.mensagem).toContain('D-6')
     expect(registro.baixados).toHaveLength(0)
@@ -409,7 +404,7 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
     deps.baixar = async () => {
       throw new Error('rede fora do ar: URL indisponível no gyan.dev')
     }
-    const falhou = await instalar_ferramenta(probes_layout(raiz), 'ffmpeg', undefined, deps)
+    const falhou = await instalar_ferramenta(probes_layout(raiz), 'ffmpeg', deps)
     expect(falhou?.estado).toBe('falha')
     expect(falhou?.mensagem).toContain('rede fora do ar')
     expect(falhou?.mensagem.length).toBeGreaterThan(15)
@@ -426,7 +421,7 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
       })
     }
     // ffmpeg ausente no probe → força o caminho de instalar; a função só resolve no fim.
-    const instalado = await instalar_ferramenta(probes_layout(raiz), 'ffmpeg', undefined, deps, aoProgresso)
+    const instalado = await instalar_ferramenta(probes_layout(raiz), 'ffmpeg', deps, aoProgresso)
     // A instalação termina em `ok` (comportamento existente não muda).
     expect(instalado?.estado).toBe('ok')
     // O download reportou 50 de 100 bytes na fase `baixando`.

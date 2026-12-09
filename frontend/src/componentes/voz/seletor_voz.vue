@@ -1,11 +1,15 @@
 <script setup lang="ts">
 // vozes-femininas · 3.2 · v-select de voz com prévia (D5): play em cada opção e botão "Ouvir".
+// vozes-padrao · 4.4 · Só o VoxCPM2: sem chip de provedor; etiquetas "Padrão", "Design" ou "Clonada"
+// e a faixa etária. O alerta de troca sempre avisa que as cenas com áudio ficarão desatualizadas.
+// vozes-padrao · 4.6 · Com `excluir`, cada opção tem uma lixeira: confirma, apaga pela API e emite
+// `vozes-alteradas` para o pai recarregar a lista. Voz em uso: o backend recusa e a mensagem aparece.
 import { computed, ref, useAttrs, watch } from 'vue';
-import { mdiPlay, mdiVolumeHigh } from '@mdi/js';
-import type { FaixaEtaria, OrigemVoz, UsoVoz } from '../../api';
+import { mdiDelete, mdiPlay, mdiVolumeHigh } from '@mdi/js';
+import { excluir_voz_local, type UsoVoz } from '../../api';
 import { tocar_previa } from './previa_voz';
 import {
-  etiqueta_idioma, mesma_voz, muda_provedor, origem_da_voz, rotulo_provedor, vozes_do_seletor,
+  etiqueta_faixa, etiqueta_voz, mesma_voz, vozes_do_seletor,
   type GeneroSeletor, type VozSeletor,
 } from './ordem_vozes';
 
@@ -17,26 +21,27 @@ const props = defineProps<{
   label?: string;
   disabled?: boolean;
   genero?: GeneroSeletor;
-  // Faixa etária do personagem (null = adulto); sem a prop, não agrupa por faixa.
-  faixa?: FaixaEtaria | null;
   // episodio-editavel 4.5: dono da voz, uso das vozes no projeto e episódio a desconsiderar no alerta.
   dono?: { chave: string; nome: string };
   uso?: UsoVoz[];
   ignorar_episodio?: number;
+  excluir?: boolean;
 }>();
-const emit = defineEmits<{ (e: 'update:modelValue', v: string | null): void }>();
+const emit = defineEmits<{
+  (e: 'update:modelValue', v: string | null): void;
+  (e: 'vozes-alteradas'): void;
+}>();
 
-// Filtro por gênero e ordem pt primeiro (D6).
-const itens = computed(() => vozes_do_seletor(props.items, props.genero, props.modelValue, props.faixa));
+// Filtro por gênero; vozes padrão primeiro, depois as do usuário por nome.
+const itens = computed(() => vozes_do_seletor(props.items, props.genero, props.modelValue));
 
-// voz-provedores · 2.2: o banco guarda ids legados (`pf_dora`) e o catálogo devolve qualificados
-// (`kokoro/pf_dora`); o v-select recebe o id do item que é a mesma voz, para mostrar o nome.
+// O id pode chegar sem o prefixo `voxcpm/`; o v-select recebe o id do item que é a mesma voz.
 const valor_select = computed(() => {
   const v = props.modelValue;
   return props.items.find((i) => mesma_voz(i.id, v))?.id ?? v;
 });
-// Escolher de novo a mesma voz com o id qualificado (`kokoro/pf_dora` sobre `pf_dora`) não conta como
-// troca: sem alerta nem alteração por salvar. O mesmo id exato segue como antes.
+// Escolher de novo a mesma voz com o id qualificado não conta como troca: sem alerta nem alteração
+// por salvar. O mesmo id exato segue como antes.
 function trocar(v: string | null) {
   if (v && v !== props.modelValue && mesma_voz(v, props.modelValue)) return;
   emit('update:modelValue', v);
@@ -73,9 +78,9 @@ watch(
   },
   { immediate: true },
 );
-// voz-provedores · 2.2: ids comparados normalizados (`pf_dora` == `kokoro/pf_dora`); a troca de provedor é avisada.
-const alerta = computed((): { episodios: number[]; troca_provedor: boolean } => {
-  const nenhum = { episodios: [], troca_provedor: false };
+// Ids comparados normalizados (com e sem o prefixo `voxcpm/`).
+const episodios_alerta = computed((): number[] => {
+  const nenhum: number[] = [];
   const atual = props.dono ? props.uso?.find((u) => u.dono === props.dono?.chave) : undefined;
   const nova = props.modelValue;
   if (!atual || !nova) return nenhum;
@@ -84,14 +89,10 @@ const alerta = computed((): { episodios: number[]; troca_provedor: boolean } => 
   const base = voz_estabelecida.value?.chave === props.dono?.chave ? voz_estabelecida.value?.voz : atual.voz;
   const referencias = do_audio.length > 0 ? do_audio : base ? [base] : [];
   if (referencias.some((r) => mesma_voz(r, nova))) return nenhum;
-  const episodios = atual.episodios_com_audio.filter((e) => e !== props.ignorar_episodio);
-  return { episodios, troca_provedor: muda_provedor(nova, referencias) };
+  return atual.episodios_com_audio.filter((e) => e !== props.ignorar_episodio);
 });
-const episodios_alerta = computed(() => alerta.value.episodios);
 
-const COR_ORIGEM: Record<OrigemVoz, string> = {
-  original: 'primary', mistura: 'secondary', ajuste: 'secondary', clonada: 'info', biblioteca: 'info', design: 'info',
-};
+const COR_ETIQUETA: Record<ReturnType<typeof etiqueta_voz>, string> = { Padrão: 'primary', Design: 'secondary', Clonada: 'info' };
 
 const carregando = ref<string | null>(null);
 const erro = ref('');
@@ -106,6 +107,26 @@ async function ouvir(voz: string | null | undefined) {
     erro.value = e instanceof Error && e.message ? e.message : 'Não foi possível ouvir a prévia.';
   } finally {
     carregando.value = null;
+  }
+}
+
+// Exclusão: a voz escolhida para apagar fica aqui até o usuário confirmar ou cancelar.
+const a_excluir = ref<VozSeletor | null>(null);
+const excluindo = ref(false);
+
+async function confirmar_exclusao() {
+  const voz = a_excluir.value;
+  if (!voz) return;
+  excluindo.value = true;
+  erro.value = '';
+  try {
+    await excluir_voz_local(voz.id.replace(/^voxcpm\//, ''));
+    emit('vozes-alteradas');
+  } catch (e) {
+    erro.value = e instanceof Error && e.message ? e.message : 'Não foi possível apagar a voz.';
+  } finally {
+    excluindo.value = false;
+    a_excluir.value = null;
   }
 }
 </script>
@@ -139,32 +160,19 @@ async function ouvir(voz: string | null | undefined) {
             size="x-small"
             variant="tonal"
             class="mr-1"
-            :color="rotulo_provedor(item.raw) === 'ElevenLabs' ? 'deep-purple' : 'teal'"
-            data-testid="provedor-voz"
-          >
-            {{ rotulo_provedor(item.raw) }}
-          </v-chip>
-          <v-chip
-            size="x-small"
-            variant="tonal"
-            class="mr-1"
-            :color="COR_ORIGEM[origem_da_voz(item.raw).tipo]"
+            :color="COR_ETIQUETA[etiqueta_voz(item.raw)]"
             data-testid="origem-voz"
           >
-            {{ origem_da_voz(item.raw).texto }}
-          </v-chip>
-          <v-chip size="x-small" variant="outlined" class="mr-1" data-testid="idioma-voz">
-            {{ etiqueta_idioma(item.raw) }}
+            {{ etiqueta_voz(item.raw) }}
           </v-chip>
           <v-chip
-            v-if="item.raw.faixa_etaria === 'crianca' || item.raw.faixa_etaria === 'idoso'"
+            v-if="etiqueta_faixa(item.raw)"
             size="x-small"
-            variant="tonal"
+            variant="outlined"
             class="mr-1"
-            color="warning"
             data-testid="faixa-voz"
           >
-            {{ item.raw.faixa_etaria === 'crianca' ? 'Criança' : 'Idoso' }}
+            {{ etiqueta_faixa(item.raw) }}
           </v-chip>
           <v-btn
             icon
@@ -177,6 +185,18 @@ async function ouvir(voz: string | null | undefined) {
             @mousedown.stop
           >
             <v-icon :icon="mdiPlay" />
+          </v-btn>
+          <v-btn
+            v-if="props.excluir"
+            icon
+            size="small"
+            variant="text"
+            :aria-label="`Apagar ${item.raw.nome}`"
+            data-testid="excluir-voz"
+            @click.stop="a_excluir = item.raw"
+            @mousedown.stop
+          >
+            <v-icon :icon="mdiDelete" />
           </v-btn>
         </template>
       </v-list-item>
@@ -203,7 +223,21 @@ async function ouvir(voz: string | null | undefined) {
     class="mt-1"
     data-testid="alerta-continuidade"
   >
-    {{ dono?.nome }} já fala com outra voz {{ episodios_alerta.length > 1 ? 'nos episódios' : 'no episódio' }} {{ lista_pt(episodios_alerta) }}. Trocar muda a voz que o público já conhece.<template v-if="alerta.troca_provedor"> As cenas com áudio ficarão desatualizadas e precisarão ser geradas de novo.</template>
+    {{ dono?.nome }} já fala com outra voz {{ episodios_alerta.length > 1 ? 'nos episódios' : 'no episódio' }} {{ lista_pt(episodios_alerta) }}. Trocar muda a voz que o público já conhece. As cenas com áudio ficarão desatualizadas e precisarão ser geradas de novo.
   </v-alert>
+  <v-dialog :model-value="a_excluir !== null" max-width="440" @update:model-value="(v: boolean) => { if (!v) a_excluir = null }">
+    <v-card data-testid="confirmar-exclusao">
+      <v-card-title>Apagar a voz "{{ a_excluir?.nome }}"?</v-card-title>
+      <v-card-text>
+        A voz sai da lista. Se ela estiver em uso num projeto, o app avisa e não apaga.
+        <template v-if="a_excluir?.padrao"> Uma voz padrão pode voltar com "Restaurar vozes padrão".</template>
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn variant="text" data-testid="confirmar-exclusao-nao" @click="a_excluir = null">Cancelar</v-btn>
+        <v-btn color="error" variant="tonal" :loading="excluindo" data-testid="confirmar-exclusao-sim" @click="confirmar_exclusao">Apagar</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
   </div>
 </template>

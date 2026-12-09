@@ -9,6 +9,8 @@ const api = vi.hoisted(() => ({
   instalar_modelo: vi.fn(),
   listar_pacotes_movimento: vi.fn(),
   instalar_pacote_movimento: vi.fn(),
+  obter_resolucao_ltx: vi.fn(),
+  definir_resolucao_ltx: vi.fn(),
 }))
 vi.mock('../../frontend/src/api', () => ({ ...api }))
 
@@ -36,6 +38,25 @@ beforeEach(() => {
   api.listar_modelos.mockResolvedValue([])
   api.listar_pacotes_movimento.mockResolvedValue([pacote_ltx()])
   api.instalar_pacote_movimento.mockResolvedValue({ id: 'ltx', estado: 'baixando' })
+  api.obter_resolucao_ltx.mockResolvedValue({ resolucao_ltx: '960x544', opcoes: ['832x480', '960x544', '1216x704'] })
+  api.definir_resolucao_ltx.mockImplementation(async (v: string) => ({ resolucao_ltx: v, opcoes: ['832x480', '960x544', '1216x704'] }))
+})
+
+describe('resolução do LTX no cartão (vozes-padrao · 4.12)', () => {
+  it('a seção Modelos mostra a resolução do LTX dentro do cartão do LTX-Video', async () => {
+    const wrapper = montar(SecaoModelos)
+    await flushPromises()
+    const cartao = wrapper.find('[data-testid="pacote-ltx"]')
+    expect(cartao.exists()).toBe(true)
+    expect(cartao.find('[data-testid="seletor-resolucao-ltx"]').exists()).toBe(true)
+    expect(cartao.text()).toContain('960x544')
+  })
+
+  it('o cartão sem conteúdo extra não mostra a área extra', async () => {
+    const wrapper = montar(PacoteMovimento, { props: { pacote_id: 'ltx' } })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="pacote-extra"]').exists()).toBe(false)
+  })
 })
 
 describe('pacote de movimento', () => {

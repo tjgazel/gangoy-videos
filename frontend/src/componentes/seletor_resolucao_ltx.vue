@@ -1,9 +1,9 @@
 <!-- Seletor da resolução do vídeo com movimento (LTX) na tela Sistema.
-     Lê GET /api/recursos/resolucao-ltx e grava com PUT; a leitura e a gravação chegam por props
+     Fica no cartão do LTX-Video. Lê GET /api/recursos/resolucao-ltx e grava com PUT; a leitura e a gravação chegam por props
      (o cliente único api.ts é quem fala com a API). -->
 <template>
   <section data-testid="seletor-resolucao-ltx">
-    <h2 class="text-h6 font-weight-semibold mb-2">Resolução do vídeo com movimento (LTX)</h2>
+    <h3 class="text-subtitle-2 font-weight-semibold mb-1">Resolução do vídeo</h3>
     <p class="text-body-2 text-medium-emphasis mb-2">Vale para os próximos vídeos gerados com LTX.</p>
 
     <v-alert v-if="erro" type="error" variant="tonal" density="compact" class="mb-2" data-testid="resolucao-erro">

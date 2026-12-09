@@ -43,12 +43,6 @@ function planejar_midia(o: OpcoesPlanoMidia): { ordem: number; fazer_voz: boolea
   })
 }
 
-// voz-provedores · 2.5 · Cenas que o plano vai de fato sintetizar (base da trava de custo do lote).
-export function cenas_voz_do_plano(o: OpcoesPlanoMidia): Cena[] {
-  const ordens = new Set(planejar_midia(o).filter((p) => p.fazer_voz).map((p) => p.ordem))
-  return o.cenas.filter((c) => ordens.has(c.ordem))
-}
-
 // Decide e enfileira (voz → imagem, com vídeo ao fim → vídeo já, se a imagem está em dia).
 // Pode lançar o 409 (sem inglês) e o 422 (sem checkpoint) antes de enfileirar qualquer job.
 export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {

@@ -10,7 +10,6 @@
 // Tipos estruturais próprios (o campo `voz` ainda não existe em `personagens`).
 
 import { ErroOperacional } from './erros'
-import { faixa_da_voz, type FaixaEtaria } from './vozes_derivadas'
 
 export type ModoVoz = 'narrado' | 'personagens'
 
@@ -28,11 +27,10 @@ export interface CenaVoz {
   falante: string | null
 }
 
-// voz-provedores · D1/1.5 · O resolvedor devolve o id qualificado, com o provedor explícito.
-// Voz vazia volta como veio (o projeto sem voz não ganha `kokoro/`); id já qualificado passa
-// igual e `eleven/...` fica intacto.
+// vozes-padrao · 2.1 · O id já é gravado qualificado (`voxcpm/<id>`); o resolvedor o devolve
+// como está, sem prefixar nada. Um id antigo (sem `voxcpm/`) é recusado na síntese, não aqui.
 function qualificar_voz(voz: string): string {
-  return voz.trim() === '' ? voz : normalizar_id(voz)
+  return voz.trim()
 }
 
 // D-5: resolve, para uma cena, o id de voz a usar conforme modo + falante.
@@ -57,37 +55,13 @@ export function resolver_voz(
   return qualificar_voz(projeto.voz_narrador)
 }
 
-// projetos-e-cast · D-6 · Gênero da voz e escolha em round-robin por gênero (funções puras).
+// projetos-e-cast · D-6 · Escolha em round-robin por gênero e faixa (função pura).
 export type GeneroVoz = 'feminino' | 'masculino'
+export type FaixaEtaria = 'crianca' | 'adulto' | 'idoso'
 
-// vozes-por-idade · D1 · Id de voz com ajuste: `<base>[@tom<+|-><n>][@vel<x>]`. Função pura.
-export interface AjusteVoz { base: string; tom: number | null; vel: number | null }
-
-export function separar_ajuste(id: string): AjusteVoz {
-  const [base, ...sufixos] = id.split('@')
-  let tom: number | null = null
-  let vel: number | null = null
-  for (const s of sufixos) {
-    const t = /^tom([+-]\d+)$/.exec(s)
-    const v = /^vel(\d+(?:\.\d+)?)$/.exec(s)
-    if (t && tom === null) {
-      tom = Number(t[1])
-      if (tom < -6 || tom > 6) throw new ErroOperacional('O tom deve ficar entre −6 e +6 semitons.', 'Use um ajuste como @tom+3 (de −6 a +6) na voz.')
-    } else if (v && vel === null) {
-      vel = Number(v[1])
-      if (vel < 0.8 || vel > 1.2) throw new ErroOperacional('A velocidade deve ficar entre 0.8 e 1.2.', 'Use um ajuste como @vel0.92 (de 0.8 a 1.2) na voz.')
-    } else {
-      throw new ErroOperacional(`Ajuste de voz desconhecido: @${s}.`, 'Use @tom<±n> (−6 a +6) e @vel<x> (0.8 a 1.2).')
-    }
-  }
-  return { base, tom, vel }
-}
-
-// voz-provedores · D1 · Id qualificado `<provedor>/<id nativo>`. O primeiro `/` separa o
-// provedor; o resto é o id nativo (pode conter `:` da mistura e `@` do ajuste). Id sem `/`
-// é legado e vale como Kokoro.
-// vozes-gratis · 2.1 · D4 · Lista única dos provedores; prefixo desconhecido é erro.
-export const PROVEDORES_VOZ = ['kokoro', 'eleven', 'voxcpm'] as const
+// vozes-padrao · 2.1 · D6 · O único provedor é o VoxCPM2. Id qualificado `voxcpm/<id nativo>`;
+// o primeiro `/` separa o provedor. Id sem prefixo ou com outro prefixo é recusado.
+export const PROVEDORES_VOZ = ['voxcpm'] as const
 export type ProvedorIdVoz = typeof PROVEDORES_VOZ[number]
 
 export interface IdVozSeparado {
@@ -97,63 +71,53 @@ export interface IdVozSeparado {
 
 export function separar_provedor(id: string): IdVozSeparado {
   const barra = id.indexOf('/')
-  if (barra === -1) return { provedor: 'kokoro', id }
+  if (barra === -1) {
+    throw new ErroOperacional(
+      `Voz sem o prefixo voxcpm/: ${id}`,
+      'Escolha uma voz do VoxCPM2 para o narrador ou o personagem e gere a cena de novo.',
+    )
+  }
   const prefixo = id.slice(0, barra)
   if (!(PROVEDORES_VOZ as readonly string[]).includes(prefixo)) {
     throw new ErroOperacional(
       `Provedor de voz desconhecido: ${prefixo}`,
-      `Use um id de voz com o prefixo ${PROVEDORES_VOZ.map((p) => `${p}/`).join(', ')} ou um id Kokoro sem prefixo.`,
+      'Escolha uma voz do VoxCPM2 (id com o prefixo voxcpm/) e gere a cena de novo.',
     )
   }
   return { provedor: prefixo as ProvedorIdVoz, id: id.slice(barra + 1) }
 }
 
-// Devolve a forma qualificada; id já qualificado passa igual.
-export function normalizar_id(id: string): string {
-  const { provedor } = separar_provedor(id)
-  return id.startsWith(`${provedor}/`) ? id : `${provedor}/${id}`
-}
-
-// voz-provedores · D1 · Assinatura compatível: só o prefixo Kokoro sai. Assim `pf_dora`,
-// `kokoro/pf_dora` e `kokoro/pf_dora@tom+3` mantêm o hash antigo (áudio já gerado segue
-// válido), enquanto `eleven/...` muda a assinatura e invalida a cena.
+// vozes-padrao · D6 · A assinatura usa o id como está: um id antigo (`pf_dora`, `kokoro/...`)
+// difere do id novo, e a cena com áudio antigo aparece desatualizada.
 export function id_para_assinatura(id: string): string {
-  return id.startsWith('kokoro/') ? id.slice('kokoro/'.length) : id
+  return id
 }
 
-// O 2º caractere do id nativo do Kokoro marca o gênero: pf_dora → feminino, pm_alex → masculino.
-export function genero_da_voz(id: string): GeneroVoz | null {
-  const marca = separar_provedor(id).id.charAt(1)
-  if (marca === 'f') return 'feminino'
-  if (marca === 'm') return 'masculino'
-  return null
+// vozes-padrao · D5 · Voz do banco com o gênero e a faixa salvos (faixa nula conta como adulto).
+export interface VozBanco {
+  id: string
+  genero: GeneroVoz | null
+  faixa_etaria: FaixaEtaria | null
 }
 
 // Candidatos = vozes do mesmo gênero e da mesma faixa (nula = adulto); sem voz da faixa, as adultas;
 // sem gênero ou sem candidato, o banco inteiro (da faixa, senão adultas, senão tudo). O índice é
 // `k mod n`, com k = quantas vozes em uso estão entre os candidatos. Banco vazio → null.
-export function escolher_voz(vozes: string[], genero: GeneroVoz | null, vozes_em_uso: string[], voz_narrador?: string, faixa?: FaixaEtaria | null): string | null {
+export function escolher_voz(vozes: VozBanco[], genero: GeneroVoz | null, vozes_em_uso: string[], voz_narrador?: string, faixa?: FaixaEtaria | null): string | null {
   if (vozes.length === 0) return null
-  // voz-provedores · 1.1 · Filtro `p` e faixa olham o id nativo; identidade (narrador e
-  // vozes em uso) usa o id qualificado normalizado, para não confundir `kokoro/abc` com
-  // `eleven/abc`. O candidato é devolvido como recebido, qualificado ou legado.
-  const nativo = (id: string) => separar_provedor(id).id
-  const identidade = (id: string) => normalizar_id(id)
-  // O Kokoro instala vozes de vários idiomas; o app narra em pt-BR (ids com prefixo "p").
-  const pt = vozes.filter((id) => nativo(id).startsWith('p'))
-  if (pt.length > 0) vozes = pt
+  const faixa_de = (v: VozBanco): FaixaEtaria => v.faixa_etaria ?? 'adulto'
   const alvo: FaixaEtaria = faixa ?? 'adulto'
-  const da_faixa = vozes.filter((id) => faixa_da_voz(nativo(id)) === alvo)
-  const adultas = vozes.filter((id) => faixa_da_voz(nativo(id)) === 'adulto')
-  const por_genero = (base: string[]) => (genero ? base.filter((id) => genero_da_voz(id) === genero) : [])
+  const da_faixa = vozes.filter((v) => faixa_de(v) === alvo)
+  const adultas = vozes.filter((v) => faixa_de(v) === 'adulto')
+  const por_genero = (base: VozBanco[]) => (genero ? base.filter((v) => v.genero === genero) : [])
   const do_genero = por_genero(da_faixa).length > 0 ? por_genero(da_faixa) : por_genero(adultas)
   const banco = da_faixa.length > 0 ? da_faixa : adultas.length > 0 ? adultas : vozes
-  let candidatos = do_genero.length > 0 ? do_genero : banco
+  let candidatos = (do_genero.length > 0 ? do_genero : banco).map((v) => v.id)
   // O narrador fica fora do rodízio quando sobra outro candidato.
   if (voz_narrador) {
-    const sem_narrador = candidatos.filter((id) => identidade(id) !== identidade(voz_narrador))
+    const sem_narrador = candidatos.filter((id) => id !== voz_narrador.trim())
     if (sem_narrador.length > 0) candidatos = sem_narrador
   }
-  const k = vozes_em_uso.filter((id) => candidatos.some((c) => identidade(c) === identidade(id))).length
+  const k = vozes_em_uso.filter((id) => candidatos.includes(id)).length
   return candidatos[k % candidatos.length]
 }

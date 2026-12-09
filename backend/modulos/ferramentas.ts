@@ -1,5 +1,6 @@
 // F0 · T-11 · Ferramentas locais (C-5): estado de ffmpeg, Ollama, Python
-// embutido, ComfyUI e Kokoro + ações verificar/instalar idempotentes.
+// embutido, ComfyUI, VoxCPM2 e transcritor + ações verificar/instalar idempotentes.
+// - vozes-padrao · 3.5: o Kokoro saiu; `instalar` de `kokoro` é nome desconhecido (400).
 // - Probes são injetados: os testes usam fakes, o servidor usa `probes_reais`.
 // - D-4: Python embutido vive em `ferramentas/python/`, sem instalação global.
 // - D-6: Ollama é detectado, jamais instalado pelo app.
@@ -7,7 +8,7 @@
 //   e ComfyUI baixa de verdade em ferramentas/ (módulo instalar_ferramentas)
 //   e a mensagem pt-BR descreve o estado ou a falta — nunca vazio. O "instalar"
 //   do Ollama é no-op de verificação com a mensagem D-6 (sem download).
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { config_padrao } from '../config'
 
@@ -17,11 +18,6 @@ function host_de(url: string): string {
 }
 import { spawn } from 'node:child_process'
 import { verificar_saude } from './servico_comfyui'
-import {
-  deps_reais,
-  instalar_kokoro,
-  type DepsInstalarKokoro,
-} from './instalar_kokoro'
 import {
   deps_reais as deps_instalar_reais,
   instalar_comfyui,
@@ -41,7 +37,7 @@ import {
   type SondaVozLocal,
 } from './instalar_voz_local'
 
-export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'kokoro' | 'voxcpm' | 'transcritor'
+export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'voxcpm' | 'transcritor'
 export type EstadoFerramenta = 'ok' | 'ausente' | 'falha'
 
 export interface StatusFerramenta {
@@ -71,9 +67,6 @@ export interface ProbesFerramentas {
   // T-2 · D-13: dependências centrais importáveis no Python embutido — um repo
   // deixado por uma instalação interrompida não deve bloquear o "instalar".
   comfyui_deps_ok(): Promise<boolean>
-  // F3 · T-4 · Kokoro-TTS (D-2): pacote importável no Python embutido E
-  // ferramentas/kokoro/pesos/voices/ com ao menos um arquivo de voz.
-  kokoro_presente(): Promise<boolean>
   // ativar-cuda-gpu · T-3.1: true quando o torch importável no Python embutido
   // tem `torch.cuda.is_available()`; nunca lança; sem python → false.
   comfyui_torch_cuda(): Promise<boolean>
@@ -84,7 +77,7 @@ export interface ProbesFerramentas {
 }
 
 export const NOMES_FERRAMENTAS: readonly NomeFerramenta[] = [
-  'ffmpeg', 'ollama', 'python', 'comfyui', 'kokoro', 'voxcpm', 'transcritor',
+  'ffmpeg', 'ollama', 'python', 'comfyui', 'voxcpm', 'transcritor',
 ]
 
 const ROTULOS: Record<NomeFerramenta, string> = {
@@ -92,7 +85,6 @@ const ROTULOS: Record<NomeFerramenta, string> = {
   ollama: 'Ollama (enredo e continuidade)',
   python: 'Python embutido (geração de mídia)',
   comfyui: 'ComfyUI (renderização de imagem e vídeo)',
-  kokoro: 'Kokoro-TTS (voz pt-BR)',
   voxcpm: 'VoxCPM2 (voz local na GPU)',
   transcritor: 'Transcritor (checagem de pronúncia)',
 }
@@ -207,18 +199,6 @@ export async function verificar_ferramenta(
             torch_cuda,
           )
     }
-    // F3 · T-4 · Kokoro-TTS: a única ferramenta que o app instala. Ausente,
-    // a mensagem orienta o botão "Instalar" (ação idempotente).
-    case 'kokoro': {
-      const presente = await probes.kokoro_presente()
-      return presente
-        ? status('kokoro', 'ok', 'Kokoro-TTS disponível: pacote no Python embutido e pesos baixados.')
-        : status(
-            'kokoro',
-            'ausente',
-            'Kokoro-TTS ausente. Use o botão "Instalar" — o app instala o pacote no Python embutido e baixa os pesos (ação idempotente).',
-          )
-    }
     case 'voxcpm':
     case 'transcritor':
       return status_voz_local(nome, await sondar_voz_local(probes, nome))
@@ -237,7 +217,6 @@ function ja_disponivel(nome: NomeFerramenta): StatusFerramenta {
 export async function instalar_ferramenta(
   probes: ProbesFerramentas,
   nome: string,
-  depsKokoro?: DepsInstalarKokoro, // F3 · T-4 · fakes nos testes; produção usa deps_reais do Kokoro
   depsInstalar?: DepsInstalarFerramentas, // T-2 · fakes nos testes; produção usa deps_reais do instalador
   aoProgresso?: AoProgresso, // T-2 · D-16/D-17 · progresso SSE: o servidor injeta o emissor
   // permissoes-ferramentas · D10: `forcar` é a ação "Atualizar" (ignora a idempotência e baixa de novo).
@@ -255,33 +234,6 @@ export async function instalar_ferramenta(
       estado.estado,
       'O Ollama nunca é instalado pelo app (decisão D-6). Instale em ollama.com, inicie o serviço e use "Verificar".',
       estado.versao,
-    )
-  }
-  if (nome === 'kokoro') {
-    // F3 · T-4 · Idempotente: presente → no-op; ausente → pip + pesos.
-    // Falha → estado "ausente" (spec F3) com a mensagem pt-BR do erro.
-    if (forcar) {
-      try {
-        const python = config_padrao().caminho_python
-        await (depsInstalar ?? deps_instalar_reais()).pip_instalar_pacotes(['kokoro'], ['-U'], python)
-      } catch (erro: unknown) {
-        const motivo = erro instanceof Error && erro.message.trim() ? erro.message : 'falha desconhecida'
-        return status('kokoro', 'ok', `Não foi possível atualizar o Kokoro-TTS: ${motivo}. Verifique a rede e tente de novo.`)
-      }
-      return status('kokoro', 'ok', 'Kokoro-TTS atualizado no Python embutido.')
-    }
-    const presente = await probes.kokoro_presente()
-    if (presente) {
-      return status('kokoro', 'ok', 'Kokoro-TTS já disponível — não há o que instalar (ação idempotente).')
-    }
-    const resultado = await instalar_kokoro(depsKokoro ?? deps_reais())
-    if (resultado.ok) {
-      return status('kokoro', 'ok', 'Kokoro-TTS instalado: pacote no Python embutido e pesos em ferramentas/kokoro/pesos/.')
-    }
-    return status(
-      'kokoro',
-      'ausente',
-      `Não foi possível instalar o Kokoro-TTS: ${resultado.erro}. Verifique a rede e o Python embutido e tente de novo.`,
     )
   }
   if (nome === 'voxcpm' || nome === 'transcritor') {
@@ -399,29 +351,6 @@ export function probes_reais(): ProbesFerramentas {
       return new Promise<boolean>((resolve) => {
         try {
           const checa = 'import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)'
-          const filho = spawn(caminho_python, ['-c', checa], { stdio: ['ignore', 'ignore', 'ignore'] })
-          filho.on('error', () => resolve(false))
-          filho.on('close', (codigo: number | null) => resolve(codigo === 0))
-        } catch {
-          resolve(false)
-        }
-      })
-    },
-    // F3 · T-4 · Kokoro-TTS (D-2): pacote importável no Python embutido E
-    // voices/ com ao menos um arquivo de pesos. Nunca lança; sem python → false.
-    kokoro_presente: async () => {
-      if (!existsSync(caminho_python)) return false
-      let vozes: string[] = []
-      try {
-        vozes = readdirSync(path.join(raiz_ferramentas, 'kokoro', 'pesos', 'voices'))
-      } catch {
-        return false
-      }
-      if (vozes.length === 0) return false
-      return new Promise<boolean>((resolve) => {
-        try {
-          const checa =
-            'import importlib.util as u,sys; sys.exit(0 if (u.find_spec("kokoro_onnx") or u.find_spec("kokoro")) else 1)'
           const filho = spawn(caminho_python, ['-c', checa], { stdio: ['ignore', 'ignore', 'ignore'] })
           filho.on('error', () => resolve(false))
           filho.on('close', (codigo: number | null) => resolve(codigo === 0))

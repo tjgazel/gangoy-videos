@@ -20,9 +20,8 @@ function hash(valor: unknown): string {
   return createHash('sha256').update(JSON.stringify(valor)).digest('hex')
 }
 
-// voz-provedores · D1 · O id entra canônico: o prefixo `kokoro/` sai, então `pf_dora` e
-// `kokoro/pf_dora` dão o mesmo hash (a cena antiga não aparece desatualizada); `eleven/...`
-// fica e muda a assinatura quando o provedor do dono troca.
+// vozes-padrao · D6 · O id entra como está: um id antigo difere do id `voxcpm/...` novo,
+// então a cena gravada com a voz antiga aparece desatualizada depois da troca.
 export function assinatura_voz(texto_falado: string, voz: string): string {
   return hash([texto_falado, id_para_assinatura(voz)])
 }

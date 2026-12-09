@@ -233,14 +233,13 @@ describe('F1 T-5 — C-5: job interativo + SSE', () => {
 // projetos-e-cast · 3.5a · D-7 · `enfileirar_enredo` cria o job `gerar_enredo` interativo com a
 // referência `enredo:<id>:final`; o executor o roda depois (sem chamar o chat na hora).
 describe('projetos-e-cast 3.5a — enfileirar_enredo', () => {
-  const vozes_vazias = async () => []
 
   function montar(chat: FuncaoChatOllama): { tmp: BancoTemporario; executor: ExecutorJobs; projeto_id: string } {
     const tmp = banco_temporario()
     const projeto_id = projeto_de_teste(tmp.banco)
     // episodios-e-documento · 4.4 · os dois manipuladores da cadeia, ligados ao próprio executor.
     let executor: ExecutorJobs | null = null
-    const deps = { banco: tmp.banco, chat, listar_vozes: vozes_vazias, obter_executor: () => executor! }
+    const deps = { banco: tmp.banco, chat, obter_executor: () => executor! }
     executor = criar_executor({
       banco: tmp.banco,
       relogio: relogio_real,

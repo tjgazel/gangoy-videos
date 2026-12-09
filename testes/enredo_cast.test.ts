@@ -2,14 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { gerar_enredo, listar_cenas } from '../backend/modulos/enredo'
 import { criar_personagem, listar_personagens } from '../backend/modulos/personagens'
-import { banco_temporario, chat_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
-
-const vozes_fake = async () => [
-  { id: 'pf_dora', nome: 'Dora' },
-  { id: 'pf_ana', nome: 'Ana' },
-  { id: 'pm_alex', nome: 'Alex' },
-]
-const sem_vozes = async () => []
+import { banco_temporario, chat_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from './auxiliar_enredo'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
@@ -18,11 +11,19 @@ function por_nome(projeto_id: string, nome: string) {
   return listar_personagens(tmp.banco, projeto_id).find((p) => p.nome === nome)
 }
 
-// O narrador masculino deixa `pf_dora` no rodízio feminino: estes testes cobrem o rodízio, não a
-// exclusão da voz do narrador (essa fica em voz_round_robin e enredo_elenco).
-function projeto_narrador_masculino(banco: BancoTemporario['banco']): string {
+// O narrador masculino deixa `voxcpm/pf_dora` no rodízio feminino: estes testes cobrem o rodízio, não
+// a exclusão da voz do narrador (essa fica em voz_round_robin e enredo_elenco). O banco de vozes
+// (vozes_locais) recebe três vozes desenhadas, salvo quando o teste pede o banco vazio.
+function projeto_narrador_masculino(banco: BancoTemporario['banco'], com_vozes = true): string {
   const id = projeto_de_teste(banco)
-  banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run('pm_alex', id)
+  if (com_vozes) {
+    semear_vozes(banco, [
+      { id: 'pf_dora', genero: 'feminino' },
+      { id: 'pf_ana', genero: 'feminino' },
+      { id: 'pm_alex', genero: 'masculino' },
+    ])
+  }
+  banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run('voxcpm/pm_alex', id)
   return id
 }
 describe('enredo_cast', () => {
@@ -31,11 +32,11 @@ describe('enredo_cast', () => {
     const id = projeto_narrador_masculino(tmp.banco)
     const antes = criar_personagem(tmp.banco, id, { nome: 'Ana', descricao_visual: '' })
     const chat = chat_fake([{ falante: 'Ana' }], [{ nome: 'Ana', descricao_visual: 'mulher ruiva', genero: 'feminino' }])
-    await gerar_enredo(tmp.banco, id, chat, vozes_fake)
+    await gerar_enredo(tmp.banco, id, chat)
     const ana = por_nome(id, 'Ana')!
     expect(ana.descricao_visual).toBe('mulher ruiva')
     expect(ana.genero).toBe('feminino')
-    expect(ana.voz).toBe('pf_dora')
+    expect(ana.voz).toBe('voxcpm/pf_dora')
     expect(ana.origem).toBe('usuario')
     expect(ana.seed).toBe(antes.seed)
     expect(ana.id).toBe(antes.id)
@@ -45,10 +46,10 @@ describe('enredo_cast', () => {
     tmp = banco_temporario()
     const id = projeto_narrador_masculino(tmp.banco)
     const chat = chat_fake([{ falante: 'Rui' }], [{ nome: 'Rui', descricao_visual: 'homem de barba', genero: 'masculino' }])
-    await gerar_enredo(tmp.banco, id, chat, vozes_fake)
+    await gerar_enredo(tmp.banco, id, chat)
     const rui = por_nome(id, 'Rui')!
     expect(rui.origem).toBe('modelo')
-    expect(rui.voz).toBe('pm_alex')
+    expect(rui.voz).toBe('voxcpm/pm_alex')
     expect(rui.genero).toBe('masculino')
     expect(rui.descricao_visual).toBe('homem de barba')
   })
@@ -56,8 +57,8 @@ describe('enredo_cast', () => {
   it('re-geração não sobrescreve o visual de quem já foi descrito', async () => {
     tmp = banco_temporario()
     const id = projeto_narrador_masculino(tmp.banco)
-    await gerar_enredo(tmp.banco, id, chat_fake([{}], [{ nome: 'Ana', descricao_visual: 'primeiro', genero: 'feminino' }]), vozes_fake)
-    await gerar_enredo(tmp.banco, id, chat_fake([{}], [{ nome: 'ana', descricao_visual: 'segundo', genero: 'masculino' }]), vozes_fake)
+    await gerar_enredo(tmp.banco, id, chat_fake([{}], [{ nome: 'Ana', descricao_visual: 'primeiro', genero: 'feminino' }]))
+    await gerar_enredo(tmp.banco, id, chat_fake([{}], [{ nome: 'ana', descricao_visual: 'segundo', genero: 'masculino' }]))
     const todos = listar_personagens(tmp.banco, id)
     expect(todos).toHaveLength(1)
     expect(todos[0].descricao_visual).toBe('primeiro')
@@ -67,7 +68,7 @@ describe('enredo_cast', () => {
   it('falante "Zé" fora da lista vira personagem sem visual', async () => {
     tmp = banco_temporario()
     const id = projeto_narrador_masculino(tmp.banco)
-    await gerar_enredo(tmp.banco, id, chat_fake([{ falante: 'Zé' }, { falante: 'narrador' }]), vozes_fake)
+    await gerar_enredo(tmp.banco, id, chat_fake([{ falante: 'Zé' }, { falante: 'narrador' }]))
     const ze = por_nome(id, 'Zé')!
     expect(ze.origem).toBe('modelo')
     expect(ze.descricao_visual).toBe('')
@@ -80,16 +81,16 @@ describe('enredo_cast', () => {
     tmp = banco_temporario()
     const id = projeto_narrador_masculino(tmp.banco)
     criar_personagem(tmp.banco, id, { nome: 'Ana', descricao_visual: 'x' })
-    await gerar_enredo(tmp.banco, id, chat_fake([{ falante: ' ana ' }]), vozes_fake)
+    await gerar_enredo(tmp.banco, id, chat_fake([{ falante: ' ana ' }]))
     expect(listar_cenas(tmp.banco, id)[0].falante).toBe('Ana')
     expect(listar_personagens(tmp.banco, id)).toHaveLength(1)
   })
 
   it('banco de vozes vazio: personagens novos ficam sem voz', async () => {
     tmp = banco_temporario()
-    const id = projeto_narrador_masculino(tmp.banco)
+    const id = projeto_narrador_masculino(tmp.banco, false)
     const chat = chat_fake([{ falante: 'Rui' }], [{ nome: 'Rui', descricao_visual: 'homem', genero: 'masculino' }])
-    await gerar_enredo(tmp.banco, id, chat, sem_vozes)
+    await gerar_enredo(tmp.banco, id, chat)
     expect(por_nome(id, 'Rui')!.voz).toBeNull()
   })
 
@@ -100,8 +101,8 @@ describe('enredo_cast', () => {
       { nome: 'Lia', descricao_visual: 'a', genero: 'feminino' },
       { nome: 'Bia', descricao_visual: 'b', genero: 'feminino' },
     ])
-    await gerar_enredo(tmp.banco, id, chat, vozes_fake)
-    expect(por_nome(id, 'Lia')!.voz).toBe('pf_dora')
-    expect(por_nome(id, 'Bia')!.voz).toBe('pf_ana')
+    await gerar_enredo(tmp.banco, id, chat)
+    expect(por_nome(id, 'Lia')!.voz).toBe('voxcpm/pf_dora')
+    expect(por_nome(id, 'Bia')!.voz).toBe('voxcpm/pf_ana')
   })
 })

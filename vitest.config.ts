@@ -8,9 +8,6 @@ const alias = { '@compartilhado': path.resolve(__dirname, 'compartilhado') }
 export default defineConfig({
   resolve: { alias },
   test: {
-    // voz-provedores · 3.1 · Nenhum teste usa a chave real do ElevenLabs (nem vai à rede com ela):
-    // quem precisa de chave injeta a sua.
-    env: { ELEVENLABS_API_KEY: '' },
     projects: [
       {
         extends: true,

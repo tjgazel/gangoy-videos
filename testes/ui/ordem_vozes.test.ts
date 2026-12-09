@@ -1,78 +1,64 @@
-// vozes-femininas · 3.4 · Lista de vozes por gênero e idioma (D6).
+// vozes-padrao · 4.4 · Lista do seletor (spec telas-projeto — "Lista de vozes por gênero e idioma"):
+// vozes padrão primeiro, na ordem de VOZES_PADRAO, depois as do usuário por nome; filtro por gênero
+// com a selecionada de outro gênero no fim. Etiquetas "Padrão", "Design", "Clonada" e a faixa.
 import { describe, expect, it } from 'vitest'
-import { etiqueta_idioma, origem_da_voz, vozes_do_seletor } from '../../frontend/src/componentes/voz/ordem_vozes'
-import type { Voz } from '../../frontend/src/api'
+import {
+  etiqueta_faixa, etiqueta_voz, mesma_voz, vozes_do_seletor, type VozSeletor,
+} from '../../frontend/src/componentes/voz/ordem_vozes'
 
-const v = (id: string, genero: Voz['genero']): Voz => ({ id, nome: id, genero }) as Voz
-const BANCO = [
-  v('af_heart', 'feminino'),
-  v('pf_dora', 'feminino'),
-  v('pm_alex', 'masculino'),
-  v('pf_dora:60+if_sara:40', 'feminino'),
-  v('xx', null),
-]
-const ids = (l: Voz[]) => l.map((x) => x.id)
+const v = (id: string, genero: VozSeletor['genero'], extra: Partial<VozSeletor> = {}): VozSeletor => ({ id, nome: id, genero, ...extra })
+const ids = (l: VozSeletor[]) => l.map((x) => x.id)
 
 describe('vozes_do_seletor', () => {
-  it('filtro_e_ordem: gênero filtra, mantém a selecionada e põe pt primeiro', () => {
-    // voz-provedores · 2.2: a selecionada de outro gênero vai para o fim (cenário "Filtro e ordem").
-    expect(ids(vozes_do_seletor(BANCO, 'feminino', 'pm_alex'))).toEqual([
-      'pf_dora', 'pf_dora:60+if_sara:40', 'af_heart', 'pm_alex',
-    ])
-  })
-
-  it('sem_genero: todas as vozes, pt primeiro', () => {
-    expect(ids(vozes_do_seletor(BANCO, null, null))).toEqual([
-      'pf_dora', 'pm_alex', 'pf_dora:60+if_sara:40', 'af_heart', 'xx',
-    ])
-  })
-
-  it('selecionada_do_genero_nao_duplica', () => {
-    expect(ids(vozes_do_seletor(BANCO, 'masculino', 'pm_alex'))).toEqual(['pm_alex'])
-  })
-})
-
-describe('vozes_do_seletor com faixa', () => {
-  const f = (id: string, genero: Voz['genero'], faixa_etaria: 'crianca' | 'adulto' | 'idoso'): Voz => ({ id, nome: id, genero, faixa_etaria }) as Voz
-  const B = [
-    f('pm_alex', 'masculino', 'adulto'),
-    f('am_kid', 'masculino', 'crianca'),
-    f('pm_mini', 'masculino', 'crianca'),
-    f('pf_dora', 'feminino', 'adulto'),
-    f('pm_vovo', 'masculino', 'idoso'),
+  const BANCO: VozSeletor[] = [
+    v('voxcpm/minha_voz', 'feminino', { nome: 'Minha voz', origem: 'design', padrao: false }),
+    v('voxcpm/padrao-adulto_f1', 'feminino', { padrao: true }),
+    v('voxcpm/padrao-crianca_f1', 'feminino', { padrao: true }),
+    v('voxcpm/padrao-adulto_m1', 'masculino', { padrao: true }),
   ]
 
-  it('faixa_crianca: gênero e faixa primeiro (pt antes), depois o resto do gênero', () => {
-    expect(ids(vozes_do_seletor(B, 'masculino', null, 'crianca'))).toEqual(['pm_mini', 'am_kid', 'pm_alex', 'pm_vovo'])
+  it('Filtro e ordem: cenário da spec', () => {
+    expect(ids(vozes_do_seletor(BANCO, 'feminino', 'voxcpm/padrao-adulto_m1'))).toEqual([
+      'voxcpm/padrao-crianca_f1', 'voxcpm/padrao-adulto_f1', 'voxcpm/minha_voz', 'voxcpm/padrao-adulto_m1',
+    ])
   })
 
-  it('faixa_nula_e_adulto', () => {
-    expect(ids(vozes_do_seletor(B, 'masculino', null, null))).toEqual(['pm_alex', 'pm_mini', 'pm_vovo', 'am_kid'])
+  it('sem gênero: todas, padrão na ordem da lista e as do usuário por nome', () => {
+    const lista: VozSeletor[] = [
+      v('voxcpm/zeca', 'masculino', { nome: 'Zeca', origem: 'clonada' }),
+      v('voxcpm/padrao-narrador_f', 'feminino'),
+      v('voxcpm/ana', 'feminino', { nome: 'Ana', origem: 'design' }),
+      v('voxcpm/padrao-idoso_m1', 'masculino'),
+      v('voxcpm/padrao-crianca_m1', 'masculino'),
+    ]
+    expect(ids(vozes_do_seletor(lista, null, null))).toEqual([
+      'voxcpm/padrao-crianca_m1', 'voxcpm/padrao-idoso_m1', 'voxcpm/padrao-narrador_f', 'voxcpm/ana', 'voxcpm/zeca',
+    ])
   })
 
-  it('mantem_a_selecionada_de_outro_genero', () => {
-    expect(ids(vozes_do_seletor(B, 'masculino', 'pf_dora', 'crianca'))).toContain('pf_dora')
+  it('selecionada do próprio gênero não duplica', () => {
+    expect(ids(vozes_do_seletor(BANCO, 'masculino', 'voxcpm/padrao-adulto_m1'))).toEqual(['voxcpm/padrao-adulto_m1'])
   })
 })
 
-describe('origem_da_voz com ajuste de tom', () => {
-  it('o "+" do tom não faz a voz virar mistura', () => {
-    expect(origem_da_voz(v('pm_alex@tom+3', null)).texto).toBe('Ajuste')
-    expect(origem_da_voz(v('kokoro/pf_dora@tom-2@vel0.92', null)).texto).toBe('Ajuste')
-    expect(origem_da_voz(v('pf_dora:60+if_sara:40@tom+3', null)).texto).toBe('Mistura')
+describe('etiquetas', () => {
+  it('Padrão pela flag ou pelo id; Design e Clonada pela origem', () => {
+    expect(etiqueta_voz(v('voxcpm/padrao-idoso_m1', 'masculino', { padrao: true, origem: 'design' }))).toBe('Padrão')
+    expect(etiqueta_voz(v('voxcpm/padrao-idoso_m1', 'masculino'))).toBe('Padrão')
+    expect(etiqueta_voz(v('voxcpm/lia', 'feminino', { origem: 'design', padrao: false }))).toBe('Design')
+    expect(etiqueta_voz(v('voxcpm/eu', 'feminino', { origem: 'clonada', padrao: false }))).toBe('Clonada')
   })
-})
 
-describe('origem_da_voz', () => {
-  it('etiquetas_por_origem', () => {
-    const ids_teste = ['pf_dora', 'kokoro/pf_dora:60+if_sara:40', 'af_heart', 'kokoro/jf_alpha', 'xx']
-    expect(ids_teste.map((id) => etiqueta_idioma(v(id, null)))).toEqual([
-      'Português', 'Português', 'Inglês EUA', 'Japonês', 'Outro idioma',
-    ])
-    expect(ids_teste.map((id) => origem_da_voz(v(id, null)).tipo)).toEqual([
-      'original', 'mistura', 'original', 'original', 'original',
-    ])
-    expect(origem_da_voz(v('eleven/abc', null)).texto).toBe('Original')
-    expect(origem_da_voz({ ...v('eleven/abc', null), origem: 'clonada' }).texto).toBe('Clonada')
+  it('faixa: Criança, Adulto ou Idoso; sem faixa, nada', () => {
+    expect(etiqueta_faixa(v('a', null, { faixa_etaria: 'crianca' }))).toBe('Criança')
+    expect(etiqueta_faixa(v('a', null, { faixa_etaria: 'adulto' }))).toBe('Adulto')
+    expect(etiqueta_faixa(v('a', null, { faixa_etaria: 'idoso' }))).toBe('Idoso')
+    expect(etiqueta_faixa(v('a', null))).toBeNull()
+  })
+
+  it('mesma_voz compara o id com e sem o prefixo voxcpm/', () => {
+    expect(mesma_voz('padrao-adulto_f1', 'voxcpm/padrao-adulto_f1')).toBe(true)
+    expect(mesma_voz('voxcpm/lia', 'voxcpm/ana')).toBe(false)
+    expect(mesma_voz(null, 'voxcpm/ana')).toBe(false)
   })
 })

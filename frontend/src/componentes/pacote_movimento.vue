@@ -39,6 +39,10 @@
       {{ mensagem_erro }}
       <div v-if="sugestao_erro" class="text-caption">{{ sugestao_erro }}</div>
     </v-alert>
+    <!-- vozes-padrao · 4.12: configuração do pacote (como a resolução do LTX) dentro do próprio cartão. -->
+    <div v-if="$slots.default" class="mt-3" data-testid="pacote-extra">
+      <slot />
+    </div>
   </v-card>
   <v-alert v-else-if="erro_carga" type="error" density="compact" class="mb-3" data-testid="pacote-erro-carga">
     {{ erro_carga }}

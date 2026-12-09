@@ -5,8 +5,8 @@
 // `executar_como_job`; aqui fica só o manipulador `sintetizar_voz`.
 // Texto da cena: `texto_fala` (F3); linha pré-F3 (NULL) cai na `descricao` (spec).
 // Voz: `resolver_voz` (F3 T-1) — modo do projeto + personagens + falante da cena.
-// O motor (Kokoro-TTS) é a ponte injetável de `servico_tts`; mensagens de falha
-// já vêm prontas em pt-BR (ERRO_AUSENTE/SUGESTAO_AUSENTE) e são propagadas.
+// vozes-padrao · 3.3 · O motor é o VoxCPM2, pelo `sintetizar` de `servico_tts` (injetável);
+// as mensagens de falha já vêm prontas em pt-BR e são propagadas.
 import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -16,8 +16,7 @@ import { obter_projeto } from './projetos'
 import { listar_personagens } from './personagens'
 import { listar_cenas } from './enredo'
 import { resolver_voz, separar_provedor } from './voz'
-import { sintetizar, pesos_padrao, tts_real, type FuncaoSintetizar, type PedidoSintese, type SinteseResultado } from './servico_tts'
-import { MODELO_POR_PROVEDOR, registrar_consumo_voz } from './consumo_voz'
+import { sintetizar, type FuncaoSintetizar } from './servico_tts'
 import { pasta_cena } from '../caminhos'
 import { gravar_atomico } from './gravacao_atomica'
 import { erro_de_permissao } from './permissoes'
@@ -30,19 +29,15 @@ import type { ResultadoTranscricao, Transcritor } from './transcritor'
 // porque o usuário pode trocá-lo entre enfileirar e executar).
 export interface DepsManipuladorVoz {
   banco: DatabaseSync
-  pesos?: string
-  funcao_sintetizar?: FuncaoSintetizar
-  // vozes-gratis · 3.3 · Roteador da síntese (padrão: `sintetizar` do servico_tts; testes injetam).
-  sintetizar_voz?: RoteadorSintese
+  // vozes-gratis · 3.3 · Síntese (padrão: `sintetizar` do servico_tts, pelo VoxCPM2; testes injetam).
+  sintetizar_voz?: FuncaoSintetizar
   // vozes-gratis · 3.3 · D5 · Transcritor da checagem de pronúncia. Ausente (testes antigos) = a
   // cena fica `nao_verificada`, sem repetir, como no transcritor não instalado.
   transcritor?: Transcritor
   agora?: () => number
 }
 
-export type RoteadorSintese = (pedido: PedidoSintese, funcao?: FuncaoSintetizar, signal?: AbortSignal) => Promise<SinteseResultado>
-
-// vozes-gratis · 3.3 · D5 · Vozes locais: a primeira síntese + até 2 novas tentativas.
+// vozes-gratis · 3.3 · D5 · A primeira síntese + até 2 novas tentativas (semente deslocada).
 const TENTATIVAS_LOCAIS = 3
 const PASSO_SEMENTE = 1000
 
@@ -67,7 +62,7 @@ const SUGESTAO_CENA = 'Verifique o número da cena (ordem) dentro do projeto.'
 // Último recuso: `sintetizar` nunca devolve null na falha (tem defaults),
 // mas o tipo é `string | null` — o fallback satisfaz o `ErroOperacional`.
 const ERRO_PADRAO = 'Falha ao sintetizar a voz.'
-const SUGESTAO_PADRAO = 'Confira o Kokoro-TTS no painel Ferramentas e tente de novo.'
+const SUGESTAO_PADRAO = 'Confira o VoxCPM2 no painel Ferramentas e tente de novo.'
 
 function ler_parametros(parametros: unknown): ParametrosSintetizarVoz {
   const dados = parametros as Partial<ParametrosSintetizarVoz> | null
@@ -83,7 +78,7 @@ function ler_parametros(parametros: unknown): ParametrosSintetizarVoz {
 }
 
 // executor-jobs · D-5/D-9 · Manipulador `sintetizar_voz` (uma cena por job).
-// Etapas: "Sintetizando fala" (10) → "Gravando áudio" (90). O abort mata o processo do Kokoro.
+// Etapas: "Sintetizando fala" (10) → "Gravando áudio" (90). O abort cancela a síntese.
 export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): ManipuladorJob {
   return async ({ job, parametros, signal, reportar }) => {
     const { banco } = deps
@@ -117,19 +112,19 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
     mkdirSync(path.dirname(saida), { recursive: true })
 
     reportar(10, 'Sintetizando fala')
-    const { provedor } = separar_provedor(voz)
+    // vozes-padrao · Prefixo recusado: id sem `voxcpm/` falha em pt-BR sem chamar nenhum motor.
+    separar_provedor(voz)
     const rotear = deps.sintetizar_voz ?? sintetizar
     // Uma síntese; a falha vira o erro padronizado (permissão ou mensagem do provedor).
     const sintetizar_em = async (destino: string, n: number): Promise<void> => {
       const resultado = await rotear(
         {
-          texto, voz, saida: destino, pesos: deps.pesos ?? pesos_padrao(),
-          // vozes-gratis 2.4: a GPU do agendador vai junto (só o VoxCPM2 a usa).
+          texto, voz, saida: destino,
+          // vozes-gratis 2.4: a GPU do agendador vai junto.
           ...(job.gpu !== null ? { gpu: job.gpu } : {}),
-          // vozes-gratis 3.3: nova tentativa do VoxCPM2 com semente + 1000·n; o Kokoro repete igual.
-          ...(provedor === 'voxcpm' && n > 0 ? { deslocamento_semente: PASSO_SEMENTE * n } : {}),
+          // vozes-gratis 3.3: nova tentativa com semente + 1000·n.
+          ...(n > 0 ? { deslocamento_semente: PASSO_SEMENTE * n } : {}),
         },
-        deps.funcao_sintetizar ?? tts_real,
         signal,
       )
       if (!resultado.ok) {
@@ -146,7 +141,7 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
     // tentativas vão para audio.tentativa<n>.tmp.wav; a de maior semelhança substitui o .tmp.
     let pronuncia: Pronuncia = { estado: 'nao_verificada', semelhanca: null, trecho: null }
     await gravar_atomico(saida, async (caminho_tmp) => {
-      const maximo = provedor === 'eleven' ? 1 : TENTATIVAS_LOCAIS
+      const maximo = TENTATIVAS_LOCAIS
       let melhor: { semelhanca: number; trecho: TrechoDivergente | null } | null = null
       for (let n = 0; n < maximo; n++) {
         if (signal.aborted) break
@@ -191,16 +186,5 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
         assinatura_voz(texto, voz), voz, pronuncia.estado, pronuncia.semelhanca,
         pronuncia.trecho ? JSON.stringify(pronuncia.trecho) : null, (deps.agora ?? Date.now)(), projeto_id, ordem,
       )
-    // voz-provedores · 1.8 · Só no sucesso: uma linha no ledger com o provedor da voz
-    // resolvida, o modelo do adaptador e os caracteres falados (Kokoro a 0 crédito).
-    // vozes-gratis 3.3: uma linha por cena, mesmo com novas tentativas.
-    registrar_consumo_voz(banco, {
-      projeto_id,
-      ordem,
-      provedor,
-      modelo: MODELO_POR_PROVEDOR[provedor],
-      caracteres: texto.length,
-      creditos: provedor === 'eleven' ? texto.length : 0,
-    })
   }
 }

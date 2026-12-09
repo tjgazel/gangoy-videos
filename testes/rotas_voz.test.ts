@@ -1,6 +1,6 @@
 // F3 · T-3.4 · Rotas de voz (spec voz-tts):
-//  - GET /api/vozes: 200 SEMPRE com { vozes, avisos } (catálogo unificado); motor
-//    presente → vozes qualificadas; ausente → [] + aviso (nunca 500)
+//  - GET /api/vozes: 200 SEMPRE com { vozes, avisos }; sem o VoxCPM2 ligado → [] + aviso
+//    (nunca 500). O catálogo com o VoxCPM2 fica em voz_voxcpm_sintese e rotas_voz_catalogo.
 //  - POST /api/voz/:id: sintetiza TODAS as cenas (um job por cena, em sequência)
 //    sem enredo (0 cenas) → 422 orientando gerar o enredo; cena falha → 422
 //    "Cena N — <mensagem>" + sugestao + interrompida_na_cena (padrão /api/render)
@@ -20,8 +20,8 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { AVISO_ELEVEN_SEM_CHAVE } from '../backend/modulos/elevenlabs'
-import type { PedidoSintese, VozTts } from '../backend/modulos/servico_tts'
+import { AVISO_SEM_PROVEDOR } from '../backend/modulos/provedores_voz'
+import type { PedidoSintese } from '../backend/modulos/servico_tts'
 import { aguardar_jobs, type RespostaJobs } from './apoio/aguardar_jobs'
 import { aguardar_cadeia_enredo, resposta_fake_em_fases } from './auxiliar_enredo'
 
@@ -83,10 +83,6 @@ beforeAll(async () => {
   // ── Instância A — motor presente ─────────────────────────────────────────
   dirA = mkdtempSync(path.join(tmpdir(), 'gangoy-f3-rotasA-app-'))
   wsA = mkdtempSync(path.join(tmpdir(), 'gangoy-f3-rotasA-ws-'))
-  const vozes_painel: VozTts[] = [
-    { id: 'pf_dora', nome: 'Dora (feminina)' },
-    { id: 'pm_alex', nome: 'Alex (masculino)' },
-  ]
   instA = criar_servidor(
     path.join(dirA, 'teste.sqlite'),
     0,
@@ -95,7 +91,6 @@ beforeAll(async () => {
     'http://127.0.0.1:1', // ComfyUI: nenhuma rota de teste usa
     ffmpeg_vedado,
     {
-      listar_vozes: async () => vozes_painel,
       sintetizar: async (pedido: PedidoSintese) => {
         writeFileSync(pedido.saida, Buffer.from('RIFF-fake-wav'))
         return { ok: true }
@@ -115,14 +110,8 @@ beforeAll(async () => {
     ollama_fake.url,
     'http://127.0.0.1:1',
     ffmpeg_vedado,
-    {
-      listar_vozes: async () => [],
-      sintetizar: async () => ({
-        ok: false,
-        erro: 'Kokoro-TTS não está instalado nesta máquina.',
-        sugestao: 'Instale o Kokoro-TTS no painel Ferramentas (ação idempotente) e tente de novo.',
-      }),
-    },
+    // Sem síntese falsa nem VoxCPM2 ligado: a síntese real falha em pt-BR.
+    {},
   )
   await instB.iniciar()
   baseB = `http://127.0.0.1:${instB.porta}`
@@ -159,39 +148,10 @@ async function criar_projeto(titulo: string, num_cenas = 2): Promise<{ id: strin
 }
 
 describe('F3 T-3.4 — instância A: motor presente', () => {
-  it('GET /api/vozes: 200 com kokoro/pf_dora e kokoro/pm_alex qualificados e metadados', async () => {
+  it('GET /api/vozes sem o VoxCPM2 ligado: 200 com vozes [] e o aviso dos 8 GB', async () => {
     const res = await fetch(`${baseA}/api/vozes`)
-    expect(res.status, 'motor presente → 200').toBe(200)
-    const corpo = (await res.json()) as {
-      vozes: Array<Record<string, unknown>>
-      avisos: unknown
-    }
-    expect(Array.isArray(corpo.avisos), 'avisos é sempre array').toBe(true)
-    expect(corpo.vozes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'kokoro/pf_dora',
-          provedor: 'kokoro',
-          voice_id: 'pf_dora',
-          nome: 'Dora (feminina)',
-          idioma: 'pt-BR',
-          genero: 'feminino',
-          faixa_etaria: 'adulto',
-          origem: 'original',
-          disponivel: true,
-          custo_creditos_por_caractere: 0,
-          modelo_padrao: 'kokoro',
-        }),
-        expect.objectContaining({
-          id: 'kokoro/pm_alex',
-          provedor: 'kokoro',
-          voice_id: 'pm_alex',
-          nome: 'Alex (masculino)',
-          genero: 'masculino',
-          faixa_etaria: 'adulto',
-        }),
-      ]),
-    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ vozes: [], avisos: [AVISO_SEM_PROVEDOR] })
   })
 
   it('POST /api/voz/:id (2 cenas): 202 com 2 jobs voz:<id>:cena_N; após aguardar, audio.wav nas duas cenas', async () => {
@@ -292,20 +252,18 @@ describe('F3 T-3.4 — instância B: motor ausente', () => {
     const corpo = (await res.json()) as { vozes: unknown[]; avisos: unknown }
     expect(corpo.vozes).toEqual([])
     expect(Array.isArray(corpo.avisos), 'avisos é sempre array').toBe(true)
-    // voz-provedores · Provedor ausente: sem ELEVENLABS_API_KEY, o ElevenLabs também avisa.
-    expect(corpo.avisos as string[], 'avisos do Kokoro ausente e do ElevenLabs sem chave').toHaveLength(2)
-    expect(corpo.avisos as string[]).toContain(AVISO_ELEVEN_SEM_CHAVE)
+    expect(corpo.avisos).toEqual([AVISO_SEM_PROVEDOR])
   })
 
-  it('POST /api/voz/:id: 202; o job termina "erro" com mensagem e sugestao pt-BR do Kokoro', async () => {
+  it('POST /api/voz/:id: 202; o job termina "erro" com mensagem e sugestao pt-BR do VoxCPM2', async () => {
     const projeto = await criar_projeto_com_enredo('Projeto motor fora', 1, baseB)
     const res = await fetch(`${baseB}/api/voz/${projeto.id}`, { method: 'POST' })
     expect(res.status, 'a falha do motor aparece no job, não na resposta').toBe(202)
     const { jobs } = (await res.json()) as RespostaJobs
     const [job] = await aguardar_jobs(instB!, jobs)
     expect(job.status).toBe('erro')
-    expect(job.mensagem, 'mensagem pt-BR no registro').toContain('Kokoro-TTS')
-    expect(job.sugestao, 'sugestão orienta instalar').toMatch(/Kokoro-TTS/i)
+    expect(job.mensagem, 'mensagem pt-BR no registro').toBe('O VoxCPM2 não está instalado nesta máquina.')
+    expect(job.sugestao, 'sugestão orienta instalar').toMatch(/Instale o VoxCPM2/)
   })
 })
 

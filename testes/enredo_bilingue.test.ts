@@ -4,8 +4,6 @@ import { gerar_enredo, listar_cenas, type FuncaoChatOllama } from '../backend/mo
 import { listar_personagens } from '../backend/modulos/personagens'
 import { banco_temporario, chat_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
 
-const sem_vozes = async () => []
-
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
 
@@ -30,7 +28,7 @@ describe('enredo bilíngue', () => {
       [{ nome: 'Rosa', descricao_visual: 'menina com cabelo ruivo', descricao_visual_en: 'menina com cabelo ruivo', genero: 'feminino' }],
     )
     const pedidos: string[] = []
-    await gerar_enredo(tmp.banco, id, com_traducao(base, 'girl with red hair', pedidos), sem_vozes)
+    await gerar_enredo(tmp.banco, id, com_traducao(base, 'girl with red hair', pedidos))
     const rosa = listar_personagens(tmp.banco, id).find((p) => p.nome === 'Rosa')!
     expect(rosa.descricao_visual_en).toBe('girl with red hair')
     expect(rosa.descricao_visual).toBe('menina com cabelo ruivo')
@@ -46,7 +44,7 @@ describe('enredo bilíngue', () => {
       prompt_movimento: 'waves roll in, slow pan',
       prompt_movimento_pt: 'ondas chegando, giro lento',
     }])
-    await gerar_enredo(tmp.banco, id, chat, sem_vozes)
+    await gerar_enredo(tmp.banco, id, chat)
     const [cena] = listar_cenas(tmp.banco, id)
     expect(cena.prompt_visual).toBe('girl on a beach, wide shot')
     expect(cena.prompt_visual_pt).toBe('menina na praia, plano aberto')

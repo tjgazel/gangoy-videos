@@ -9,8 +9,6 @@ import { banco_temporario, projeto_de_teste, type BancoTemporario } from './auxi
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
 
-const vozes_fake = async () => [{ id: 'pf_dora', nome: 'Dora' }]
-
 const conteudo = (pedido: PedidoChatOllama): string => pedido.messages.map((m) => m.content).join('\n')
 
 const numeros_do_pedido = (pedido: PedidoChatOllama): number[] =>
@@ -63,7 +61,7 @@ describe('Leitura em lotes', () => {
     const id = projeto_com_paginas(5, 5000, 9)
     const fake = chat_lotes()
 
-    const r = await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    const r = await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
     expect(fake.pedidos).toHaveLength(3)
     expect(fake.pedidos.map(numeros_do_pedido)).toEqual([[1, 2], [3, 4], [5]])
@@ -87,7 +85,7 @@ describe('Leitura em lotes', () => {
     tmp = banco_temporario()
     const id = projeto_com_paginas(2, 13_000, 30)
     const fake = chat_lotes()
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
     expect(fake.pedidos).toHaveLength(2)
     expect(fake.pedidos[0].options?.num_ctx).toBeGreaterThanOrEqual(8192)
   })
@@ -96,7 +94,7 @@ describe('Leitura em lotes', () => {
     tmp = banco_temporario()
     const id = projeto_com_paginas(2, 5000, 9)
     const fake = chat_lotes({ resumo: () => 'a'.repeat(3000) + 'b'.repeat(1000) })
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
     expect(fake.pedidos).toHaveLength(1)
     expect(enredo_de(id)).toBe('a'.repeat(3000))
   })
@@ -109,7 +107,7 @@ describe('Progresso da leitura', () => {
     const fake = chat_lotes()
     const etapas: Array<[number, string]> = []
     await gerar_plano(tmp.banco, id, {
-      chat: fake.chat, listar_vozes: vozes_fake, reportar: (p, e) => etapas.push([p, e]),
+      chat: fake.chat, reportar: (p, e) => etapas.push([p, e]),
     })
     expect(etapas.map((e) => e[1])).toEqual([
       'Lendo o documento: parte 1 de 3', 'Lendo o documento: parte 2 de 3', 'Lendo o documento: parte 3 de 3',
@@ -133,7 +131,7 @@ describe('Falha num lote', () => {
     // pedidos: 1 (lote 1 ok), 2 e 3 (lote 2 inválido na tentativa e na nova tentativa)
     const fake = chat_lotes({ invalido: (n) => n === 2 || n === 3 })
 
-    await expect(gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake }))
+    await expect(gerar_plano(tmp.banco, id, { chat: fake.chat }))
       .rejects.toThrow(/validação/)
     expect(fake.pedidos).toHaveLength(3)
     expect(conteudo(fake.pedidos[2])).toMatch(/recusada/)
@@ -150,7 +148,7 @@ describe('Falha num lote', () => {
     tmp = banco_temporario()
     const id = projeto_com_paginas(2, 5000, 9)
     const fake = chat_lotes({ invalido: (n) => n === 1 })
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
     expect(fake.pedidos).toHaveLength(2)
   })
 })
@@ -161,7 +159,7 @@ describe('Teto de episódios com documento', () => {
     expect(EPISODIOS_MAXIMO_DOCUMENTO).toBe(300)
     const id = projeto_com_paginas(301, 1300, 3)
     const fake = chat_lotes()
-    await expect(gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake }))
+    await expect(gerar_plano(tmp.banco, id, { chat: fake.chat }))
       .rejects.toThrow(/301.*300|300.*301/)
     expect(fake.pedidos).toHaveLength(0)
   })
@@ -170,7 +168,7 @@ describe('Teto de episódios com documento', () => {
     tmp = banco_temporario()
     const id = projeto_com_paginas(25, 600, 1)
     const fake = chat_lotes()
-    const r = await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    const r = await gerar_plano(tmp.banco, id, { chat: fake.chat })
     expect(r.episodios).toHaveLength(25)
     const { total } = tmp.banco
       .prepare('SELECT COUNT(*) AS total FROM episodios WHERE projeto_id = ?')

@@ -65,7 +65,7 @@ def sintetizar(cmd):
     if not texto.strip():
         return {'id': ident, 'ok': False, 'erro': 'Texto vazio.'}
     saida = cmd['saida']
-    kwargs = {'cfg_value': 2.0, 'inference_timesteps': 10}
+    kwargs = {'cfg_value': 2.0, 'inference_timesteps': 25}
     referencia = cmd.get('referencia')
     if referencia:
         # Voz clonada: com transcrição, usa também o modo de continuação.

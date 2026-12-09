@@ -39,6 +39,11 @@ vi.mock('../../frontend/src/api', () => {
     definir_gpu_voz: vi.fn(async () => undefined),
     obter_resolucao_ltx: vi.fn(async () => ({ resolucao_ltx: '960x544', opcoes: ['832x480', '960x544', '1216x704'] })),
     definir_resolucao_ltx: vi.fn(async (v: string) => ({ resolucao_ltx: v, opcoes: ['832x480', '960x544', '1216x704'] })),
+    listar_vozes_locais: vi.fn(async () => []),
+    obter_vozes_padrao: vi.fn(async () => ({ faltam: 0, aviso: null })),
+    restaurar_vozes_padrao: vi.fn(async () => []),
+    excluir_voz_local: vi.fn(async () => undefined),
+    listar_modelos_ollama: vi.fn(async () => []),
   }
 })
 
@@ -56,6 +61,15 @@ vi.mock('../../frontend/src/stores/fila', () => ({
 }))
 
 import Sistema from '../../frontend/src/telas/sistema.vue'
+
+interface ElementoDom { click(): void }
+const doc = (globalThis as unknown as {
+  document: { body: unknown; querySelector<T = unknown>(s: string): T | null }
+}).document
+
+function ferramenta(nome: string, estado: string) {
+  return { nome, rotulo: nome, estado, mensagem: '', versao: null, torch_cuda: null }
+}
 import { roteador } from '../../frontend/src/router'
 
 beforeEach(() => {
@@ -102,6 +116,50 @@ describe('sistema', () => {
     expect(wrapper.find('[data-testid="estado-tela"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('RTX 4090')
     wrapper.unmount()
+  })
+
+  // vozes-padrao · 4.11 · GPU no cartão da ferramenta e vozes pelo cartão do VoxCPM2.
+  it('GPU da voz e do ComfyUI ficam dentro dos cartões, sem seções soltas', async () => {
+    api.obter_recursos.mockResolvedValue(perfil)
+    api.obter_ferramentas.mockResolvedValue({ ferramentas: [ferramenta('voxcpm', 'ok'), ferramenta('comfyui', 'ok')] })
+    const wrapper = montar(Sistema)
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="seletor-gpu-voz"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="seletor-gpu-comfyui"]')).toHaveLength(1)
+    expect(wrapper.find('[data-testid="ferramenta-voxcpm"] [data-testid="seletor-gpu-voz"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ferramenta-comfyui"] [data-testid="seletor-gpu-comfyui"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('VoxCPM2 pronto mostra "Criar voz" e "Gerenciar vozes"; ausente, não', async () => {
+    api.obter_recursos.mockResolvedValue(perfil)
+    api.obter_ferramentas.mockResolvedValue({ ferramentas: [ferramenta('voxcpm', 'ok')] })
+    const wrapper = montar(Sistema, { attachTo: doc.body } as never)
+    await flushPromises()
+
+    const cartao = wrapper.get('[data-testid="ferramenta-voxcpm"]')
+    expect(cartao.find('[data-testid="btn-criar-voz-sistema"]').exists()).toBe(true)
+    expect(cartao.find('[data-testid="btn-gerenciar-vozes"]').exists()).toBe(true)
+
+    await cartao.get('[data-testid="btn-criar-voz-sistema"]').trigger('click')
+    await flushPromises()
+    expect(doc.querySelector('[data-testid="modal-criar-voz"]')).not.toBeNull()
+    doc.querySelector<ElementoDom>('[data-testid="btn-fechar-criar-voz"]')!.click()
+    await flushPromises()
+    expect(doc.querySelector('[data-testid="modal-criar-voz"]')).toBeNull()
+
+    await cartao.get('[data-testid="btn-gerenciar-vozes"]').trigger('click')
+    await flushPromises()
+    expect(doc.querySelector('[data-testid="modal-gerenciar-vozes"]')).not.toBeNull()
+    wrapper.unmount()
+
+    api.obter_ferramentas.mockResolvedValue({ ferramentas: [ferramenta('voxcpm', 'ausente')] })
+    const w2 = montar(Sistema)
+    await flushPromises()
+    expect(w2.find('[data-testid="btn-criar-voz-sistema"]').exists()).toBe(false)
+    expect(w2.find('[data-testid="btn-gerenciar-vozes"]').exists()).toBe(false)
+    w2.unmount()
   })
 
   it('rotas antigas removidas', async () => {

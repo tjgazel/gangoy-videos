@@ -1,14 +1,13 @@
 <script setup lang="ts">
 // configuracao-provedores · 2.1 · Cartão genérico de provedor (spec configuracao-provedores — "Seções e
-// cartões" e "Testar conexão do ElevenLabs"; design D6). Segredo é campo password sempre vazio, com o
-// placeholder `••••abcd` (só o final volta da API); "Salvar" envia só o que mudou; "Remover chave"
-// apaga o segredo salvo; "Testar conexão" quando o provedor é testável. Emite `atualizado`.
+// cartões"; design D6). Segredo é campo password sempre vazio, com o placeholder `••••abcd` (só o
+// final volta da API); "Salvar" envia só o que mudou; "Remover chave" apaga o segredo salvo.
+// Emite `atualizado`. vozes-padrao · 4.3 · Sem o teste de conexão (não há mais provedor testável).
 import { computed, ref, watch } from 'vue'
-import { mdiContentSave, mdiKeyRemove, mdiLanConnect } from '@mdi/js'
+import { mdiContentSave, mdiKeyRemove } from '@mdi/js'
 import {
   remover_campo_provedor,
   salvar_provedor,
-  testar_conexao_eleven,
   type CampoListadoApi,
   type CorpoSalvarProvedor,
   type ProvedorListadoApi,
@@ -27,7 +26,6 @@ watch(() => props.provedor, reiniciar, { immediate: true })
 
 const ocupado = ref(false)
 const erro = ref<string | null>(null)
-const resultado = ref<{ ok: boolean; texto: string } | null>(null)
 
 const estado = computed(() => {
   const campos = props.provedor.campos
@@ -79,20 +77,6 @@ async function salvar(): Promise<void> {
 async function remover(campo: string): Promise<void> {
   await executar(() => remover_campo_provedor(props.provedor.id, campo), 'Não foi possível remover a chave.')
 }
-
-async function testar(): Promise<void> {
-  ocupado.value = true
-  erro.value = null
-  resultado.value = null
-  try {
-    const r = await testar_conexao_eleven()
-    resultado.value = { ok: r.ok, texto: r.ok && r.vozes != null ? `${r.mensagem} (${r.vozes} vozes)` : r.mensagem }
-  } catch (e: unknown) {
-    erro.value = mensagem_erro(e, 'Não foi possível testar a conexão.')
-  } finally {
-    ocupado.value = false
-  }
-}
 </script>
 
 <template>
@@ -133,11 +117,6 @@ async function testar(): Promise<void> {
       <v-alert v-if="erro" data-testid="erro-provedor" type="error" variant="tonal" density="compact" class="mb-2">
         {{ erro }}
       </v-alert>
-      <div
-        v-if="resultado"
-        data-testid="resultado-teste"
-        :class="resultado.ok ? 'text-success' : 'text-error'"
-      >{{ resultado.texto }}</div>
     </v-card-text>
     <v-card-actions>
       <v-btn
@@ -149,16 +128,6 @@ async function testar(): Promise<void> {
         @click="salvar"
       >
         Salvar
-      </v-btn>
-      <v-btn
-        v-if="provedor.testavel"
-        :data-testid="`btn-testar-${provedor.id}`"
-        :prepend-icon="mdiLanConnect"
-        :disabled="ocupado"
-        variant="text"
-        @click="testar"
-      >
-        Testar conexão
       </v-btn>
     </v-card-actions>
   </v-card>

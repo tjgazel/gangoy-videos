@@ -420,11 +420,11 @@ describe('instalador uv (com fallback para o pip embutido)', () => {
     expect(args).toEqual(['-m', 'pip', 'install', '--disable-pip-version-check', '-r', 'req.txt'])
   })
 
-  it('comando_instalador: lista de pacotes (Kokoro) segue o mesmo padrão', () => {
-    const [exe, args] = comando_instalador(null, 'py.exe', ['kokoro-onnx', 'espeakng-loader'])
-    expect(args).toEqual(['-m', 'pip', 'install', '--disable-pip-version-check', 'kokoro-onnx', 'espeakng-loader'])
-    const [exeUv, argsUv] = comando_instalador('uv.exe', 'py.exe', ['kokoro-onnx'])
-    expect(argsUv).toEqual(['pip', 'install', '--python', 'py.exe', 'kokoro-onnx'])
+  it('comando_instalador: lista de pacotes segue o mesmo padrão', () => {
+    const [exe, args] = comando_instalador(null, 'py.exe', ['pacote-a', 'pacote-b'])
+    expect(args).toEqual(['-m', 'pip', 'install', '--disable-pip-version-check', 'pacote-a', 'pacote-b'])
+    const [exeUv, argsUv] = comando_instalador('uv.exe', 'py.exe', ['pacote-a'])
+    expect(argsUv).toEqual(['pip', 'install', '--python', 'py.exe', 'pacote-a'])
     expect(exeUv).toBe('uv.exe')
   })
 

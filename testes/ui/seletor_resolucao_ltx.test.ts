@@ -34,7 +34,7 @@ describe('seletor_resolucao_ltx', () => {
     await flushPromises()
     const radios = wrapper.findAll('input[type="radio"]')
     expect(radios).toHaveLength(3)
-    expect(wrapper.text()).toContain('Resolução do vídeo com movimento (LTX)')
+    expect(wrapper.text()).toContain('Resolução do vídeo')
     expect(wrapper.text()).toContain('832x480 (leve)')
     expect(wrapper.text()).toContain('960x544 (padrão)')
     expect(wrapper.text()).toContain('1216x704 (melhor; exige mais VRAM)')

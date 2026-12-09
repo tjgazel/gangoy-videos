@@ -1,6 +1,6 @@
 // vozes-gratis · 3.3 · Checagem de pronúncia e novas tentativas no job `sintetizar_voz`
 // (spec checagem-pronuncia — 'Checagem de pronúncia da cena', 'Checagem sem transcritor',
-// 'Nova tentativa automática nas vozes locais'). Motor, ffmpeg, síntese e transcritor são
+// 'Nova tentativa automática da voz local'). Motor, ffmpeg, síntese e transcritor são
 // falsos: sem Python, sem whisper, sem rede.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../backend/banco'
 import { criar_provedor_voxcpm, type DepsProvedorVoxcpm } from '../backend/modulos/provedor_voxcpm'
-import { definir_provedor_voxcpm, type PedidoSintese, type SinteseResultado } from '../backend/modulos/servico_tts'
+import { definir_provedor_voxcpm, type PedidoSintese } from '../backend/modulos/servico_tts'
 import type { VozLocal } from '../backend/modulos/vozes_locais'
 import type { Transcritor, ResultadoTranscricao } from '../backend/modulos/transcritor'
 import { criar_manipulador_sintetizar_voz, type DepsManipuladorVoz } from '../backend/modulos/job_sintetizar_voz'
@@ -44,7 +44,7 @@ function com_semelhanca(s: number): string {
 const DESENHADA: VozLocal = {
   id: 'abc', voz_id: 'voxcpm/abc', nome: 'Voz abc', tipo: 'desenhada', descricao: 'mulher jovem', semente: 42,
   arquivo_referencia: null, transcricao_referencia: null, genero: 'feminino', faixa_etaria: 'adulto',
-  autorizacao_em: null, criada_em: 1,
+  autorizacao_em: null, criada_em: 1, padrao: false,
 }
 
 // Motor falso grava "semente-<n>" no bruto; o ffmpeg falso copia para o normalizado.
@@ -104,10 +104,6 @@ async function rodar(projeto_id: string, deps: Omit<DepsManipuladorVoz, 'banco'>
 function cena(projeto_id: string) {
   return listar_cenas(banco, projeto_id)[0]
 }
-function consumo(projeto_id: string) {
-  return banco.prepare('SELECT provedor, caracteres FROM consumo_voz WHERE projeto_id = ?').all(projeto_id)
-}
-const kokoro_nunca = async () => { throw new Error('o Kokoro não pode ser chamado') }
 
 describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
   it('VoxCPM2 com 0,6 e depois 0,95 grava a segunda tentativa, com semente + 1000, e fica "ok"', async () => {
@@ -115,15 +111,13 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
     const { projeto_id, audio } = preparar('voxcpm/abc')
     const transcritor = transcritor_por_conteudo({ 'semente-42': 0.6, 'semente-1042': 0.95 })
-    const final = await rodar(projeto_id, { funcao_sintetizar: kokoro_nunca as never, transcritor })
+    const final = await rodar(projeto_id, { transcritor })
     expect(final?.status).toBe('concluido')
     expect(f.sementes).toEqual([42, 1042])
     expect(readFileSync(audio, 'utf8')).toBe('semente-1042')
     expect(readdirSync(path.dirname(audio))).toEqual(['audio.wav'])
     expect(cena(projeto_id)).toMatchObject({ pronuncia_estado: 'ok', pronuncia_em: 1234 })
     expect(cena(projeto_id).pronuncia_semelhanca).toBeCloseTo(0.95)
-    // O consumo registra uma linha por cena, com os caracteres da cena.
-    expect(consumo(projeto_id)).toEqual([{ provedor: 'voxcpm', caracteres: TEXTO.length }])
   })
 
   it('três tentativas abaixo do limite gravam a melhor e ficam "revisar"', async () => {
@@ -131,7 +125,7 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
     const { projeto_id, audio } = preparar('voxcpm/abc')
     const transcritor = transcritor_por_conteudo({ 'semente-42': 0.6, 'semente-1042': 0.8, 'semente-2042': 0.7 })
-    const final = await rodar(projeto_id, { funcao_sintetizar: kokoro_nunca as never, transcritor })
+    const final = await rodar(projeto_id, { transcritor })
     expect(final?.status).toBe('concluido')
     expect(f.sementes).toEqual([42, 1042, 2042])
     expect(readFileSync(audio, 'utf8')).toBe('semente-1042')
@@ -140,67 +134,46 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     expect(c.pronuncia_estado).toBe('revisar')
     expect(c.pronuncia_semelhanca).toBeCloseTo(0.8)
     expect(c.pronuncia_trecho).toMatchObject({ esperado: expect.stringContaining('o'), ouvido: expect.stringContaining('xyz') })
-    expect(consumo(projeto_id)).toHaveLength(1)
   })
 
-  it('ElevenLabs com 0,6 chama o provedor uma vez e fica "revisar", com o trecho salvo', async () => {
-    const { projeto_id, audio } = preparar('eleven/abc123')
-    const pedidos: PedidoSintese[] = []
-    const sintetizar_voz = async (pedido: PedidoSintese): Promise<SinteseResultado> => {
-      pedidos.push(pedido)
-      writeFileSync(pedido.saida, 'eleven')
-      return { ok: true, caminho: pedido.saida, erro: null, sugestao: null }
-    }
-    const transcritor = transcritor_por_conteudo({ eleven: 0.6 })
-    const final = await rodar(projeto_id, { sintetizar_voz, transcritor })
-    expect(final?.status).toBe('concluido')
-    expect(pedidos).toHaveLength(1)
-    expect(readFileSync(audio, 'utf8')).toBe('eleven')
-    const c = cena(projeto_id)
-    expect(c.pronuncia_estado).toBe('revisar')
-    expect(c.pronuncia_semelhanca).toBeCloseTo(0.6)
-    expect(c.pronuncia_trecho).toEqual({ esperado: expect.any(String), ouvido: expect.stringContaining('xyz') })
-    expect(consumo(projeto_id)).toEqual([{ provedor: 'eleven', caracteres: TEXTO.length }])
-  })
-
-  it('Kokoro abaixo do limite repete a síntese igual', async () => {
-    const { projeto_id, audio } = preparar('pf_dora')
-    let n = 0
-    const kokoro = async (pedido: PedidoSintese) => {
-      n++
-      writeFileSync(pedido.saida, `kokoro-${n}`)
+  // vozes-padrao · 3.3 · A pronúncia sempre repete (só há a voz local), com a semente deslocada.
+  it('síntese injetada abaixo do limite repete com semente + 1000 e fica "ok"', async () => {
+    const { projeto_id, audio } = preparar('voxcpm/abc')
+    const deslocamentos: (number | undefined)[] = []
+    const sintetizar_voz = async (pedido: PedidoSintese) => {
+      deslocamentos.push(pedido.deslocamento_semente)
+      writeFileSync(pedido.saida, `falsa-${deslocamentos.length}`)
       return { ok: true }
     }
-    const transcritor = transcritor_por_conteudo({ 'kokoro-1': 0.5, 'kokoro-2': 0.9 })
-    const final = await rodar(projeto_id, { funcao_sintetizar: kokoro, transcritor })
+    const transcritor = transcritor_por_conteudo({ 'falsa-1': 0.5, 'falsa-2': 0.9 })
+    const final = await rodar(projeto_id, { sintetizar_voz, transcritor })
+    expect(final?.mensagem ?? null).toBeNull()
     expect(final?.status).toBe('concluido')
-    expect(n).toBe(2)
-    expect(readFileSync(audio, 'utf8')).toBe('kokoro-2')
+    expect(deslocamentos).toEqual([undefined, 1000])
+    expect(readFileSync(audio, 'utf8')).toBe('falsa-2')
     expect(cena(projeto_id).pronuncia_estado).toBe('ok')
-    expect(consumo(projeto_id)).toHaveLength(1)
   })
 
   it('sem transcritor, a cena fica "nao_verificada" e não repete', async () => {
-    const { projeto_id, audio } = preparar('pf_dora')
+    const { projeto_id, audio } = preparar('voxcpm/abc')
     let n = 0
-    const kokoro = async (pedido: PedidoSintese) => { n++; writeFileSync(pedido.saida, 'kokoro'); return { ok: true } }
+    const falsa = async (pedido: PedidoSintese) => { n++; writeFileSync(pedido.saida, 'falsa'); return { ok: true } }
     const ausente: Transcritor = { transcrever: async () => ({ estado: 'ausente' }) }
-    const final = await rodar(projeto_id, { funcao_sintetizar: kokoro, transcritor: ausente })
+    const final = await rodar(projeto_id, { sintetizar_voz: falsa, transcritor: ausente })
     expect(final?.status).toBe('concluido')
     expect(n).toBe(1)
-    expect(readFileSync(audio, 'utf8')).toBe('kokoro')
+    expect(readFileSync(audio, 'utf8')).toBe('falsa')
     expect(cena(projeto_id)).toMatchObject({ pronuncia_estado: 'nao_verificada', pronuncia_semelhanca: null, pronuncia_trecho: null, pronuncia_em: 1234 })
-    expect(consumo(projeto_id)).toHaveLength(1)
   })
 
   it('erro do transcritor ou transcritor não injetado também deixam "nao_verificada"', async () => {
-    const kokoro = async (pedido: PedidoSintese) => { writeFileSync(pedido.saida, 'kokoro'); return { ok: true } }
-    const com_erro = preparar('pf_dora')
+    const falsa = async (pedido: PedidoSintese) => { writeFileSync(pedido.saida, 'falsa'); return { ok: true } }
+    const com_erro = preparar('voxcpm/abc')
     const erro: Transcritor = { transcrever: async () => ({ estado: 'erro', mensagem: 'falhou' }) }
-    expect((await rodar(com_erro.projeto_id, { funcao_sintetizar: kokoro, transcritor: erro }))?.status).toBe('concluido')
+    expect((await rodar(com_erro.projeto_id, { sintetizar_voz: falsa, transcritor: erro }))?.status).toBe('concluido')
     expect(cena(com_erro.projeto_id).pronuncia_estado).toBe('nao_verificada')
-    const sem = preparar('pf_dora')
-    expect((await rodar(sem.projeto_id, { funcao_sintetizar: kokoro }))?.status).toBe('concluido')
+    const sem = preparar('voxcpm/abc')
+    expect((await rodar(sem.projeto_id, { sintetizar_voz: falsa }))?.status).toBe('concluido')
     expect(cena(sem.projeto_id).pronuncia_estado).toBe('nao_verificada')
   })
 
@@ -222,6 +195,5 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     expect(f.sementes).toEqual([42])
     expect(readdirSync(path.dirname(audio))).toEqual([])
     expect(cena(projeto_id).pronuncia_estado).toBeNull()
-    expect(consumo(projeto_id)).toHaveLength(0)
   })
 })

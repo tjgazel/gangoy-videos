@@ -1,10 +1,10 @@
-<!-- movimento-real-comfyui · 3.4 (D13) · Seletor da GPU do ComfyUI na tela Sistema.
+<!-- movimento-real-comfyui · 3.4 (D13) · Seletor da GPU do ComfyUI no cartão do ComfyUI (tela Sistema, vozes-padrao 4.11).
      Lê GET /api/recursos e grava com PUT /api/recursos/gpu-comfyui. Desabilitado quando a GPU vem
      da variável GANGOY_GPU_COMFYUI; depois de trocar, avisa para reiniciar o ComfyUI.
      A leitura e a gravação chegam por props (o cliente único api.ts é quem fala com a API). -->
 <template>
   <section data-testid="seletor-gpu-comfyui">
-    <h2 class="text-h6 font-weight-semibold mb-2">GPU do ComfyUI</h2>
+    <div class="text-subtitle-2 mb-1">GPU do ComfyUI</div>
     <p class="text-body-2 text-medium-emphasis mb-2">
       Imagem e movimento rodam na GPU escolhida. A troca vale na próxima vez que o ComfyUI abrir.
     </p>

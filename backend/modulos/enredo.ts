@@ -9,9 +9,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Projeto } from './projetos'
 import type { Personagem } from './personagens'
 import { listar_personagens, inserir_personagem_do_modelo, completar_semente, so_personagens, type TipoFicha } from './personagens'
-import { listar_vozes, type FuncaoListarVozes } from './servico_tts'
-import { escolher_voz, separar_provedor } from './voz'
-import type { FaixaEtaria } from './vozes_derivadas'
+import { escolher_voz, type FaixaEtaria, type VozBanco } from './voz'
+import { vozes_do_elenco } from './vozes_locais'
 import { obter_projeto } from './projetos'
 import { obter_config } from '../banco'
 import { faixa_duracao } from './visuais'
@@ -465,9 +464,11 @@ export function pedido_das_fases(modelo: string, prompt: string): PedidoChatOlla
 }
 
 // D-6: o banco de vozes é lido antes do BEGIN, e só quando alguém precisa de voz.
-async function ler_ids_vozes(plano: PlanoCast, listar_vozes_injetavel?: FuncaoListarVozes): Promise<string[]> {
+// vozes-padrao · 2.2 · D5 · O banco são as vozes do VoxCPM2 do workspace (tabela `vozes_locais`),
+// mesmo com o motor desligado: as padrão na ordem da lista, depois as do usuário.
+function ler_vozes_elenco(banco: DatabaseSync, plano: PlanoCast): VozBanco[] {
   const precisa_de_voz = plano.criar.length > 0 || plano.completar.length > 0
-  return precisa_de_voz ? (await listar_vozes(listar_vozes_injetavel)).map((v) => v.id) : []
+  return precisa_de_voz ? vozes_do_elenco(banco) : []
 }
 
 // Antes do BEGIN: o que o modelo escreveu em português nos campos em inglês é traduzido (o Ollama
@@ -515,23 +516,14 @@ function gravar_cast(
   projeto_id: string,
   personagens: Personagem[],
   plano: PlanoCast,
-  ids_vozes: string[],
+  vozes: VozBanco[],
   voz_narrador?: string,
   fichas: FichasPlano = { objetos: [], cenarios: [] },
-  provedor_elenco?: string,
 ): void {
   // Cast (só adição). `em_uso` acompanha o rodízio dentro do projeto (só personagens têm voz).
   const em_uso = so_personagens(personagens).map((p) => p.voz).filter((v): v is string => !!v)
   const voz_para = (genero: GeneroPersonagem, faixa?: FaixaEtaria | null): string | null => {
-    let candidatos = ids_vozes
-    // D-7: se projeto tem provedor_elenco = 'local', só usa vozes Kokoro (sem prefixo eleven/)
-    if (provedor_elenco === 'local') {
-      candidatos = ids_vozes.filter((id) => {
-        const { provedor } = separar_provedor(id)
-        return provedor !== 'eleven'
-      })
-    }
-    const voz = escolher_voz(candidatos, genero, em_uso, voz_narrador, faixa)
+    const voz = escolher_voz(vozes, genero, em_uso, voz_narrador, faixa)
     if (voz) em_uso.push(voz)
     return voz
   }
@@ -570,7 +562,6 @@ export async function gerar_enredo(
   banco: DatabaseSync,
   projeto_id: string,
   chat: FuncaoChatOllama = (pedido, signal) => chat_ollama(pedido, undefined, signal),
-  listar_vozes_injetavel?: FuncaoListarVozes,
   signal?: AbortSignal,
 ): Promise<ResultadoEnredo> {
   const projeto = obter_projeto(banco, projeto_id)
@@ -618,14 +609,14 @@ export async function gerar_enredo(
   await garantir_ingles_do_enredo(chat, projeto.modelo, enredo.cenas, plano, signal)
 
   // D-6: o banco de vozes é lido antes do BEGIN, e só quando alguém precisa de voz.
-  const ids_vozes = await ler_ids_vozes(plano, listar_vozes_injetavel)
+  const vozes = ler_vozes_elenco(banco, plano)
 
   const agora = Date.now()
   const cenas: Cena[] = []
   abortar_se_cancelado(signal)
   banco.exec('BEGIN')
   try {
-    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, undefined, projeto.provedor_elenco)
+    gravar_cast(banco, projeto_id, todas_fichas, plano, vozes, projeto.voz_narrador)
 
     // DT-5: substitui as cenas; a ordem é a posição no array (o `ordem` do modelo é ignorado).
     banco.prepare('DELETE FROM cenas WHERE projeto_id = ?').run(projeto_id)
@@ -693,7 +684,6 @@ export const MAX_MIN_EPISODIO_PADRAO = 5
 
 export interface DepsEnredo {
   chat?: FuncaoChatOllama
-  listar_vozes?: FuncaoListarVozes
   signal?: AbortSignal
   // 1.6: progresso da leitura em lotes (o job repassa ao `reportar` dele).
   reportar?: (progresso: number, etapa: string) => void
@@ -1037,13 +1027,13 @@ export async function gerar_plano(
     // 4.9 · D9: sem documento, os blocos de cada episódio são os momentos.
     blocos_de = (i) => (plano_ollama.episodios[i].momentos ?? []).map((m) => m.trim())
   }
-  const ids_vozes = await ler_ids_vozes(plano, deps.listar_vozes)
+  const vozes = ler_vozes_elenco(banco, plano)
 
   const agora = Date.now()
   abortar_se_cancelado(signal)
   banco.exec('BEGIN')
   try {
-    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, fichas, projeto.provedor_elenco)
+    gravar_cast(banco, projeto_id, todas_fichas, plano, vozes, projeto.voz_narrador, fichas)
     banco.prepare('DELETE FROM episodios WHERE projeto_id = ?').run(projeto_id)
     const insert_ep = banco.prepare(
       'INSERT INTO episodios (projeto_id, numero, titulo, resumo, texto_fonte, blocos, pagina_inicio, pagina_fim) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -1267,7 +1257,7 @@ export function montar_prompt_bloco(
   return linhas.join('\n')
 }
 
-// episodios-e-documento · 4.7 · D3: o Kokoro fala ~15 caracteres/s; a cena dura de 3 a 6 s, então
+// episodios-e-documento · 4.7 · D3: a voz fala ~15 caracteres/s; a cena dura de 3 a 6 s, então
 // uma fala acima de 85 caracteres é dividida em cenas seguidas (o prompt também pede 85).
 const CARACTERES_POR_SEGUNDO = 15
 const MAX_CARACTERES_FALA = 85
@@ -1617,14 +1607,14 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
   const fichas_novas: FichasPlano = { objetos: resposta.objetos, cenarios: resposta.cenarios }
   const { nome_canonico: canonico_bloco, tipos: tipos_bloco } = mapa_fichas_bloco(todas_fichas, plano, fichas_novas)
   await garantir_ingles_do_enredo(chat, projeto.modelo, resposta.cenas, plano, signal)
-  const ids_vozes = await ler_ids_vozes(plano, deps.listar_vozes)
+  const vozes = ler_vozes_elenco(banco, plano)
   const ultimo_bloco = k === blocos.length
 
   const agora = Date.now()
   abortar_se_cancelado(signal)
   banco.exec('BEGIN')
   try {
-    gravar_cast(banco, projeto_id, todas_fichas, plano, ids_vozes, projeto.voz_narrador, fichas_novas, projeto.provedor_elenco)
+    gravar_cast(banco, projeto_id, todas_fichas, plano, vozes, projeto.voz_narrador, fichas_novas)
     if (k === 1) {
       banco.prepare('DELETE FROM cenas WHERE projeto_id = ? AND episodio = ?').run(projeto_id, n)
       banco.prepare('UPDATE episodios SET frases_faltando = 0 WHERE projeto_id = ? AND numero = ?').run(projeto_id, n)

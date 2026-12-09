@@ -132,29 +132,26 @@ O passo Técnica do wizard SHALL ter o seletor "Vozes", com as opções "Um narr
 - **THEN** `criar_projeto` recebe `modo_voz: 'narrado'`
 
 ### Requirement: Prévia de voz no seletor
-Toda tela que permite escolher ou trocar uma voz SHALL usar o componente
-`seletor_voz`. Hoje são a etapa Voz (narrador e personagens) e o card da etapa
-Personagens. O seletor SHALL ter um play em cada opção da lista, que toca a prévia sem
-selecioná-la, e um botão "Ouvir" ao lado do campo, que toca a voz selecionada e fica
-desabilitado sem voz. Cada opção SHALL mostrar o provedor ("Local" ou "ElevenLabs") e a
-origem da voz. O play SHALL enviar o id qualificado; quando a tela pedir uma frase
-específica (teste cego), a prévia SHALL enviar também o `texto`.
+Toda tela que permite escolher ou trocar uma voz SHALL usar o componente `seletor_voz`. Hoje são a etapa Voz (narrador e personagens) e o card da etapa Personagens.
+- O seletor SHALL ter um play em cada opção da lista, que toca a prévia sem selecioná-la.
+- Ao lado do campo, SHALL ter um botão "Ouvir", que toca a voz selecionada e fica desabilitado sem voz.
+- O play SHALL enviar o id qualificado.
 
 #### Scenario: Ouvir uma opção da lista (teste automatizado)
-- **WHEN** a lista está aberta, a voz selecionada é `kokoro/pf_dora` e o usuário clica no play da opção `eleven/abc123`
-- **THEN** a API de prévia é chamada com `eleven/abc123`, o áudio toca e a seleção continua `kokoro/pf_dora`
+- **WHEN** a lista está aberta, a voz selecionada é `voxcpm/padrao-adulto_f1` e o usuário clica no play da opção `voxcpm/padrao-idoso_f1`
+- **THEN** a API de prévia é chamada com `voxcpm/padrao-idoso_f1`, o áudio toca e a seleção continua `voxcpm/padrao-adulto_f1`
 
 #### Scenario: Sem voz (teste automatizado)
 - **WHEN** o seletor está sem voz
 - **THEN** o botão "Ouvir" fica desabilitado
 
 #### Scenario: Prévia na etapa Voz (verificação na tela)
-- **WHEN** o usuário abre o seletor da Lurdes e clica no play de uma voz Kokoro e de uma ElevenLabs
+- **WHEN** o usuário abre o seletor da Lurdes e clica no play de duas vozes padrão
 - **THEN** ouve as duas frases, uma de cada vez, sem trocar a voz da Lurdes
 
 #### Scenario: Prévia no card do personagem (verificação na tela)
-- **WHEN** o usuário clica em "Ouvir" ao lado do campo Voz do card da Bia
-- **THEN** ouve a frase com a voz da Bia, e o card não fica com alteração por salvar
+- **WHEN** o usuário clica em "Ouvir" ao lado do campo Voz do card de um personagem
+- **THEN** ouve a frase com a voz dele, e o card não fica com alteração por salvar
 
 ### Requirement: Reprodução da prévia
 Enquanto a prévia carrega, o botão clicado SHALL ficar em estado de carregamento. A
@@ -174,33 +171,17 @@ API de novo. Tocar uma prévia SHALL parar a que estiver tocando.
 - **THEN** o áudio de A para antes de B começar
 
 ### Requirement: Lista de vozes por gênero e idioma
-No seletor de voz de um personagem com gênero definido, a lista SHALL mostrar só as
-vozes desse gênero, mais a voz já selecionada quando ela for de outro gênero. Sem
-gênero (e no seletor do narrador) a lista SHALL mostrar todas as vozes. Em todos os
-seletores, as vozes em português SHALL vir primeiro e, dentro do grupo, as vozes Kokoro
-antes das ElevenLabs, mantendo a ordem original dentro de cada provedor. Voz com idioma
-desconhecido SHALL ficar no fim. No card, o filtro SHALL seguir o gênero escolhido no
-próprio card, mesmo antes de salvar.
+No seletor de voz de um personagem com gênero definido, a lista SHALL mostrar só as vozes desse gênero, mais a voz já selecionada quando ela for de outro gênero. Sem gênero, e no seletor do narrador, a lista SHALL mostrar todas as vozes.
+- As vozes padrão SHALL vir primeiro, na ordem da lista (criança, adulto, idoso, narrador), e depois as criadas pelo usuário, em ordem de nome.
+- No card, o filtro SHALL seguir o gênero escolhido no próprio card, mesmo antes de salvar.
 
 #### Scenario: Filtro e ordem (teste automatizado)
-- **WHEN** o seletor recebe `kokoro/af_heart`, `kokoro/pf_dora`, `eleven/abc123` (pt-BR), `kokoro/pf_dora:60+if_sara:40` e `kokoro/xx`, o gênero `feminino` e a voz selecionada `kokoro/pm_alex`
-- **THEN** a lista é `kokoro/pf_dora`, `kokoro/pf_dora:60+if_sara:40`, `eleven/abc123`, `kokoro/af_heart`, `kokoro/pm_alex`
+- **WHEN** o seletor recebe `voxcpm/minha_voz` (feminina), `voxcpm/padrao-adulto_f1`, `voxcpm/padrao-crianca_f1` e `voxcpm/padrao-adulto_m1`, com o gênero `feminino` e a voz selecionada `voxcpm/padrao-adulto_m1`
+- **THEN** a lista é `voxcpm/padrao-crianca_f1`, `voxcpm/padrao-adulto_f1`, `voxcpm/minha_voz`, `voxcpm/padrao-adulto_m1`
 
 #### Scenario: Gênero trocado no card (teste automatizado)
 - **WHEN** o usuário troca o gênero da Bia para `masculino` no card, sem salvar
 - **THEN** a lista de vozes do card passa a mostrar as masculinas
-
-### Requirement: Origem da voz no seletor
-Cada opção da lista do seletor de voz SHALL mostrar uma etiqueta com a origem vinda do
-catálogo: "Original" para a voz nativa, "Mistura" para as misturas do Kokoro, "Ajuste"
-para as vozes derivadas por tom/velocidade, "Clonada" para a voz clonada, "Biblioteca"
-para a voz de biblioteca e "Design" para a voz de design. A etiqueta de idioma SHALL
-mostrar "Português" para `pt-BR` e o nome do idioma para os demais; idioma desconhecido
-SHALL mostrar "Outro idioma". O chip do provedor SHALL acompanhar a origem.
-
-#### Scenario: Etiquetas por origem (teste automatizado)
-- **WHEN** a lista tem `kokoro/pf_dora` (original), `kokoro/pf_dora:60+if_sara:40` (mistura), `kokoro/pm_alex@tom+3` (ajuste) e `eleven/abc123` (clonada)
-- **THEN** as etiquetas são "Original", "Mistura", "Ajuste" e "Clonada", com os chips "Local" e "ElevenLabs" nos provedores certos
 
 ### Requirement: Prévia do PDF no wizard
 Ao escolher um PDF, o passo Ideia SHALL chamar a análise prévia e mostrar o total de páginas e a numeração usada ("numeração do PDF" ou "posição no arquivo"). Com "Da página" e "Até a página" preenchidos, SHALL mostrar o começo da página inicial e da final, o tamanho do recorte e a estimativa de episódios (`ceil(caracteres / (minutos × 600))`). Falha na análise SHALL aparecer no campo de arquivo.
@@ -265,27 +246,6 @@ Antes da aprovação, a aba Plano da história SHALL ter "Aprovar e gerar o epis
 - **WHEN** a sugestão mockada traz prompt e ficha da Lia, e o usuário clica "Usar" sem marcar a caixa
 - **THEN** a tela salva o `prompt_visual` da cena e gera a imagem, sem alterar a Lia
 
-### Requirement: Dono da voz e continuidade
-Todo seletor de voz de personagem ou do narrador (etapa Voz, card de personagem e tela
-do episódio) SHALL mostrar um marcador com o nome do dono da voz, e cada opção já usada
-por outro dono SHALL mostrar "usada por <nome>". Se o dono tem `episodios_com_audio`,
-escolher outra voz SHALL mostrar um alerta "<nome> já fala com outra voz no episódio
-<n> (ou nos episódios <lista>). Trocar muda a voz que o público já conhece.", sem
-impedir a troca. Se a troca mudar o provedor, o alerta SHALL acrescentar que as cenas
-com áudio ficarão desatualizadas e precisarão ser geradas de novo.
-
-#### Scenario: Alerta sem bloqueio (teste automatizado)
-- **WHEN** a Lia tem áudio no episódio 1 e o usuário escolhe outra voz para ela
-- **THEN** o alerta aparece citando o episódio 1, e a nova voz é salva
-
-#### Scenario: Troca de provedor (teste automatizado)
-- **WHEN** a Lia tem áudio em Kokoro e o usuário escolhe uma voz ElevenLabs
-- **THEN** o alerta cita o episódio com áudio e avisa que as cenas ficarão desatualizadas
-
-#### Scenario: Voz nova sem alerta (teste automatizado)
-- **WHEN** o personagem ainda não tem falas com áudio
-- **THEN** trocar a voz não mostra alerta
-
 ### Requirement: Replanejar na aba Plano
 Num projeto sem documento, com o último episódio gerado concluído e episódios restantes, a aba Plano da história SHALL ter "Replanejar os próximos episódios", que abre um diálogo com o campo opcional "Para onde a história deve ir?" e o aviso de que os episódios ainda não gerados serão substituídos. A lista nova aparece na revisão do plano, editável antes de gerar o próximo episódio.
 
@@ -296,58 +256,6 @@ Num projeto sem documento, com o último episódio gerado concluído e episódio
 #### Scenario: Novela que cresce (verificação na tela)
 - **WHEN** o usuário conclui o episódio 1 de uma história livre e replaneja pedindo mais episódios
 - **THEN** o kanban mostra o episódio 1 em Concluído e os episódios novos em Planejado
-
-### Requirement: Teste cego de vozes
-A configuração de voz SHALL ter o botão "Testar vozes", que abre um modal com papel,
-frase de até 300 caracteres, quatro candidatos e o custo das prévias pagas. Os
-candidatos SHALL incluir pelo menos uma voz de cada provedor disponível (Kokoro,
-VoxCPM2, ElevenLabs), completando quatro com os provedores locais. Os players SHALL ser
-anônimos (A–D) até "Revelar", e a escolha SHALL ser salva pelas rotas existentes. Fechar
-sem salvar SHALL NOT alterar nada. Com um provedor indisponível, o modal SHALL avisar e
-completar os quatro com os provedores disponíveis.
-
-#### Scenario: Quatro candidatos anônimos (teste automatizado)
-- **WHEN** o modal abre com os três provedores disponíveis, gênero `feminino` e voz `adulto`
-- **THEN** mostra quatro players A/B/C/D, com pelo menos um Kokoro, um VoxCPM2 e um ElevenLabs, sem revelar nome ou provedor
-
-#### Scenario: Revelar e salvar (teste automatizado)
-- **WHEN** o usuário ouve os quatro, clica em "Revelar" e escolhe o candidato B para a Lurdes
-- **THEN** o modal mostra quem é B e salva a voz da Lurdes pela rota de personagem
-
-#### Scenario: Custo antes das prévias (teste automatizado)
-- **WHEN** os quatro candidatos incluem uma voz ElevenLabs e a frase tem 120 caracteres
-- **THEN** o modal mostra o custo estimado antes de gerar e não gera áudio pago sem confirmação
-
-#### Scenario: Provedor ausente (teste automatizado)
-- **WHEN** a chave do ElevenLabs não está configurada e o VoxCPM2 está pronto
-- **THEN** o modal avisa e oferece quatro candidatos entre Kokoro e VoxCPM2, sem players ElevenLabs
-
-#### Scenario: Teste na tela (verificação na tela)
-- **WHEN** o usuário roda o teste com o VoxCPM2 instalado e ouve os quatro candidatos
-- **THEN** consegue revelar, escolher e salvar a voz sem sair da tela
-
-### Requirement: Custo da voz visível
-A aba Configurações e o cabeçalho do episódio SHALL mostrar um cartão com os caracteres
-previstos por provedor, os créditos estimados, os reais estimados, a cota mensal e o
-restante. Em 80% ou mais da cota, o cartão SHALL mostrar um alerta. Antes de sintetizar
-um lote com voz paga, a tela SHALL pedir confirmação e enviar `confirmar_custo: true`;
-cancelar SHALL NOT enfileirar nada.
-
-#### Scenario: Cartão de custo (teste automatizado)
-- **WHEN** o projeto tem 10.000 caracteres de fala, 7.000 em ElevenLabs e 3.000 em Kokoro
-- **THEN** o cartão mostra 7.000 caracteres pagos, os créditos correspondentes, a estimativa em reais e o restante da cota
-
-#### Scenario: Aviso de 80% (teste automatizado)
-- **WHEN** o realizado chega a 80% da cota
-- **THEN** o cartão mostra o alerta de cota e a sugestão de usar Kokoro ou revisar o plano
-
-#### Scenario: Confirmação do lote (teste automatizado)
-- **WHEN** o usuário clica em "Sintetizar todas" num projeto com voz paga e confirma
-- **THEN** o pedido envia `confirmar_custo: true` e os jobs são enfileirados
-
-#### Scenario: Cartão na tela (verificação na tela)
-- **WHEN** o usuário abre a aba Configurações de um projeto com as duas vozes
-- **THEN** vê os caracteres, os créditos, a estimativa em reais e o restante da cota sem precisar gerar áudio
 
 ### Requirement: Aviso de pronúncia na cena
 A cena com áudio SHALL mostrar o estado da checagem de pronúncia: "ok", "Pronúncia a revisar" (com a semelhança e o trecho divergente) ou "não verificada". Na lista de cenas do episódio, as cenas a revisar SHALL ter um indicador e um filtro "Só pronúncia a revisar".
@@ -363,3 +271,102 @@ A cena com áudio SHALL mostrar o estado da checagem de pronúncia: "ok", "Pron�
 #### Scenario: Ouvir e regerar (verificação na tela)
 - **WHEN** o usuário abre uma cena marcada, ouve o áudio e manda gerar de novo
 - **THEN** o novo áudio passa pela checagem e o aviso some se a semelhança atingir o limite
+
+### Requirement: GPU no cartão da ferramenta
+A tela Sistema SHALL mostrar a escolha de GPU dentro do cartão da ferramenta que a usa, e não em seções soltas.
+
+#### Scenario: GPU da voz
+- **WHEN** a tela Sistema lista as ferramentas
+- **THEN** a escolha "GPU da voz" aparece dentro do cartão do VoxCPM2
+
+#### Scenario: GPU do ComfyUI
+- **WHEN** a tela Sistema lista as ferramentas
+- **THEN** a escolha "GPU do ComfyUI" aparece dentro do cartão do ComfyUI
+- **AND** não há mais seções de GPU soltas abaixo dos cartões
+
+#### Scenario: Resolução do LTX
+- **WHEN** a tela Sistema mostra o pacote de movimento LTX-Video
+- **THEN** a escolha da resolução do vídeo com movimento aparece dentro do cartão do LTX-Video, e não numa seção solta
+
+### Requirement: Vozes na tela Sistema
+A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir um projeto, pelo cartão do VoxCPM2.
+
+#### Scenario: Botões no cartão
+- **WHEN** o VoxCPM2 está pronto na tela Sistema
+- **THEN** o cartão dele mostra "Criar voz" e "Gerenciar vozes"
+
+#### Scenario: Gerenciar vozes
+- **WHEN** o usuário abre "Gerenciar vozes"
+- **THEN** vê todas as vozes, as padrão primeiro, com gênero, faixa, ouvir e excluir
+- **AND** excluir pede confirmação, e uma voz em uso mostra o erro com os projetos que a usam
+- **AND** "Restaurar vozes padrão" aparece quando falta alguma voz padrão
+
+#### Scenario: Criar voz fora de um projeto
+- **WHEN** o "Criar voz" é aberto sem projeto aberto
+- **THEN** mostra o campo "Modelo para traduzir" com os modelos instalados no Ollama, já com o primeiro
+- **AND** a prévia usa esse modelo para traduzir a descrição
+
+#### Scenario: Criar voz dentro de um projeto
+- **WHEN** o "Criar voz" é aberto com um projeto aberto
+- **THEN** usa o modelo do projeto e não mostra o campo
+
+### Requirement: Aviso e restauração das vozes padrão
+Com o aviso de vozes padrão pendente, a configuração de voz SHALL mostrar "As 14 vozes padrão estão prontas para usar." com um botão de fechar, que marca o aviso como visto. Ao lado de "Criar voz", SHALL haver o botão "Restaurar vozes padrão", habilitado só quando falta alguma voz padrão.
+
+#### Scenario: Restaurar pela tela (teste automatizado)
+- **WHEN** falta uma voz padrão e o usuário clica em "Restaurar vozes padrão"
+- **THEN** a API de restauração é chamada, a lista de vozes é recarregada e o botão fica desabilitado
+
+#### Scenario: Fechar o aviso (teste automatizado)
+- **WHEN** o aviso está pendente e o usuário o fecha
+- **THEN** a API marca o aviso como visto e ele some
+
+### Requirement: Variações no Criar voz
+Na aba Desenhar do diálogo "Criar voz", "Gerar 3 variações" SHALL pedir três prévias da mesma descrição, com sementes sorteadas pelo backend, e mostrá-las como A, B e C, cada uma com player e semente. O usuário SHALL escolher uma, e "Salvar" SHALL gravar a voz com a semente da escolhida. Com a mesma descrição, gerar de novo SHALL repetir as três sementes (para ouvir as mesmas vozes com outra frase). "Outras variações" SHALL sortear três novas. Mudar a descrição SHALL bloquear o Salvar até gerar de novo.
+
+#### Scenario: Escolher entre três variações (teste automatizado)
+- **WHEN** o usuário gera as variações, escolhe a C e salva
+- **THEN** a API de prévia foi chamada três vezes sem semente, e a voz é salva com a semente da C
+
+#### Scenario: Outra frase com as mesmas vozes (teste automatizado)
+- **WHEN** o usuário pede outras variações, troca a frase e gera de novo
+- **THEN** as três novas prévias repetem as sementes das últimas variações, agora com a frase nova
+
+#### Scenario: Comparar na tela (verificação na tela)
+- **WHEN** o usuário descreve uma voz e gera as variações
+- **THEN** ouve A, B e C lado a lado e salva a que preferir
+
+### Requirement: Excluir voz no seletor
+Na configuração de voz do projeto, cada opção do seletor SHALL ter uma lixeira. Ela abre uma confirmação com o nome da voz e, ao confirmar, apaga a voz pela API e recarrega a lista e o estado de "Restaurar vozes padrão". Se a voz estiver em uso, o seletor SHALL mostrar a mensagem do backend com os lugares de uso, sem apagar.
+
+#### Scenario: Apagar com confirmação (teste automatizado)
+- **WHEN** o usuário clica na lixeira de "Minha voz" e confirma
+- **THEN** a API de exclusão recebe o id sem o prefixo `voxcpm/`, e a tela recarrega as vozes
+
+#### Scenario: Voz em uso (teste automatizado)
+- **WHEN** o usuário confirma a exclusão de uma voz usada como narrador de um projeto
+- **THEN** o seletor mostra a mensagem do backend com o projeto, e nada é recarregado
+
+#### Scenario: Apagar e restaurar na tela (verificação na tela)
+- **WHEN** o usuário apaga uma voz padrão sem uso e clica em "Restaurar vozes padrão"
+- **THEN** a voz some da lista e volta depois da restauração
+
+### Requirement: Etiqueta da voz no seletor
+Cada opção da lista do seletor de voz SHALL mostrar uma etiqueta: "Padrão" para a voz padrão, "Design" para a voz desenhada pelo usuário e "Clonada" para a voz clonada. A etiqueta de faixa etária SHALL mostrar "Criança", "Adulto" ou "Idoso" quando a voz tiver faixa.
+
+#### Scenario: Etiquetas (teste automatizado)
+- **WHEN** a lista tem `voxcpm/padrao-idoso_m1`, uma voz desenhada pelo usuário e uma clonada
+- **THEN** as etiquetas são "Padrão" e "Idoso", "Design" e "Clonada"
+
+### Requirement: Dono da voz e aviso de troca
+Todo seletor de voz de personagem ou do narrador (etapa Voz, card de personagem e tela do episódio) SHALL mostrar um marcador com o nome do dono da voz. Cada opção já usada por outro dono SHALL mostrar "usada por <nome>".
+- Se o dono tem `episodios_com_audio`, escolher outra voz SHALL mostrar o alerta "<nome> já fala com outra voz no episódio <n> (ou nos episódios <lista>). Trocar muda a voz que o público já conhece.", sem impedir a troca.
+- O alerta SHALL acrescentar que as cenas com áudio ficarão desatualizadas e precisarão ser geradas de novo.
+
+#### Scenario: Alerta sem bloqueio (teste automatizado)
+- **WHEN** a Lia tem áudio no episódio 1 e o usuário escolhe outra voz para ela
+- **THEN** o alerta aparece citando o episódio 1 e as cenas desatualizadas, e a nova voz é salva
+
+#### Scenario: Voz nova sem alerta (teste automatizado)
+- **WHEN** o personagem ainda não tem falas com áudio
+- **THEN** trocar a voz não mostra alerta

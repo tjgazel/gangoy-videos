@@ -1,13 +1,13 @@
-// voz-provedores · 1.2 (lacuna) · GET /api/vozes com os dois provedores (spec voz-tts, cenários
-// "Catálogo com os dois provedores" e "Provedor ausente"). O cliente HTTP do ElevenLabs é falso:
-// nada vai à rede.
+// voz-provedores · 1.2 · GET /api/vozes pelo servidor. vozes-padrao · 3.4 · Só o VoxCPM2 (spec
+// voz-tts — "Catálogo de vozes do VoxCPM2" e "Sem GPU compatível"; design D10). Motor e sonda
+// falsos: nada abre o Python.
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../backend/servidor'
 import { fonte_sistema } from '../backend/modulos/perfil_recursos'
-import { AVISO_ELEVEN_SEM_CHAVE, type ClienteHttp } from '../backend/modulos/elevenlabs'
+import { VOZES_PADRAO, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
 
 let inst: InstanciaServidor | null = null
 let dir = ''
@@ -18,7 +18,7 @@ afterEach(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true })
 })
 
-async function subir(chave: string | null, cliente_eleven?: ClienteHttp): Promise<string> {
+async function subir(pronto: boolean, motivo?: string): Promise<string> {
   dir = mkdtempSync(path.join(tmpdir(), 'gangoy-vozes-catalogo-'))
   inst = criar_servidor({
     caminho_banco: path.join(dir, 'teste.sqlite'),
@@ -27,11 +27,12 @@ async function subir(chave: string | null, cliente_eleven?: ClienteHttp): Promis
     url_ollama: 'http://127.0.0.1:1',
     url_comfyui: 'http://127.0.0.1:1',
     ffmpeg: async () => { throw new Error('ffmpeg não deve ser chamado') },
-    deps_voz: {
-      listar_vozes: async () => [{ id: 'pf_dora', nome: 'Dora' }],
-      cliente_eleven,
+    deps_voz_local: {
+      semear_padrao: true,
+      pronto: () => pronto,
+      ...(motivo ? { motivo: () => motivo } : {}),
+      motor: { sintetizar: async () => { throw new Error('o motor não deve ser chamado') }, encerrar: () => {} },
     },
-    config: { elevenlabs_api_key: chave },
   })
   await inst.iniciar()
   return `http://127.0.0.1:${inst.porta}`
@@ -39,44 +40,33 @@ async function subir(chave: string | null, cliente_eleven?: ClienteHttp): Promis
 
 type Corpo = { vozes: Array<Record<string, unknown>>; avisos: string[] }
 
-describe('GET /api/vozes com Kokoro e ElevenLabs', () => {
-  it('sem chave: 200 só com as vozes Kokoro e o aviso do ElevenLabs, sem chamar a rede', async () => {
-    const chamadas: string[] = []
-    const base = await subir(null, async (url) => { chamadas.push(url); throw new Error('não deveria chamar') })
+describe('GET /api/vozes só com o VoxCPM2', () => {
+  it('motor pronto: as 14 vozes padrão, na ordem da lista, qualificadas e marcadas como padrão', async () => {
+    const base = await subir(true)
     const res = await fetch(`${base}/api/vozes`)
     expect(res.status).toBe(200)
     const corpo = (await res.json()) as Corpo
-    // O Kokoro também devolve os ajustes de tom/velocidade de pf_dora; nenhuma voz da nuvem.
-    expect(corpo.vozes.map((v) => v.id)).toContain('kokoro/pf_dora')
-    expect(corpo.vozes.every((v) => v.provedor === 'kokoro' && String(v.id).startsWith('kokoro/'))).toBe(true)
-    expect(corpo.avisos).toEqual([AVISO_ELEVEN_SEM_CHAVE])
-    expect(chamadas).toEqual([])
+    expect(corpo.avisos).toEqual([])
+    expect(corpo.vozes.map((v) => v.id)).toEqual(VOZES_PADRAO.map((v) => `voxcpm/${id_voz_padrao(v.chave)}`))
+    expect(corpo.vozes[0]).toMatchObject({
+      provedor: 'voxcpm', voice_id: 'padrao-crianca_m1', idioma: 'pt-BR', genero: 'masculino',
+      faixa_etaria: 'crianca', origem: 'design', padrao: true, disponivel: true,
+    })
   })
 
-  it('com chave e cliente falso: traz kokoro/pf_dora e eleven/abc123 com os metadados', async () => {
-    const chaves: (string | undefined)[] = []
-    const cliente: ClienteHttp = async (url, init) => {
-      chaves.push(init.headers?.['xi-api-key'])
-      expect(url).toMatch(/\/voices$/)
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          voices: [{ voice_id: 'abc123', name: 'Ana', category: 'cloned', labels: { language: 'pt-BR', gender: 'female', age: 'young' } }],
-        }),
-        arrayBuffer: async () => new ArrayBuffer(0),
-      }
-    }
-    const base = await subir('chave-de-teste', cliente)
+  it('sem GPU compatível: 200 com vozes [] e o motivo da sonda, que cita os 8 GB', async () => {
+    const motivo = 'Nenhuma GPU NVIDIA encontrada; o VoxCPM2 precisa de uma com pelo menos 8 GB de VRAM.'
+    const base = await subir(false, motivo)
+    const res = await fetch(`${base}/api/vozes`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ vozes: [], avisos: [motivo] })
+  })
+
+  it('motor não pronto sem motivo: aviso padrão em pt-BR com a exigência de 8 GB', async () => {
+    const base = await subir(false)
     const corpo = (await (await fetch(`${base}/api/vozes`)).json()) as Corpo
-    expect(corpo.avisos).toEqual([])
-    expect(chaves).toEqual(['chave-de-teste'])
-    const ids = corpo.vozes.map((v) => v.id)
-    expect(ids).toContain('kokoro/pf_dora')
-    expect(ids.filter((id) => String(id).startsWith('eleven/'))).toEqual(['eleven/abc123'])
-    expect(corpo.vozes.find((v) => v.id === 'eleven/abc123')).toEqual(expect.objectContaining({
-      provedor: 'eleven', voice_id: 'abc123', nome: 'Ana', idioma: 'pt-BR', genero: 'feminino', origem: 'clonada',
-      custo_creditos_por_caractere: 1,
-    }))
+    expect(corpo.vozes).toEqual([])
+    expect(corpo.avisos).toHaveLength(1)
+    expect(corpo.avisos[0]).toMatch(/NVIDIA com 8 GB/)
   })
 })

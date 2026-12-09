@@ -33,12 +33,12 @@ describe('F3 T-2.2 · projeto — modo de voz', () => {
     }
   })
 
-  it('projeto_sem_campos_de_voz_aceita_defaults_narrado_e_pf_dora', () => {
+  it('projeto_sem_campos_de_voz_aceita_defaults_narrado_e_narradora_padrao', () => {
     const r = validar_projeto(projeto_base)
     expect(r.valido).toBe(true)
     if (r.valido) {
       expect(r.valor.modo_voz).toBe('narrado')
-      expect(r.valor.voz_narrador).toBe('pf_dora')
+      expect(r.valor.voz_narrador).toBe('voxcpm/padrao-narrador_f')
     }
   })
 

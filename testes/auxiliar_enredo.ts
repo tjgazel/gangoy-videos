@@ -212,3 +212,19 @@ export async function gerar_enredo_e_aguardar_cadeia(
   const [job] = await aguardar_cadeia_enredo(inst.executor, inst.banco, projeto_id, jobs[0].id)
   return { job, enredo: obter_projeto(inst.banco, projeto_id)?.enredo ?? '', cenas: listar_cenas(inst.banco, projeto_id) }
 }
+
+// vozes-padrao · 2.2: o elenco automático lê as vozes do banco (tabela vozes_locais). Os testes
+// semeiam vozes desenhadas na ordem dada (criada_em crescente); o id do elenco vira `voxcpm/<id>`.
+export interface VozSemeada {
+  id: string
+  genero: 'feminino' | 'masculino' | null
+  faixa_etaria?: 'crianca' | 'adulto' | 'idoso' | null
+}
+
+export function semear_vozes(banco: DatabaseSync, vozes: VozSemeada[]): void {
+  const inserir = banco.prepare(
+    `INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, genero, faixa_etaria, criada_em)
+     VALUES (?, ?, 'desenhada', 'voz de teste', 1, ?, ?, ?)`,
+  )
+  vozes.forEach((v, i) => inserir.run(v.id, v.id, v.genero, v.faixa_etaria ?? null, i + 1))
+}

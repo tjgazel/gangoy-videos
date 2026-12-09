@@ -1,105 +1,108 @@
-// voz-provedores · 1.1 · Id qualificado e normalização (spec voz-tts — 'Lista de vozes
-// disponíveis' e 'Resolução de voz por projeto e cena'; design D1).
-// Formato: `kokoro/<id>` e `eleven/<voice_id>`; o primeiro `/` separa o provedor e o
-// resto é o id nativo (pode conter `:` da mistura e `@` do ajuste). Id sem `/` é legado
-// e vale como Kokoro.
+// vozes-padrao · 2.1 · Id qualificado e rodízio por gênero e faixa (spec voz-tts — "Rodízio de
+// vozes por gênero e faixa", "Resolução da voz da cena" e "Prefixo recusado"; design D5 e D6).
+// O único provedor é o VoxCPM2: todo id de voz é `voxcpm/<id>`. Id sem prefixo ou com outro
+// prefixo é recusado em pt-BR. `escolher_voz` recebe as vozes com gênero e faixa salvos.
 import { describe, expect, it } from 'vitest'
 import {
   escolher_voz,
-  genero_da_voz,
   id_para_assinatura,
-  normalizar_id,
   PROVEDORES_VOZ,
   separar_provedor,
+  type VozBanco,
 } from '../backend/modulos/voz'
+import { VOZES_PADRAO, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
+
+const padrao: VozBanco[] = VOZES_PADRAO.map((v) => ({
+  id: `voxcpm/${id_voz_padrao(v.chave)}`,
+  genero: v.genero,
+  faixa_etaria: v.faixa_etaria,
+}))
 
 describe('separar_provedor', () => {
-  it('separa Kokoro e ElevenLabs no primeiro /', () => {
-    expect(separar_provedor('kokoro/pf_dora')).toEqual({ provedor: 'kokoro', id: 'pf_dora' })
-    expect(separar_provedor('eleven/abc123')).toEqual({ provedor: 'eleven', id: 'abc123' })
-  })
-
-  it('id sem / é legado e vale como Kokoro', () => {
-    expect(separar_provedor('pf_dora')).toEqual({ provedor: 'kokoro', id: 'pf_dora' })
-  })
-
-  it('mantém : e + da mistura e @ do ajuste no id nativo', () => {
-    expect(separar_provedor('kokoro/pf_dora:60+if_sara:40')).toEqual({ provedor: 'kokoro', id: 'pf_dora:60+if_sara:40' })
-    expect(separar_provedor('kokoro/pm_alex@tom+3')).toEqual({ provedor: 'kokoro', id: 'pm_alex@tom+3' })
-    expect(separar_provedor('eleven/abc:def')).toEqual({ provedor: 'eleven', id: 'abc:def' })
-  })
-
-  // vozes-gratis · 2.1 · D4 · Terceiro provedor; prefixo desconhecido é erro, não Kokoro.
   it('separa o VoxCPM2 no primeiro /', () => {
     expect(separar_provedor('voxcpm/abc')).toEqual({ provedor: 'voxcpm', id: 'abc' })
+    expect(separar_provedor('voxcpm/padrao-adulto_f1')).toEqual({ provedor: 'voxcpm', id: 'padrao-adulto_f1' })
   })
 
-  it('recusa prefixo desconhecido com mensagem em pt-BR', () => {
-    expect(() => separar_provedor('azure/x')).toThrow('Provedor de voz desconhecido: azure')
+  it('recusa id sem prefixo com mensagem em pt-BR', () => {
+    expect(() => separar_provedor('pf_dora')).toThrow('Voz sem o prefixo voxcpm/: pf_dora')
   })
 
-  it('PROVEDORES_VOZ lista os três provedores', () => {
-    expect([...PROVEDORES_VOZ]).toEqual(['kokoro', 'eleven', 'voxcpm'])
-  })
-})
-
-describe('normalizar_id', () => {
-  it('qualifica o id legado como Kokoro', () => {
-    expect(normalizar_id('pf_dora')).toBe('kokoro/pf_dora')
-    expect(normalizar_id('pf_dora:60+if_sara:40')).toBe('kokoro/pf_dora:60+if_sara:40')
+  it('recusa outros prefixos (Kokoro e ElevenLabs saíram)', () => {
+    expect(() => separar_provedor('eleven/abc123')).toThrow('Provedor de voz desconhecido: eleven')
+    expect(() => separar_provedor('kokoro/pm_alex@tom+3')).toThrow('Provedor de voz desconhecido: kokoro')
   })
 
-  it('id já qualificado passa igual', () => {
-    expect(normalizar_id('kokoro/pf_dora')).toBe('kokoro/pf_dora')
-    expect(normalizar_id('eleven/abc123')).toBe('eleven/abc123')
+  it('PROVEDORES_VOZ tem só o VoxCPM2', () => {
+    expect([...PROVEDORES_VOZ]).toEqual(['voxcpm'])
   })
 })
 
 describe('id_para_assinatura', () => {
-  it('remove só o prefixo kokoro/ para preservar a assinatura antiga', () => {
+  it('é a identidade: id antigo e id novo dão assinaturas diferentes', () => {
+    expect(id_para_assinatura('voxcpm/abc')).toBe('voxcpm/abc')
     expect(id_para_assinatura('pf_dora')).toBe('pf_dora')
-    expect(id_para_assinatura('kokoro/pf_dora')).toBe('pf_dora')
-    expect(id_para_assinatura('kokoro/pf_dora@tom+3')).toBe('pf_dora@tom+3')
-    expect(id_para_assinatura('kokoro/pf_dora:60+if_sara:40')).toBe('pf_dora:60+if_sara:40')
-  })
-
-  it('mantém o prefixo eleven/ para invalidar a cena ao trocar de provedor', () => {
-    expect(id_para_assinatura('eleven/abc123')).toBe('eleven/abc123')
   })
 })
 
-describe('genero_da_voz com id qualificado', () => {
-  it('olha o 2º caractere do id nativo', () => {
-    expect(genero_da_voz('kokoro/pf_dora')).toBe('feminino')
-    expect(genero_da_voz('kokoro/pm_alex@tom+3')).toBe('masculino')
-    expect(genero_da_voz('kokoro/xx')).toBeNull()
-    expect(genero_da_voz('eleven/abc123')).toBeNull()
-  })
-})
-
-describe('escolher_voz com id qualificado', () => {
-  const banco = ['kokoro/pf_dora', 'kokoro/pf_ana', 'kokoro/pm_alex']
-
-  it('devolve o candidato como recebido (qualificado)', () => {
-    expect(escolher_voz(banco, 'feminino', [])).toBe('kokoro/pf_dora')
-    expect(escolher_voz(banco, 'feminino', ['kokoro/pf_dora'])).toBe('kokoro/pf_ana')
+describe('escolher_voz (rodízio por gênero e faixa)', () => {
+  it('três mulheres adultas: f1, f2 e volta para f1 (narradora fora do rodízio)', () => {
+    const narr = 'voxcpm/padrao-narrador_f'
+    expect(escolher_voz(padrao, 'feminino', [], narr, 'adulto')).toBe('voxcpm/padrao-adulto_f1')
+    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1'], narr)).toBe('voxcpm/padrao-adulto_f2')
+    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2'], narr)).toBe('voxcpm/padrao-adulto_f1')
   })
 
-  it('filtra o prefixo p e compara narrador/vozes em uso pelo id nativo', () => {
-    expect(escolher_voz(['af', 'kokoro/pf_dora', 'kokoro/pm_alex'], 'feminino', [])).toBe('kokoro/pf_dora')
-    expect(escolher_voz(banco, 'feminino', [], 'pf_dora')).toBe('kokoro/pf_ana')
-    expect(escolher_voz(banco, 'feminino', ['pf_dora'])).toBe('kokoro/pf_ana')
-    expect(escolher_voz(['kokoro/pf_dora'], 'feminino', [], 'pf_dora')).toBe('kokoro/pf_dora')
+  it('narrador de outro gênero não sai: a narradora entra no rodízio das adultas', () => {
+    const narr = 'voxcpm/padrao-narrador_m'
+    const em_uso = ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2']
+    expect(escolher_voz(padrao, 'feminino', em_uso, narr)).toBe('voxcpm/padrao-narrador_f')
   })
 
-  it('mantém a faixa etária da voz derivada qualificada', () => {
-    const b = ['kokoro/pm_alex', 'kokoro/pm_alex@tom+3']
-    expect(escolher_voz(b, 'masculino', [], undefined, 'crianca')).toBe('kokoro/pm_alex@tom+3')
+  it('criança e idoso recebem vozes da própria faixa', () => {
+    expect(escolher_voz(padrao, 'masculino', [], undefined, 'crianca')).toBe('voxcpm/padrao-crianca_m1')
+    expect(escolher_voz(padrao, 'masculino', [], undefined, 'idoso')).toBe('voxcpm/padrao-idoso_m1')
+    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-crianca_f1'], undefined, 'crianca')).toBe('voxcpm/padrao-crianca_f2')
   })
 
-  it('não confunde kokoro/abc com eleven/abc (identidade qualificada)', () => {
-    const b = ['kokoro/abc', 'eleven/abc']
-    expect(escolher_voz(b, null, [], 'kokoro/abc')).toBe('eleven/abc')
-    expect(escolher_voz(b, null, ['kokoro/abc'])).toBe('eleven/abc')
+  it('sem voz da faixa, cai nas adultas do gênero', () => {
+    const b: VozBanco[] = [
+      { id: 'voxcpm/h', genero: 'masculino', faixa_etaria: 'adulto' },
+      { id: 'voxcpm/m', genero: 'feminino', faixa_etaria: 'adulto' },
+    ]
+    expect(escolher_voz(b, 'masculino', [], undefined, 'crianca')).toBe('voxcpm/h')
+  })
+
+  it('voz sem faixa salva conta como adulta', () => {
+    const b: VozBanco[] = [{ id: 'voxcpm/x', genero: 'masculino', faixa_etaria: null }]
+    expect(escolher_voz(b, 'masculino', [])).toBe('voxcpm/x')
+  })
+
+  it('gênero sem voz usa o banco inteiro; sem gênero também', () => {
+    const so_fem: VozBanco[] = [
+      { id: 'voxcpm/a', genero: 'feminino', faixa_etaria: 'adulto' },
+      { id: 'voxcpm/b', genero: 'feminino', faixa_etaria: 'adulto' },
+    ]
+    expect(escolher_voz(so_fem, 'masculino', [])).toBe('voxcpm/a')
+    expect(escolher_voz(so_fem, 'masculino', ['voxcpm/a'])).toBe('voxcpm/b')
+    expect(escolher_voz(so_fem, null, ['voxcpm/a'])).toBe('voxcpm/b')
+  })
+
+  it('voz do usuário feminina idosa é escolhida para a avó', () => {
+    const b: VozBanco[] = [{ id: 'voxcpm/vo', genero: 'feminino', faixa_etaria: 'idoso' }]
+    expect(escolher_voz(b, 'feminino', [], undefined, 'idoso')).toBe('voxcpm/vo')
+  })
+
+  it('banco só com a voz do narrador a mantém; banco vazio devolve null', () => {
+    const b: VozBanco[] = [{ id: 'voxcpm/n', genero: 'feminino', faixa_etaria: 'adulto' }]
+    expect(escolher_voz(b, 'feminino', [], 'voxcpm/n')).toBe('voxcpm/n')
+    expect(escolher_voz([], 'feminino', [])).toBeNull()
+  })
+
+  it('é determinística para o mesmo banco e o mesmo projeto', () => {
+    const a = escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m1'], 'voxcpm/padrao-narrador_f')
+    const b = escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m1'], 'voxcpm/padrao-narrador_f')
+    expect(a).toBe(b)
+    expect(a).toBe('voxcpm/padrao-adulto_m2')
   })
 })

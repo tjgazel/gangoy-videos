@@ -95,7 +95,7 @@ beforeAll(async () => {
     ollama_fake.url,
     undefined,
     undefined,
-    { listar_vozes: async () => [] }, // sem Kokoro real nos testes
+    {}, // sem VoxCPM2 real nos testes
   )
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`

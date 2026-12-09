@@ -1,17 +1,28 @@
 <script setup lang="ts">
 // vozes-gratis · 4.2 · Diálogo "Criar voz" (design D3; spec voz-local-voxcpm, "Vozes próprias" e
 // "Autorização e exclusão"). Duas abas:
-// - Desenhar: descreve, ouve a prévia (sem salvar) e salva com a ÚLTIMA semente ouvida, para a voz
-//   salva soar igual ao que foi ouvido. "Outra variação" pede prévia sem semente (o backend sorteia).
+// - Desenhar: descreve e gera 3 variações (A, B e C, sementes sorteadas pelo backend) para ouvir lado
+//   a lado; salva com a semente da escolhida, para a voz salva soar igual ao que foi ouvido (vozes-padrao
+//   4.7). Com a mesma descrição, gerar de novo (ex.: outra frase) repete as sementes; "Outras variações"
+//   sorteia três novas.
 // - Clonar: envia um áudio de 5 a 30 s; só com a confirmação de autorização.
 // Ao salvar, emite `salva` (quem abriu recarrega o catálogo) e `fechar`.
-import { computed, ref } from 'vue'
-import { criar_voz_desenhada, clonar_voz, previa_voz_desenhada } from '../../api'
+// vozes-padrao · 4.10 · O VoxCPM2 só acerta idade e gênero em inglês: a 1ª prévia manda o `modelo` do
+// Ollama do projeto aberto e o backend traduz; B, C, as próximas gerações e o salvar usam a
+// `descricao_modelo` devolvida (um só pedido ao Ollama, e o som salvo é o ouvido).
+// vozes-padrao · 4.11 · Fora de um projeto (tela Sistema), ou com projeto sem `modelo`, o modal lista os
+// modelos do Ollama (o 1º já escolhido) para traduzir; sem Ollama ou sem modelos, avisa para escrever em inglês.
+import { computed, onMounted, ref } from 'vue'
+import { criar_voz_desenhada, clonar_voz, listar_modelos_ollama, previa_voz_desenhada } from '../../api'
 import type { VozLocalApi } from '../../api'
+import { useProjetoAtualStore } from '../../stores/projeto_atual'
 
 type Aba = 'desenhar' | 'clonar'
 type Genero = 'feminino' | 'masculino'
 type Faixa = 'crianca' | 'adulto' | 'idoso'
+
+// `escolher_modelo` (tela Sistema): sempre mostra "Modelo para traduzir", mesmo com um projeto aberto.
+const props = defineProps<{ escolher_modelo?: boolean }>()
 
 const emit = defineEmits<{
   (e: 'salva', voz: VozLocalApi): void
@@ -39,11 +50,33 @@ const descricao = ref('')
 const genero_desenhada = ref<Genero | null>(null)
 const faixa_desenhada = ref<Faixa | null>('adulto')
 const frase = ref(FRASE_PADRAO)
-// Última prévia ouvida: vale só para a descrição com que foi gerada.
-const ouvida = ref<{ descricao: string; semente: number; audio: string } | null>(null)
+// Últimas variações geradas: valem só para a descrição com que foram geradas.
+const LETRAS = ['A', 'B', 'C'] as const
+type Variacao = { semente: number; audio: string }
+// `descricao` = a digitada (compara se mudou); `descricao_modelo` = a enviada ao VoxCPM2 (salva com a voz).
+const variacoes = ref<{ descricao: string; descricao_modelo: string | null; itens: Variacao[] } | null>(null)
+const projeto_atual = useProjetoAtualStore()
+const modelo_projeto = computed(() => projeto_atual.projeto?.modelo?.trim() || '')
+// Só usados sem modelo do projeto: `null` = ainda carregando (nem campo nem aviso).
+const modelos_ollama = ref<string[] | null>(null)
+const modelo_escolhido = ref<string | null>(null)
+const usa_campo_modelo = computed(() => props.escolher_modelo || !modelo_projeto.value)
+const modelo_traducao = computed(() => (usa_campo_modelo.value ? modelo_escolhido.value : modelo_projeto.value) || '')
+onMounted(async () => {
+  if (!usa_campo_modelo.value) return
+  try {
+    modelos_ollama.value = (await listar_modelos_ollama()).map((m) => m.nome)
+  } catch {
+    modelos_ollama.value = []
+  }
+  const lista = modelos_ollama.value
+  modelo_escolhido.value = lista.includes(modelo_projeto.value) ? modelo_projeto.value : (lista[0] ?? null)
+})
+const escolhida = ref(0)
+const ouvida = computed<Variacao | null>(() => variacoes.value?.itens[escolhida.value] ?? null)
 
 const descricao_limpa = computed(() => descricao.value.trim())
-const ouvida_vale = computed(() => !!ouvida.value && ouvida.value.descricao === descricao_limpa.value)
+const ouvida_vale = computed(() => !!ouvida.value && variacoes.value?.descricao === descricao_limpa.value)
 const pode_ouvir = computed(() => !ocupado.value && descricao_limpa.value !== '')
 const pode_salvar_desenhada = computed(() => !ocupado.value && nome_desenhada.value.trim() !== '' && ouvida_vale.value)
 
@@ -68,20 +101,33 @@ function mensagem_de(e: unknown, padrao: string): string {
   return sugestao ? `${e.message} ${sugestao}` : e.message
 }
 
-// Sem semente = variação nova; com a semente ouvida = repetir a mesma voz (ex.: com outra frase).
-async function pedir_previa(nova_variacao: boolean): Promise<void> {
+// Três prévias em sequência (o motor atende uma por vez); cada uma aparece assim que fica pronta.
+// Sem semente = variação nova; com as sementes já geradas = as mesmas vozes (ex.: com outra frase).
+async function pedir_previa(novas: boolean): Promise<void> {
   if (!pode_ouvir.value) return
   ocupado.value = true
   erro.value = null
   const texto = frase.value.trim()
-  const semente = !nova_variacao && ouvida_vale.value ? ouvida.value!.semente : undefined
+  const descricao_atual = descricao_limpa.value
+  const mesma = variacoes.value?.descricao === descricao_atual
+  const repetir = !novas && mesma ? variacoes.value!.itens.map((v) => v.semente) : []
+  const manter = repetir.length > 0 ? escolhida.value : 0
+  const ja_traduzida = mesma ? (variacoes.value!.descricao_modelo ?? null) : null
+  variacoes.value = { descricao: descricao_atual, descricao_modelo: ja_traduzida, itens: [] }
+  escolhida.value = manter
+  const modelo = modelo_traducao.value
   try {
-    const r = await previa_voz_desenhada({
-      descricao: descricao_limpa.value,
-      ...(texto ? { texto } : {}),
-      ...(semente !== undefined ? { semente } : {}),
-    })
-    ouvida.value = { descricao: descricao_limpa.value, semente: r.semente, audio: `data:audio/wav;base64,${r.wav_base64}` }
+    for (let i = 0; i < LETRAS.length; i++) {
+      const semente = repetir[i]
+      const r = await previa_voz_desenhada({
+        descricao: variacoes.value.descricao_modelo ?? descricao_atual,
+        ...(texto ? { texto } : {}),
+        ...(semente !== undefined ? { semente } : {}),
+        ...(modelo ? { modelo } : {}),
+      })
+      variacoes.value.descricao_modelo = r.descricao_modelo
+      variacoes.value.itens.push({ semente: r.semente, audio: `data:audio/wav;base64,${r.wav_base64}` })
+    }
   } catch (e: unknown) {
     erro.value = mensagem_de(e, 'Não foi possível gerar a prévia da voz.')
   } finally {
@@ -96,7 +142,7 @@ async function salvar_desenhada(): Promise<void> {
   try {
     const voz = await criar_voz_desenhada({
       nome: nome_desenhada.value.trim(),
-      descricao: ouvida.value.descricao,
+      descricao: variacoes.value!.descricao_modelo ?? variacoes.value!.descricao,
       semente: ouvida.value.semente,
       genero: genero_desenhada.value,
       faixa_etaria: faixa_desenhada.value,
@@ -156,6 +202,20 @@ async function enviar_clonada(): Promise<void> {
           </v-alert>
           <v-text-field v-model="nome_desenhada" label="Nome" density="compact" hide-details data-testid="nome-voz-desenhada" />
           <v-textarea v-model="descricao" label="Descrição da voz" rows="2" auto-grow density="compact" hide-details data-testid="descricao-voz" />
+          <template v-if="usa_campo_modelo && modelos_ollama">
+            <v-select
+              v-if="modelos_ollama.length > 0"
+              v-model="modelo_escolhido"
+              :items="modelos_ollama"
+              label="Modelo para traduzir"
+              density="compact"
+              hide-details
+              data-testid="modelo-traducao"
+            />
+            <span v-else class="text-caption text-medium-emphasis" data-testid="aviso-sem-ollama">
+              Sem Ollama: escreva a descrição em inglês.
+            </span>
+          </template>
           <div class="d-flex ga-2">
             <v-select v-model="genero_desenhada" :items="GENEROS" label="Gênero" clearable density="compact" hide-details />
             <v-select v-model="faixa_desenhada" :items="FAIXAS" label="Faixa etária" density="compact" hide-details />
@@ -163,16 +223,34 @@ async function enviar_clonada(): Promise<void> {
           <v-text-field v-model="frase" label="Frase de teste" maxlength="300" density="compact" hide-details data-testid="frase-voz" />
           <div class="d-flex align-center ga-2">
             <v-btn variant="tonal" :disabled="!pode_ouvir" :loading="ocupado" data-testid="btn-ouvir" @click="pedir_previa(false)">
-              Ouvir
+              Gerar 3 variações
             </v-btn>
-            <v-btn variant="text" :disabled="!pode_ouvir || !ouvida" data-testid="btn-outra-variacao" @click="pedir_previa(true)">
-              Outra variação
+            <v-btn variant="text" :disabled="!pode_ouvir || !ouvida_vale" data-testid="btn-outra-variacao" @click="pedir_previa(true)">
+              Outras variações
             </v-btn>
-            <span v-if="ouvida" class="text-caption text-medium-emphasis" data-testid="semente-previa">
-              Semente {{ ouvida.semente }}
-            </span>
           </div>
-          <audio v-if="ouvida" :key="ouvida.audio" :src="ouvida.audio" controls autoplay data-testid="audio-previa" />
+          <v-radio-group v-if="variacoes && variacoes.itens.length > 0" v-model="escolhida" hide-details density="compact" data-testid="variacoes">
+            <div
+              v-for="(v, i) in variacoes.itens"
+              :key="v.audio"
+              class="d-flex align-center ga-2"
+              :data-testid="`variacao-${LETRAS[i]}`"
+            >
+              <v-radio :value="i" :label="LETRAS[i]" :data-testid="`escolher-variacao-${LETRAS[i]}`" />
+              <audio :src="v.audio" controls :data-testid="`audio-variacao-${LETRAS[i]}`" />
+              <span class="text-caption text-medium-emphasis">Semente {{ v.semente }}</span>
+            </div>
+          </v-radio-group>
+          <span
+            v-if="variacoes?.descricao_modelo && variacoes.descricao_modelo !== variacoes.descricao"
+            class="text-caption text-medium-emphasis"
+            data-testid="descricao-modelo"
+          >
+            Enviado ao modelo: {{ variacoes.descricao_modelo }}
+          </span>
+          <span v-if="ocupado && variacoes" class="text-caption text-medium-emphasis">
+            Gerando variação {{ Math.min(variacoes.itens.length + 1, 3) }} de 3…
+          </span>
         </div>
 
         <div v-else class="d-flex flex-column ga-2">

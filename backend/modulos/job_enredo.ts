@@ -9,13 +9,10 @@ import type { ExecutorJobs } from './executor_jobs'
 import type { Job } from './fila_jobs'
 import { ErroOperacional } from './erros'
 import { gerar_cenas_bloco, gerar_plano, type FuncaoChatOllama } from './enredo'
-import type { FuncaoListarVozes } from './servico_tts'
 
 export interface DepsJobEnredo {
   banco: DatabaseSync
   chat: FuncaoChatOllama
-  // projetos-e-cast · D-6 · banco de vozes injetável (testes); padrão: o Kokoro real.
-  listar_vozes?: FuncaoListarVozes
   // episodios-e-documento · D2 · O executor nasce depois dos manipuladores; é lido sob demanda
   // para encadear os jobs de episódio. Sem ele, a cadeia não segue (só a fase 1 roda).
   obter_executor?: () => ExecutorJobs
@@ -49,7 +46,7 @@ export function criar_manipulador_gerar_enredo(deps: DepsJobEnredo): Manipulador
     const instrucao = ler_instrucao(parametros)
     reportar(10, 'Gerando plano do enredo')
     await gerar_plano(deps.banco, projeto_id, {
-      chat: deps.chat, listar_vozes: deps.listar_vozes, signal, reportar, instrucao,
+      chat: deps.chat, signal, reportar, instrucao,
     })
   }
 }
@@ -90,7 +87,6 @@ export function criar_manipulador_gerar_cenas_episodio(deps: DepsJobEnredo): Man
     reportar(10, `Gerando cenas do episódio ${n} (bloco ${k})`)
     const { proximo } = await gerar_cenas_bloco(deps.banco, projeto_id, n, k, {
       chat: deps.chat,
-      listar_vozes: deps.listar_vozes,
       signal,
     })
     if (!proximo || signal.aborted || !deps.obter_executor) return

@@ -6,7 +6,6 @@ import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
 } from './auxiliar_enredo'
 
-const vozes_fake = async () => [{ id: 'pf_dora', nome: 'Dora' }]
 const conteudo = (p: { messages: Array<{ content: string }> }) => p.messages.map((m) => m.content).join('\n')
 
 let tmp: BancoTemporario
@@ -25,7 +24,7 @@ async function bloco_2_depois_do_1() {
     cenas_por_episodio: () =>
       Array.from({ length: 5 }, (_, i) => ({ descricao: `Acontecimento ${i + 1} da praia`, texto_fala: `Fala ${i + 1}.` })),
   })
-  const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+  const deps = { chat: fake.chat }
   await gerar_plano(tmp.banco, id, deps)
   await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
   await gerar_cenas_bloco(tmp.banco, id, 1, 2, deps)

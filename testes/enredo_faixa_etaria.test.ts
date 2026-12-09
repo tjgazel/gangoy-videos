@@ -1,16 +1,18 @@
 // vozes-por-idade · 1.5 · Faixa etária pedida ao modelo e gravada no elenco do enredo.
+// vozes-padrao · 2.2 · Elenco automático só com vozes do VoxCPM2 lidas do banco (vozes_locais).
 // Banco temporário real e Ollama fake de duas fases (nunca o Ollama real).
 import { afterEach, describe, expect, it } from 'vitest'
 import { gerar_cenas_bloco, gerar_plano } from '../backend/modulos/enredo'
 import { listar_personagens } from '../backend/modulos/personagens'
 import type { FuncaoChatOllama } from '../backend/modulos/enredo'
 import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
-import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
+import { VOZES_PADRAO, id_voz_padrao } from '../compartilhado/contratos/vozes_padrao'
+import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from './auxiliar_enredo'
 
-const vozes_fake = async () => [
-  { id: 'pm_alex', nome: 'Alex' },
-  { id: 'pm_alex@tom+3', nome: 'Menino 12 anos' },
-]
+// As 14 vozes padrão, como o boot as semeia no workspace.
+function semear_padrao(banco: BancoTemporario['banco']): void {
+  semear_vozes(banco, VOZES_PADRAO.map((v) => ({ id: id_voz_padrao(v.chave), genero: v.genero, faixa_etaria: v.faixa_etaria })))
+}
 
 let tmp: BancoTemporario
 afterEach(() => {
@@ -37,8 +39,9 @@ describe('enredo_faixa_etaria', () => {
   it('Faixa etária pedida e gravada', async () => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)
+    semear_padrao(tmp.banco)
     const fake = chat_duas_fases([ficha('Léo', { faixa_etaria: 'crianca' })])
-    const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+    const deps = { chat: fake.chat }
     await gerar_plano(tmp.banco, id, deps)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     expect(conteudo(fake.pedidos[0])).toContain('faixa_etaria')
@@ -49,19 +52,38 @@ describe('enredo_faixa_etaria', () => {
   it('Criança do enredo com voz infantil', async () => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)
+    semear_padrao(tmp.banco)
     const fake = chat_duas_fases([ficha('Léo', { faixa_etaria: 'crianca' })])
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
-    expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Léo')!.voz).toBe('pm_alex@tom+3')
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Léo')!.voz).toMatch(/^voxcpm\/padrao-crianca_m\d$/)
   })
 
   it('Adulto do enredo continua com a voz adulta e faixa desconhecida vira nula', async () => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)
+    semear_padrao(tmp.banco)
     const fake = chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' }), ficha('Ivo', { faixa_etaria: 'jovem' })])
-    await gerar_plano(tmp.banco, id, { chat: fake.chat, listar_vozes: vozes_fake })
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
     const todos = listar_personagens(tmp.banco, id)
-    expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('pm_alex')
+    expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
     expect(todos.find((p) => p.nome === 'Rui')!.faixa_etaria).toBe('adulto')
     expect(todos.find((p) => p.nome === 'Ivo')!.faixa_etaria).toBeNull()
+  })
+
+  it('Voz do usuário entra no rodízio: a avó "Dita" recebe a única voz, feminina e idosa', async () => {
+    tmp = banco_temporario()
+    const id = projeto_de_teste(tmp.banco)
+    semear_vozes(tmp.banco, [{ id: 'voz_da_avo', genero: 'feminino', faixa_etaria: 'idoso' }])
+    const fake = chat_duas_fases([{ nome: 'Dita', descricao_visual: 'avó de óculos', genero: 'feminino', faixa_etaria: 'idoso' }])
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Dita')!.voz).toBe('voxcpm/voz_da_avo')
+  })
+
+  it('Banco de vozes vazio: o personagem é criado sem voz', async () => {
+    tmp = banco_temporario()
+    const id = projeto_de_teste(tmp.banco)
+    const fake = chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' })])
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Rui')!.voz).toBeNull()
   })
 })

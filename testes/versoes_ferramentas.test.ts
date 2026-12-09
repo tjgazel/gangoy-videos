@@ -50,12 +50,13 @@ describe('versao_disponivel', () => {
     })
     expect(await checador.versao_disponivel('comfyui')).toBe('0.46.0')
   })
-  it('kokoro: info.version do PyPI', async () => {
+  // vozes-padrao · 3.5 · O Kokoro saiu: nenhuma versão é consultada para ele.
+  it('kokoro: sem versão disponível', async () => {
     const { checador } = montar({
       instalada: { kokoro: '0.9.3' },
       respostas: { 'pypi.org': JSON.stringify({ info: { version: '0.9.4' } }) },
     })
-    expect(await checador.versao_disponivel('kokoro')).toBe('0.9.4')
+    expect(await checador.versao_disponivel('kokoro')).toBeUndefined()
   })
   it('já na versão mais recente (ou acima): undefined', async () => {
     const { checador } = montar({ instalada: { ffmpeg: '9.1.0' }, respostas: { 'release-version': '9.1' } })

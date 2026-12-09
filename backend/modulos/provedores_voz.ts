@@ -1,16 +1,13 @@
-// voz-provedores · 1.2 · Catálogo unificado de vozes (spec voz-tts — 'Lista de vozes
-// disponíveis'; design D2). Cada provedor embrulha a própria listagem (Kokoro local,
-// ElevenLabs HTTP) e o catálogo qualifica o id como `<provedor>/<id nativo>`. Provedor
-// sem chave (`disponivel: false`) ou sem instalação não é erro: entra em `avisos` e os
-// demais continuam.
+// voz-provedores · 1.2 · Catálogo de vozes (spec voz-tts — 'Catálogo de vozes do VoxCPM2').
+// vozes-padrao · 3.4 · O único provedor é o VoxCPM2; o catálogo qualifica o id como
+// `voxcpm/<id nativo>`. Motor não pronto (`disponivel: false`) ou sem vozes não é erro: entra
+// em `avisos`.
 // Função pura de I/O (só chama `listar`); nunca lança.
-import type { GeneroVoz, ProvedorIdVoz } from './voz'
-import type { FaixaEtaria } from './vozes_derivadas'
+import type { FaixaEtaria, GeneroVoz, ProvedorIdVoz } from './voz'
+import { AVISO_VOXCPM_AUSENTE } from './provedor_voxcpm'
 
-// 'original' = voz pt-BR do motor; 'biblioteca' = voz instalada de outro idioma;
-// 'mistura' = id:peso+id:peso; 'ajuste' = @tom/@vel sobre a base; 'clonada' e
-// 'design' = voz clonada/gerada no ElevenLabs.
-export type OrigemVoz = 'original' | 'biblioteca' | 'mistura' | 'ajuste' | 'clonada' | 'design'
+// 'design' = voz desenhada por descrição; 'clonada' = voz clonada de um áudio.
+export type OrigemVoz = 'clonada' | 'design'
 
 // Voz como o provedor a devolve: `id` nativo (sem prefixo do provedor), metadados
 // opcionais. O catálogo completa o que faltar com valores neutros.
@@ -21,16 +18,15 @@ export interface VozProvedor {
   genero?: GeneroVoz | null
   faixa_etaria?: FaixaEtaria | null
   origem?: OrigemVoz | null
+  padrao?: boolean // vozes-padrao: voz padrão do VoxCPM2
 }
 
 export interface ProvedorVoz {
   nome: ProvedorIdVoz
   aviso_indisponivel: string
-  // `false` = provedor sem chave/instalação: o catálogo avisa e não chama `listar`.
+  // `false` = motor não pronto: o catálogo avisa e não chama `listar`.
   disponivel?: boolean
   listar(): Promise<VozProvedor[]>
-  custo_creditos_por_caractere: number
-  modelo_padrao: string
 }
 
 export interface VozCatalogo {
@@ -42,9 +38,8 @@ export interface VozCatalogo {
   genero: GeneroVoz | null
   faixa_etaria: FaixaEtaria
   origem: OrigemVoz
+  padrao: boolean
   disponivel: true
-  custo_creditos_por_caractere: number
-  modelo_padrao: string
 }
 
 export interface CatalogoVozes {
@@ -52,7 +47,8 @@ export interface CatalogoVozes {
   avisos: string[]
 }
 
-export const AVISO_SEM_PROVEDOR = 'Nenhum provedor de voz está disponível. Instale o Kokoro-TTS no painel Ferramentas ou configure a chave do ElevenLabs.'
+// Sem o VoxCPM2 ligado: o mesmo aviso do motor ausente (exige NVIDIA com 8 GB).
+export const AVISO_SEM_PROVEDOR = AVISO_VOXCPM_AUSENTE
 
 // Junta os provedores na ordem recebida e as vozes na ordem de cada provedor.
 // Provedor vazio ou que lança vira aviso; nunca derruba o catálogo inteiro.
@@ -88,10 +84,9 @@ export async function catalogo_vozes(provedores: ProvedorVoz[]): Promise<Catalog
         idioma: voz.idioma ?? null,
         genero: voz.genero ?? null,
         faixa_etaria: voz.faixa_etaria ?? 'adulto',
-        origem: voz.origem ?? 'original',
+        origem: voz.origem ?? 'design',
+        padrao: voz.padrao ?? false,
         disponivel: true,
-        custo_creditos_por_caractere: provedor.custo_creditos_por_caractere,
-        modelo_padrao: provedor.modelo_padrao,
       })
     }
   }

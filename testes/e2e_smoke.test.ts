@@ -46,7 +46,6 @@ const probes_fakes: ProbesFerramentas = {
   comfyui_saude: async () => false,
   comfyui_repo_presente: async () => false,
   comfyui_deps_ok: async () => false,
-  kokoro_presente: async () => false,
   comfyui_torch_cuda: async () => false,
 }
 
@@ -159,12 +158,12 @@ describe('F0 T-15 · smoke final (C-1…C-13)', () => {
 
   it('C-5 ferramentas: as 7 presentes, com estado válido e mensagem em pt-BR', async () => {
     // F2 · T-4 · ComfyUI entra no painel (spec ferramentas-ollama — MODIFIED).
-    // F3 · T-1.4 · Kokoro-TTS entra no painel (spec voz-tts).
+    // vozes-padrao · 3.5 · Kokoro fora do painel (spec ferramentas-ollama).
     const corpo = (await (await fetch(`${base}/api/ferramentas`)).json()) as {
       ferramentas: Array<{ nome: string; estado: string; mensagem: string }>
     }
     expect(corpo.ferramentas.map((f) => f.nome).sort()).toEqual([
-      'comfyui', 'ffmpeg', 'kokoro', 'ollama', 'python', 'transcritor', 'voxcpm', // vozes-gratis 2.6
+      'comfyui', 'ffmpeg', 'ollama', 'python', 'transcritor', 'voxcpm', // vozes-gratis 2.6
     ])
     const por_nome = Object.fromEntries(corpo.ferramentas.map((f) => [f.nome, f.estado]))
     expect(por_nome.ffmpeg).toBe('ok')

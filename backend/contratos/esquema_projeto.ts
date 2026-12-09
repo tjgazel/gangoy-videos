@@ -4,6 +4,7 @@
 // pelo servidor e não fazem parte da entrada do cliente.
 import { z } from 'zod'
 import { validar, type ResultadoValidacao } from './validar'
+import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 
 export const esquema_projeto = z
   .object({
@@ -19,8 +20,8 @@ export const esquema_projeto = z
     // F3 · T-2.2 · Modo de voz por projeto (spec projetos): 'narrado' (voz única)
     // ou 'personagens' (cada personagem fala com a sua voz).
     modo_voz:       z.enum(['narrado', 'personagens']).default('narrado'),
-    // Voz do narrador em modo 'narrado'; id do banco de vozes (spec: voz-tts).
-    voz_narrador:   z.string().min(1).default('pf_dora'),
+    // Voz do narrador em modo 'narrado'; id qualificado do VoxCPM2 (spec: voz-tts — "Narrador padrão").
+    voz_narrador:   z.string().min(1).default(VOZ_NARRADOR_PADRAO),
     // video-ken-burns · Modo de vídeo por projeto (spec projetos): 'ken_burns' (zoom/pan na CPU)
     // ou 'movimento' (IA; disponível: LTX ou Wan no ComfyUI).
     modo_video:     z.enum(['ken_burns', 'movimento']).default('ken_burns'),
@@ -36,10 +37,6 @@ export const esquema_projeto = z
     // documento-por-paginas · 1.5 · Seguir o documento: ausente na criação vira true no módulo;
     // ausente no PUT preserva o valor atual (como o max_min_episodio).
     seguir_documento: z.boolean().optional(),
-    // voz-provedores · 1.7 · D7 · Provedor do elenco ('local' só Kokoro; 'nuvem' inclui
-    // ElevenLabs). Sem `.default`: ausente na criação vira 'local' no módulo e ausente no
-    // PUT preserva o valor atual (como o seguir_documento).
-    provedor_elenco: z.enum(['local', 'nuvem']).optional(),
     // projeto-visual · 1.2 · Visual pronto (checkpoint + estilo + modo de vídeo); ausente = não muda.
     visual:         z.enum(['desenho_2d', 'animacao_3d', 'realista', 'livro_ilustrado', 'personalizado']).optional(),
   })

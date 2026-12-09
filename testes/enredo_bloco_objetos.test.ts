@@ -7,11 +7,6 @@ import type { FuncaoChatOllama } from '../backend/modulos/enredo'
 import type { PedidoChatOllama } from '../backend/modulos/servico_ollama'
 import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from './auxiliar_enredo'
 
-const vozes_fake = async () => [
-  { id: 'pf_dora', nome: 'Dora' },
-  { id: 'pm_alex', nome: 'Alex' },
-]
-
 let tmp: BancoTemporario
 afterEach(() => {
   tmp?.fechar()
@@ -44,7 +39,7 @@ async function rodar(bloco: Record<string, unknown>, preparar?: (id: string) => 
   criar_personagem(tmp.banco, id, { nome: 'Léo', descricao_visual: 'menino de boné' })
   preparar?.(id)
   const fake = chat_duas_fases(bloco)
-  const deps = { chat: fake.chat, listar_vozes: vozes_fake }
+  const deps = { chat: fake.chat }
   await gerar_plano(tmp.banco, id, deps)
   await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
   return { id, pedidos: fake.pedidos }

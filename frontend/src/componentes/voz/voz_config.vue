@@ -2,10 +2,18 @@
 // Configuração de voz do projeto (voz-e-montagem-na-tela · D1/D2): modo (narrado / personagens),
 // voz do narrador e voz de cada personagem. Quem persiste é o pai, pelas funções recebidas por prop;
 // aqui o valor é aplicado de forma otimista e volta ao anterior (rollback) se o salvamento falhar.
-import { ref, watch } from 'vue'
-import type { FaixaEtaria, Personagem, UsoVoz, Voz } from '../../api'
+// vozes-padrao · 4.5 · Ao lado de "Criar voz": o aviso das vozes padrão (fechar marca como visto)
+// e "Restaurar vozes padrão", habilitado só quando falta alguma.
+import { onMounted, ref, watch } from 'vue'
+import {
+  fechar_aviso_vozes_padrao,
+  obter_vozes_padrao,
+  restaurar_vozes_padrao,
+  type Personagem,
+  type UsoVoz,
+  type Voz,
+} from '../../api'
 import SeletorVoz from './seletor_voz.vue'
-import TesteCegoVoz from './teste_cego_voz.vue'
 import CriarVoz from './criar_voz.vue'
 import { mesma_voz } from './ordem_vozes'
 
@@ -80,7 +88,7 @@ async function trocar_voz_narrador(v: unknown): Promise<void> {
 async function trocar_voz_personagem(p: Personagem, v: unknown): Promise<void> {
   const nova = typeof v === 'string' && v !== '' ? v : null
   // Compara com a última voz SALVA, não com a exibida: sem voz salva, a lista mostra a primeira
-  // voz só como padrão, e escolher essa mesma voz (no seletor ou no teste cego) precisa gravá-la.
+  // voz só como padrão, e escolher essa mesma voz no seletor precisa gravá-la.
   const salva = vozes_salvas.value[p.id]
   if (!nova || (salva && mesma_voz(salva, nova))) return
   const anterior = vozes_personagens.value[p.id]
@@ -95,28 +103,52 @@ async function trocar_voz_personagem(p: Personagem, v: unknown): Promise<void> {
   }
 }
 
-// voz-provedores · 2.4 · Teste cego (D5): abre o modal para o narrador ou um personagem; a escolha
-// passa pelo mesmo salvamento do seletor (rota existente, com rollback em erro).
-interface TesteAberto {
-  papel: 'narrador' | 'personagem'
-  nome: string
-  genero: 'feminino' | 'masculino' | null
-  faixa: FaixaEtaria
-  salvar: (voz: string) => Promise<void>
-}
-const teste = ref<TesteAberto | null>(null)
+// vozes-padrao · 4.5 · Estado das vozes padrão. Falha ao ler não bloqueia a tela: só some o aviso.
+const faltam_padrao = ref(0)
+const aviso_padrao = ref<'pendente' | 'visto' | null>(null)
+const restaurando = ref(false)
 
-function testar_narrador(): void {
-  teste.value = { papel: 'narrador', nome: 'Narrador', genero: null, faixa: 'adulto', salvar: trocar_voz_narrador }
+async function carregar_vozes_padrao(): Promise<void> {
+  try {
+    const r = await obter_vozes_padrao()
+    faltam_padrao.value = r.faltam
+    aviso_padrao.value = r.aviso
+  } catch {
+    faltam_padrao.value = 0
+    aviso_padrao.value = null
+  }
 }
 
-function testar_personagem(p: Personagem): void {
-  teste.value = {
-    papel: 'personagem',
-    nome: p.nome,
-    genero: p.genero ?? null,
-    faixa: p.faixa_etaria ?? 'adulto',
-    salvar: (v) => trocar_voz_personagem(p, v),
+onMounted(() => {
+  void carregar_vozes_padrao()
+})
+
+async function fechar_aviso_padrao(): Promise<void> {
+  aviso_padrao.value = 'visto'
+  try {
+    await fechar_aviso_vozes_padrao()
+  } catch (e: unknown) {
+    erro.value = mensagem_de(e, 'Não foi possível fechar o aviso das vozes padrão.')
+  }
+}
+
+// vozes-padrao · 4.6 · Voz apagada no seletor: recarrega a lista e o estado do "Restaurar".
+function ao_excluir_voz(): void {
+  emit('vozes-alteradas')
+  void carregar_vozes_padrao()
+}
+
+async function restaurar_padrao(): Promise<void> {
+  restaurando.value = true
+  erro.value = null
+  try {
+    await restaurar_vozes_padrao()
+    faltam_padrao.value = 0
+    emit('vozes-alteradas')
+  } catch (e: unknown) {
+    erro.value = mensagem_de(e, 'Não foi possível restaurar as vozes padrão.')
+  } finally {
+    restaurando.value = false
   }
 }
 </script>
@@ -138,7 +170,7 @@ function testar_personagem(p: Personagem): void {
       </v-radio-group>
 
       <!-- O narrador fala nos dois modos: no modo personagens ele conta o que não é diálogo. -->
-      <div class="d-flex align-center ga-2 mt-3" style="max-width: 520px">
+      <div class="mt-3" style="max-width: 520px">
         <seletor-voz
           :model-value="narrador_local"
           :items="vozes"
@@ -148,21 +180,14 @@ function testar_personagem(p: Personagem): void {
           :uso="uso"
           style="max-width: 360px; flex: 1"
           data-testid="select-voz-narrador"
+          excluir
           @update:model-value="trocar_voz_narrador"
+          @vozes-alteradas="ao_excluir_voz"
         />
-        <v-btn
-          variant="text"
-          size="small"
-          :disabled="desabilitado"
-          data-testid="btn-testar-vozes-narrador"
-          @click="testar_narrador"
-        >
-          Testar vozes
-        </v-btn>
       </div>
 
       <div v-if="modo_local === 'personagens'" class="d-flex flex-column ga-2 mt-2" style="max-width: 520px">
-        <div v-for="(personagem, indice) in personagens" :key="personagem.id" class="d-flex align-center ga-2">
+        <div v-for="(personagem, indice) in personagens" :key="personagem.id">
           <seletor-voz
             :model-value="vozes_personagens[personagem.id]"
             :items="vozes"
@@ -173,40 +198,56 @@ function testar_personagem(p: Personagem): void {
             :genero="personagem.genero"
             style="max-width: 360px; flex: 1"
             :data-testid="`select-voz-p-${indice}`"
+            excluir
             @update:model-value="(v: unknown) => trocar_voz_personagem(personagem, v)"
+            @vozes-alteradas="ao_excluir_voz"
           />
-          <v-btn
-            variant="text"
-            size="small"
-            :disabled="desabilitado"
-            :data-testid="`btn-testar-vozes-p-${indice}`"
-            @click="testar_personagem(personagem)"
-          >
-            Testar vozes
-          </v-btn>
         </div>
       </div>
 
-      <div class="mt-3">
+      <v-alert
+        v-if="aviso_padrao === 'pendente'"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mt-3"
+        style="max-width: 520px"
+        data-testid="aviso-vozes-padrao"
+      >
+        <div class="d-flex align-center ga-2">
+          <span class="flex-grow-1">As 14 vozes padrão estão prontas para usar.</span>
+          <v-btn
+            variant="text"
+            size="small"
+            aria-label="Fechar o aviso"
+            data-testid="fechar-aviso-vozes-padrao"
+            @click="fechar_aviso_padrao"
+          >
+            Fechar
+          </v-btn>
+        </div>
+      </v-alert>
+
+      <div class="d-flex flex-wrap ga-2 mt-3">
         <v-btn variant="tonal" size="small" :disabled="desabilitado" data-testid="btn-criar-voz" @click="criando_voz = true">
           Criar voz
+        </v-btn>
+        <v-btn
+          variant="text"
+          size="small"
+          :disabled="desabilitado || restaurando || faltam_padrao <= 0"
+          :loading="restaurando"
+          data-testid="btn-restaurar-vozes-padrao"
+          @click="restaurar_padrao"
+        >
+          Restaurar vozes padrão
         </v-btn>
       </div>
 
       <criar-voz v-if="criando_voz" @salva="emit('vozes-alteradas')" @fechar="criando_voz = false" />
 
-      <teste-cego-voz
-        v-if="teste"
-        :papel="teste.papel"
-        :nome="teste.nome"
-        :genero="teste.genero"
-        :faixa="teste.faixa"
-        :salvar_voz="teste.salvar"
-        @fechar="teste = null"
-      />
-
       <div v-if="vozes.length === 0" class="text-caption text-medium-emphasis mt-2" data-testid="notica-sem-motor">
-        Nenhuma voz disponível. Instale o Kokoro-TTS no painel Ferramentas e volte para ver as opções.
+        Nenhuma voz disponível. Instale o VoxCPM2 no painel Sistema, em Ferramentas, e volte para ver as opções.
       </div>
 
       <v-alert v-if="erro" type="error" variant="tonal" density="compact" class="mt-3" data-testid="erro-config">

@@ -25,7 +25,6 @@ import type {
   CampoListadoApi,
   CorpoSalvarProvedor,
   ProvedorListadoApi,
-  RespostaTesteConexao,
 } from '@compartilhado/contratos/provedores';
 import type {
   CorpoPreviaVozLocal,
@@ -34,6 +33,7 @@ import type {
   GeneroVozLocalApi,
   RespostaListaVozesLocais,
   RespostaPreviaVozLocal,
+  RespostaVozesPadrao,
   RespostaVozLocal,
   VozLocalApi,
 } from '@compartilhado/contratos/vozes_locais';
@@ -69,8 +69,6 @@ export class ErroApi extends Error {
   status?: number;
   // Código estável do erro (ex.: 'prompt_sem_ingles' no 409 do render).
   codigo?: string;
-  // voz-provedores · 2.5 · 422 do lote com voz paga: resumo de custo a confirmar.
-  resumo?: CustoVoz;
   constructor(
     message: string,
     faltantes?: number[],
@@ -111,9 +109,9 @@ export interface Voz {
 
 // voz-provedores · 2.1 · Catálogo unificado (design D2): o id chega qualificado como
 // `<provedor>/<id nativo>`; provedor sem chave/instalação vira aviso, nunca erro.
-// vozes-gratis · 4.1 · `voxcpm/<id>`: vozes próprias do VoxCPM2 (locais, custo zero).
-export type ProvedorVoz = 'kokoro' | 'eleven' | 'voxcpm';
-export type OrigemVoz = 'original' | 'biblioteca' | 'mistura' | 'ajuste' | 'clonada' | 'design';
+// vozes-padrao · 4.1 · Só existe o VoxCPM2 (`voxcpm/<id>`); `padrao` marca as vozes padrão.
+export type ProvedorVoz = 'voxcpm';
+export type OrigemVoz = 'design' | 'clonada';
 
 export interface VozCatalogo {
   id: string;
@@ -124,26 +122,13 @@ export interface VozCatalogo {
   genero: 'feminino' | 'masculino' | null;
   faixa_etaria: FaixaEtaria;
   origem: OrigemVoz;
+  padrao: boolean;
   disponivel: true;
-  custo_creditos_por_caractere: number;
-  modelo_padrao: string;
 }
 
 export interface CatalogoVozes {
   vozes: VozCatalogo[];
   avisos: string[];
-}
-
-// voz-provedores · 2.1 · Custo da voz por projeto e mês (design D6): previsto do roteiro,
-// realizado do ledger e restante da cota.
-export interface CustoVoz {
-  mes: string;
-  previsto: { caracteres: number; por_provedor: { kokoro: number; eleven: number; voxcpm: number }; creditos: number; reais: number };
-  realizado: { caracteres: number; creditos: number; reais: number };
-  // Prévias (teste de vozes) do mês, sem projeto.
-  previas: { caracteres: number; creditos: number; reais: number };
-  // `usados`: créditos do mês na conta (todos os projetos + prévias).
-  cota: { creditos: number; usados: number; restante: number; percentual: number; alerta: boolean };
 }
 
 // endurecer-app · 4.1 · Acrescenta `X-Gangoy-Token` aos headers recebidos; sem token, não mexe.
@@ -176,7 +161,6 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
     );
     err.status = response.status;
     err.codigo = (erro as { codigo?: string }).codigo;
-    err.resumo = (erro as { resumo?: CustoVoz }).resumo;
     throw err;
   }
   // episodio-editavel · 4.1 · 204 não tem corpo (ex.: DELETE de sugestão).
@@ -460,6 +444,23 @@ export async function previa_voz_desenhada(corpo: CorpoPreviaVozLocal): Promise<
 // 409 quando a voz está em uso (ErroApi com a lista na mensagem/sugestão).
 export async function excluir_voz_local(id: string): Promise<void> {
   await request(`/api/vozes-locais/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// vozes-padrao · 4.5 · Vozes padrão: quantas faltam e o estado do aviso de boas-vindas.
+export type { RespostaVozesPadrao };
+export async function obter_vozes_padrao(): Promise<RespostaVozesPadrao> {
+  return request<RespostaVozesPadrao>('/api/vozes-locais/padrao');
+}
+
+// POST → { vozes } (só as recriadas, com o mesmo id de antes).
+export async function restaurar_vozes_padrao(): Promise<VozLocalApi[]> {
+  const { vozes } = await request<RespostaListaVozesLocais>('/api/vozes-locais/padrao/restaurar', { method: 'POST' });
+  return vozes;
+}
+
+// PUT → 204: marca o aviso das vozes padrão como visto.
+export async function fechar_aviso_vozes_padrao(): Promise<void> {
+  await request('/api/vozes-locais/padrao/aviso', { method: 'PUT' });
 }
 
 // `pedido.cenas` limita a síntese às cenas pedidas (voz-e-montagem-na-tela · D3); sem pedido, todas.
@@ -955,27 +956,17 @@ export async function uso_vozes(id: string): Promise<UsoVoz[]> {
   return vozes;
 }
 
-// voz-provedores · 2.1 · Custo da voz do projeto (GET /api/projetos/:id/voz/custo?mes=YYYY-MM);
-// sem `mes`, o backend usa o mês atual.
-export async function custo_voz(projeto_id: string, mes?: string): Promise<CustoVoz> {
-  const query = mes ? `?mes=${encodeURIComponent(mes)}` : '';
-  return request<CustoVoz>(`/api/projetos/${projeto_id}/voz/custo${query}`);
-}
-
 // POST /api/projetos/:id/episodios/:n/midia → 202 { jobs } ou 200 { jobs: [] }.
-// voz-provedores · 2.5 · Com voz paga, o backend responde 422 { erro, resumo } até receber
-// `confirmar_custo: true` (ErroApi.resumo traz o custo para o diálogo de confirmação).
 export async function gerar_pendente_episodio(
   id: string,
   n: number,
   tipos?: Array<'voz' | 'imagem' | 'video'>,
-  confirmar_custo?: boolean,
 ): Promise<JobsEnfileirados> {
-  if (!tipos && !confirmar_custo) return request(`/api/projetos/${id}/episodios/${n}/midia`, { method: 'POST' });
+  if (!tipos) return request(`/api/projetos/${id}/episodios/${n}/midia`, { method: 'POST' });
   return request(`/api/projetos/${id}/episodios/${n}/midia`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...(tipos ? { tipos } : {}), ...(confirmar_custo ? { confirmar_custo: true } : {}) }),
+    body: JSON.stringify({ tipos }),
   });
 }
 
@@ -1020,7 +1011,7 @@ export async function gerar_voz_cena(id: string, ordem: number): Promise<JobsEnf
 }
 
 // configuracao-provedores · 2.1 · Provedores (design D5). Segredos nunca voltam inteiros: só `final`.
-export type { ProvedorListadoApi, CampoListadoApi, RespostaTesteConexao, CorpoSalvarProvedor };
+export type { ProvedorListadoApi, CampoListadoApi, CorpoSalvarProvedor };
 
 // GET /api/provedores → lista dos provedores com os campos e a origem de cada valor.
 export async function listar_provedores(): Promise<ProvedorListadoApi[]> {
@@ -1041,9 +1032,4 @@ export async function remover_campo_provedor(id: string, campo: string): Promise
   return request<ProvedorListadoApi>(`/api/provedores/${encodeURIComponent(id)}/${encodeURIComponent(campo)}`, {
     method: 'DELETE',
   });
-}
-
-// POST /api/provedores/elevenlabs/testar → { ok, mensagem, vozes? } (o backend usa a chave em vigor).
-export async function testar_conexao_eleven(): Promise<RespostaTesteConexao> {
-  return request<RespostaTesteConexao>('/api/provedores/elevenlabs/testar', { method: 'POST' });
 }

@@ -1,6 +1,7 @@
 # Instalador Windows por usuário (endurecer-app, D12).
-# Instala em %LOCALAPPDATA%\Programs\<app> sem UAC. As ferramentas (Python, ffmpeg, ComfyUI,
-# Kokoro) são instaladas pelo app em <instalação>\ferramentas; só o script de TTS vai no pacote.
+# Instala em %LOCALAPPDATA%\Programs\<app> sem UAC. As ferramentas (Python, ffmpeg, ComfyUI
+# e VoxCPM2) são instaladas pelo app em <instalação>\ferramentas; só os scripts de voz (motor do
+# VoxCPM2 e transcritor) vão no pacote.
 # O workspace (projetos + banco) fica fora da instalação e nunca entra aqui.
 appId: br.gangoy.videos
 productName: Gangoy Vídeos

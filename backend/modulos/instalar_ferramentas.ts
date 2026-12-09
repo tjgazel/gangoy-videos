@@ -1,7 +1,7 @@
 // T-1 · instalar-ferramentas · Instalação real de ffmpeg, Python embutido e
 // ComfyUI (decisões D-10 a D-13 do design): download, extração e pip entram
 // injetados — os testes usam fakes, o servidor usa `deps_reais`.
-// - Mesma convenção de caminhos de instalar_kokoro.ts: raiz do app = cwd.
+// - Convenção de caminhos: raiz do app = cwd.
 // - D-10: fontes de download num único lugar no topo (ajustável).
 // - D-11: extração pelo `tar -xf` nativo do Windows; a subpasta versionada
 //   (gyan/GitHub) é normalizada movendo o conteúdo para o topo.
@@ -66,8 +66,8 @@ function pasta_ferramenta(raiz: string, nome: 'ffmpeg' | 'python' | 'comfyui'): 
   return path.join(raiz, 'ferramentas', nome)
 }
 
-// Qualquer exceção vira { ok:false, erro } em pt-BR nunca vazia (padrão
-// instalar_kokoro.ts); a decisão de estado no painel fica em ferramentas.ts.
+// Qualquer exceção vira { ok:false, erro } em pt-BR nunca vazia; a decisão de
+// estado no painel fica em ferramentas.ts.
 function mensagem_erro(erro: unknown, ferramenta: string): string {
   if (erro instanceof Error && erro.message.trim()) return erro.message
   return `Falha desconhecida durante a instalação do ${ferramenta}.`

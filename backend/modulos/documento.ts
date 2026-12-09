@@ -3,7 +3,7 @@ import { ErroOperacional } from './erros'
 
 export const LIMITE_DOCUMENTO = 6_000_000
 export const LIMITE_RECORTE = 1_000_000
-// 10 car/s: a fala do Kokoro anda a ~15 car/s; a folga cobre cenas sem fala e o arredondamento das durações.
+// 10 car/s: a fala da voz anda a ~15 car/s; a folga cobre cenas sem fala e o arredondamento das durações.
 const CARACTERES_POR_MINUTO = 60 * 10
 
 // CRLF/CR → LF, espaços e tabs repetidos → 1 espaço, 3+ quebras → 2.

@@ -48,6 +48,7 @@ function voz(dados: Partial<VozLocal> & { id: string; tipo: VozLocal['tipo'] }):
     faixa_etaria: 'adulto',
     autorizacao_em: null,
     criada_em: 1,
+    padrao: false,
     ...dados,
   }
 }
@@ -92,7 +93,6 @@ async function get_vozes(deps: DepsProvedorVoxcpm): Promise<{ vozes: Array<Recor
     banco,
     executor: {} as ExecutorJobs,
     resolver_workspace: () => raiz,
-    listar_vozes: () => [{ id: 'pf_dora', nome: 'Dora' }],
     voxcpm: criar_provedor_voxcpm(deps),
   })
   const server = http.createServer(app)
@@ -108,34 +108,41 @@ async function get_vozes(deps: DepsProvedorVoxcpm): Promise<{ vozes: Array<Recor
 }
 
 describe('vozes-gratis 2.4 — catálogo', () => {
-  it('com o motor pronto, traz voxcpm/<id> com custo zero, pt-BR e a origem do tipo', async () => {
+  it('com o motor pronto, traz voxcpm/<id> em pt-BR e com a origem do tipo', async () => {
     const { vozes } = await get_vozes(falsos().deps)
     const abc = vozes.find((v) => v.id === 'voxcpm/abc')
     expect(abc).toMatchObject({
       provedor: 'voxcpm', voice_id: 'abc', nome: 'Voz abc', idioma: 'pt-BR', genero: 'feminino',
-      faixa_etaria: 'adulto', origem: 'design', custo_creditos_por_caractere: 0, modelo_padrao: 'voxcpm2',
+      faixa_etaria: 'adulto', origem: 'design', padrao: false,
     })
-    expect(vozes.find((v) => v.id === 'voxcpm/cln')).toMatchObject({ origem: 'clonada', genero: 'masculino', faixa_etaria: 'idoso', custo_creditos_por_caractere: 0 })
-    expect(vozes.some((v) => v.id === 'kokoro/pf_dora')).toBe(true)
+    expect(vozes.find((v) => v.id === 'voxcpm/cln')).toMatchObject({ origem: 'clonada', genero: 'masculino', faixa_etaria: 'idoso' })
+    expect(vozes.every((v) => v.provedor === 'voxcpm')).toBe(true)
+    expect(abc).not.toHaveProperty('custo_creditos_por_caractere')
   })
 
-  it('sem o motor pronto, omite o provedor e devolve um aviso', async () => {
+  it('sem o motor pronto, devolve vozes [] e um aviso que cita os 8 GB', async () => {
     const { vozes, avisos } = await get_vozes(falsos({ pronto: false }).deps)
-    expect(vozes.some((v) => v.provedor === 'voxcpm')).toBe(false)
-    expect(vozes.some((v) => v.id === 'kokoro/pf_dora')).toBe(true)
-    expect(avisos.some((a) => a.includes('VoxCPM2'))).toBe(true)
+    expect(vozes).toEqual([])
+    expect(avisos).toHaveLength(1)
+    expect(avisos[0]).toMatch(/8 GB/)
+  })
+
+  // vozes-padrao · D10 · Sem GPU compatível, o aviso é o motivo da sonda.
+  it('sem o motor pronto e com o motivo da sonda, o aviso é o motivo', async () => {
+    const motivo = 'Nenhuma GPU NVIDIA encontrada; o VoxCPM2 precisa de uma com pelo menos 8 GB de VRAM.'
+    const { vozes, avisos } = await get_vozes({ ...falsos({ pronto: false }).deps, motivo: () => motivo })
+    expect(vozes).toEqual([])
+    expect(avisos).toEqual([motivo])
   })
 })
 
 describe('vozes-gratis 2.4 — síntese', () => {
-  const kokoro_nunca = async () => { throw new Error('o Kokoro não pode ser chamado') }
-
   it('voz desenhada: manda descrição + semente ao motor e normaliza para WAV mono 24 kHz', async () => {
     const f = falsos()
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
     const pasta = mkdtempSync(path.join(raiz, 'des-'))
     const saida = path.join(pasta, 'audio.wav')
-    const r = await sintetizar({ texto: 'Era uma vez.', voz: 'voxcpm/abc', saida, pesos: '', gpu: '1' }, kokoro_nunca)
+    const r = await sintetizar({ texto: 'Era uma vez.', voz: 'voxcpm/abc', saida, gpu: '1' })
     expect(r).toEqual({ ok: true, caminho: saida, erro: null, sugestao: null })
     expect(f.pedidos).toHaveLength(1)
     expect(f.pedidos[0].gpu).toBe('1')
@@ -144,6 +151,9 @@ describe('vozes-gratis 2.4 — síntese', () => {
     expect(f.pedidos[0].pedido.saida).not.toBe(saida)
     const args = f.ffmpeg_args[0]
     expect(args).toEqual(expect.arrayContaining(['-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le']))
+    // vozes-padrao · 4.9 · volume igual entre as falas: loudnorm antes do formato de saída.
+    expect(args[args.indexOf('-af') + 1]).toBe('loudnorm=I=-16:TP=-1.5:LRA=11')
+    expect(args.indexOf('-af')).toBeLessThan(args.indexOf('-ac'))
     expect(args[args.indexOf('-i') + 1]).toBe(f.pedidos[0].pedido.saida)
     expect(readFileSync(saida, 'utf8')).toBe('wav-24k')
     expect(readdirSync(pasta)).toEqual(['audio.wav'])
@@ -153,26 +163,26 @@ describe('vozes-gratis 2.4 — síntese', () => {
     const f = falsos()
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
     const saida = path.join(mkdtempSync(path.join(raiz, 'cln-')), 'audio.wav')
-    const r = await sintetizar({ texto: 'Bom dia.', voz: 'voxcpm/cln', saida, pesos: '' }, kokoro_nunca)
+    const r = await sintetizar({ texto: 'Bom dia.', voz: 'voxcpm/cln', saida })
     expect(r.ok).toBe(true)
     expect(f.pedidos[0].pedido).toMatchObject({ texto: 'Bom dia.', referencia: '/ws/vozes/cln.wav', transcricao_referencia: 'olá, eu sou o avô', semente: 7 })
     expect(f.pedidos[0].pedido.descricao).toBeUndefined()
   })
 
-  it('voz inexistente, motor não pronto ou provedor não ligado viram erro em pt-BR sem chamar o Kokoro', async () => {
+  it('voz inexistente, motor não pronto ou provedor não ligado viram erro em pt-BR', async () => {
     const saida = path.join(mkdtempSync(path.join(raiz, 'err-')), 'audio.wav')
-    const sem_provedor = await sintetizar({ texto: 'x', voz: 'voxcpm/abc', saida, pesos: '' }, kokoro_nunca)
+    const sem_provedor = await sintetizar({ texto: 'x', voz: 'voxcpm/abc', saida })
     expect(sem_provedor.ok).toBe(false)
     expect(sem_provedor.erro).toMatch(/VoxCPM2/)
 
     definir_provedor_voxcpm(criar_provedor_voxcpm(falsos().deps))
-    const inexistente = await sintetizar({ texto: 'x', voz: 'voxcpm/nao-existe', saida, pesos: '' }, kokoro_nunca)
+    const inexistente = await sintetizar({ texto: 'x', voz: 'voxcpm/nao-existe', saida })
     expect(inexistente.ok).toBe(false)
     expect(inexistente.erro).toMatch(/voz/i)
 
     const f = falsos({ pronto: false })
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
-    const nao_pronto = await sintetizar({ texto: 'x', voz: 'voxcpm/abc', saida, pesos: '' }, kokoro_nunca)
+    const nao_pronto = await sintetizar({ texto: 'x', voz: 'voxcpm/abc', saida })
     expect(nao_pronto.ok).toBe(false)
     expect(nao_pronto.erro).toMatch(/VoxCPM2/)
     expect(f.pedidos).toHaveLength(0)
@@ -194,12 +204,12 @@ describe('vozes-gratis 2.4 — job de voz', () => {
     return { projeto_id: projeto.id, audio }
   }
 
-  async function rodar(projeto_id: string, kokoro: () => Promise<never>) {
+  async function rodar(projeto_id: string) {
     const job = criar_job(banco, { nome: 'sintetizar_voz', prioridade: 'batch', projeto_id, gpu: '1', parametros: { projeto_id, ordem: 1, workspace: raiz } })
     return executar_como_job(
       { banco, relogio: relogio_real },
       { job_id: job.id, signal: new AbortController().signal },
-      criar_manipulador_sintetizar_voz({ banco, funcao_sintetizar: kokoro as never }),
+      criar_manipulador_sintetizar_voz({ banco }),
     )
   }
 
@@ -207,27 +217,23 @@ describe('vozes-gratis 2.4 — job de voz', () => {
     const f = falsos()
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
     const { projeto_id, audio } = preparar()
-    let kokoro = 0
-    const final = await rodar(projeto_id, async () => { kokoro++; throw new Error('Kokoro') })
+    const final = await rodar(projeto_id)
     expect(final?.status).toBe('concluido')
     expect(f.pedidos.map((p) => p.gpu)).toEqual(['1'])
     expect(readFileSync(audio, 'utf8')).toBe('wav-24k')
-    expect(kokoro).toBe(0)
   })
 
-  it('a falha do motor preserva o audio.wav anterior, dá erro em pt-BR e não chama o Kokoro', async () => {
+  it('a falha do motor preserva o audio.wav anterior e dá erro em pt-BR', async () => {
     const f = falsos({ motor_falha: true })
     definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
     const { projeto_id, audio } = preparar()
     mkdirSync(path.dirname(audio), { recursive: true })
     writeFileSync(audio, 'audio-anterior')
-    let kokoro = 0
-    const final = await rodar(projeto_id, async () => { kokoro++; throw new Error('Kokoro') })
+    const final = await rodar(projeto_id)
     expect(final?.status).toBe('erro')
     expect(final?.mensagem).toMatch(/VoxCPM2/)
     expect(readFileSync(audio, 'utf8')).toBe('audio-anterior')
     expect(readdirSync(path.dirname(audio))).toEqual(['audio.wav'])
-    expect(kokoro).toBe(0)
     expect(f.pedidos).toHaveLength(1)
   })
 })

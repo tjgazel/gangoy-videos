@@ -1,7 +1,7 @@
 // configuracao-provedores · 1.3 · Contrato da API de provedores (design D5).
 // GET /api/provedores → ProvedorListadoApi[]; PUT /api/provedores/:id (CorpoSalvarProvedor)
-// → ProvedorListadoApi do provedor salvo; DELETE /api/provedores/:id/:campo → idem;
-// POST /api/provedores/elevenlabs/testar → RespostaTesteConexao.
+// → ProvedorListadoApi do provedor salvo; DELETE /api/provedores/:id/:campo → idem.
+// vozes-padrao · 3.2 · O ElevenLabs saiu: não há mais rota de teste de conexão.
 // Segredos nunca voltam inteiros: só `final` (4 últimos caracteres).
 import * as z from 'zod'
 
@@ -37,16 +37,3 @@ export const CONTA_NAO_CONECTADA = 'Conta não conectada'
 // Corpo do PUT: campo → valor. Segredo vazio, null ou ausente mantém o atual.
 export const esquema_salvar_provedor = z.record(z.string(), z.union([z.string(), z.number(), z.null()]))
 export type CorpoSalvarProvedor = z.infer<typeof esquema_salvar_provedor>
-
-export interface RespostaTesteConexao {
-  ok: boolean
-  mensagem: string
-  vozes?: number
-}
-
-export const MENSAGENS_TESTE_CONEXAO = {
-  ok: 'Conexão ok',
-  sem_chave: 'Chave não configurada',
-  chave_invalida: 'Chave inválida',
-  sem_conexao: 'Sem conexão com o ElevenLabs',
-} as const

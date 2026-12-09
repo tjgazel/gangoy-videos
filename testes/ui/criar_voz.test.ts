@@ -2,7 +2,7 @@
 // design D3). Monta o componente de verdade com Vuetify; o v-dialog teleporta o conteúdo para o body do happy-dom.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import type { Component } from 'vue'
 import { criar_vuetify } from '../../frontend/src/vuetify'
 import { corpo_documento, type ElementoMin } from './montar'
@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
   clonar_voz: vi.fn(),
   previa_voz_desenhada: vi.fn(),
   excluir_voz_local: vi.fn(),
+  obter_vozes_padrao: vi.fn(async () => ({ faltam: 0, aviso: null })),
+  restaurar_vozes_padrao: vi.fn(),
+  fechar_aviso_vozes_padrao: vi.fn(),
+  listar_modelos_ollama: vi.fn(async () => [] as Array<{ nome: string; tamanho_bytes: number | null }>),
 }))
 vi.mock('../../frontend/src/api', () => api)
 const previa = vi.hoisted(() => ({ tocar_previa: vi.fn(), limpar_cache_previas: vi.fn() }))
@@ -21,6 +25,7 @@ vi.mock('../../frontend/src/componentes/voz/previa_voz', () => previa)
 
 import CriarVoz from '../../frontend/src/componentes/voz/criar_voz.vue'
 import VozConfig from '../../frontend/src/componentes/voz/voz_config.vue'
+import { useProjetoAtualStore } from '../../frontend/src/stores/projeto_atual'
 
 type El = ElementoMin & { hasAttribute(n: string): boolean; getAttribute(n: string): string | null }
 const corpo_dom = (globalThis as unknown as { document: { body: never } }).document.body
@@ -28,8 +33,13 @@ const q = (seletor: string) => corpo_documento().querySelector(seletor) as El | 
 const texto = () => corpo_documento().textContent ?? ''
 const desabilitado = (seletor: string) => q(seletor)!.hasAttribute('disabled')
 
-function montar_dom(componente: Component, props: Record<string, unknown> = {}) {
-  return mount(componente, { props, global: { plugins: [criar_vuetify(), createPinia()] }, attachTo: corpo_dom })
+// vozes-padrao · 4.10 · O projeto aberto traz o modelo do Ollama que traduz a descrição da voz.
+const MODELO = 'qwen-teste'
+function montar_dom(componente: Component, props: Record<string, unknown> = {}, com_projeto = true) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  if (com_projeto) useProjetoAtualStore().projeto = { id: 'p1', modelo: MODELO } as never
+  return mount(componente, { props, global: { plugins: [criar_vuetify(), pinia] }, attachTo: corpo_dom })
 }
 
 async function clicar(seletor: string) {
@@ -45,61 +55,86 @@ async function digitar(seletor: string, valor: string) {
 }
 
 const DESCRICAO = 'voz feminina suave e acolhedora, narradora de documentário'
+const TRADUZIDA = 'soft, warm female voice, documentary narrator'
+// Backend falso: traduz a DESCRICAO; o resto (já em inglês) volta como veio.
+const descricao_modelo_de = (d: string) => (d === DESCRICAO ? TRADUZIDA : d)
 
-// Desenha, ouve (semente 111), pede outra variação (semente 222) e salva.
-async function desenhar_ouvir_variar() {
+// vozes-padrao · 4.7 · "Gerar 3 variações" pede três prévias (sem semente, o backend sorteia) e mostra A, B e C.
+// O motor falso devolve a semente pedida ou 100 + n, e o áudio `W<n>`.
+let n = 0
+async function desenhar_gerar() {
   await digitar('[data-testid="nome-voz-desenhada"]', 'Lia')
   await digitar('[data-testid="descricao-voz"]', DESCRICAO)
   expect(desabilitado('[data-testid="btn-salvar-desenhada"]')).toBe(true)
   await clicar('[data-testid="btn-ouvir"]')
-  await clicar('[data-testid="btn-outra-variacao"]')
 }
 
 describe('criar_voz · aba Desenhar', () => {
   beforeEach(() => {
     corpo_documento().innerHTML = ''
-    api.previa_voz_desenhada.mockReset()
-      .mockResolvedValueOnce({ semente: 111, wav_base64: 'AAA' })
-      .mockResolvedValueOnce({ semente: 222, wav_base64: 'BBB' })
+    n = 0
+    api.previa_voz_desenhada.mockReset().mockImplementation(async (corpo: { semente?: number; descricao: string }) => {
+      n++
+      return { semente: corpo.semente ?? 100 + n, wav_base64: `W${n}`, descricao_modelo: descricao_modelo_de(corpo.descricao) }
+    })
     api.criar_voz_desenhada.mockReset().mockResolvedValue({ voz: { id: 'lia', voz_id: 'voxcpm/lia' } })
   })
 
-  it('descreve, ouve, troca a semente e salva com a última semente ouvida', async () => {
+  it('Variações no Criar voz: gera A, B e C e salva com a semente da escolhida', async () => {
     const wrapper = montar_dom(CriarVoz)
     await flushPromises()
     expect(texto()).toContain('Descreva com clareza')
-    expect(texto()).toContain("Evite 'grave' para voz de mulher.")
 
-    await digitar('[data-testid="nome-voz-desenhada"]', 'Lia')
-    await digitar('[data-testid="descricao-voz"]', DESCRICAO)
-    expect(desabilitado('[data-testid="btn-salvar-desenhada"]')).toBe(true)
-
-    await clicar('[data-testid="btn-ouvir"]')
-    const primeira = api.previa_voz_desenhada.mock.calls[0][0]
-    expect(primeira.descricao).toBe(DESCRICAO)
-    expect(primeira.texto).toMatch(/\S/)
-    expect(primeira.semente).toBeUndefined()
-    expect(q('[data-testid="audio-previa"]')!.getAttribute('src')).toBe('data:audio/wav;base64,AAA')
-    expect(q('[data-testid="semente-previa"]')!.textContent).toContain('111')
+    await desenhar_gerar()
+    const chamadas = api.previa_voz_desenhada.mock.calls.map((c) => c[0])
+    expect(chamadas).toHaveLength(3)
+    expect(chamadas.every((c) => c.semente === undefined && c.modelo === MODELO && /\S/.test(c.texto))).toBe(true)
+    // vozes-padrao · 4.10 · Só a A traduz; B e C usam exatamente a descrição que foi ao modelo.
+    expect(chamadas.map((c) => c.descricao)).toEqual([DESCRICAO, TRADUZIDA, TRADUZIDA])
+    expect(q('[data-testid="descricao-modelo"]')!.textContent).toContain(`Enviado ao modelo: ${TRADUZIDA}`)
+    expect(q('[data-testid="audio-variacao-A"]')!.getAttribute('src')).toBe('data:audio/wav;base64,W1')
+    expect(q('[data-testid="audio-variacao-C"]')!.getAttribute('src')).toBe('data:audio/wav;base64,W3')
+    expect(q('[data-testid="variacao-B"]')!.textContent).toContain('102')
     expect(desabilitado('[data-testid="btn-salvar-desenhada"]')).toBe(false)
 
-    await clicar('[data-testid="btn-outra-variacao"]')
-    expect(api.previa_voz_desenhada.mock.calls[1][0].semente).toBeUndefined()
-    expect(q('[data-testid="audio-previa"]')!.getAttribute('src')).toBe('data:audio/wav;base64,BBB')
-    expect(q('[data-testid="semente-previa"]')!.textContent).toContain('222')
-
+    await clicar('[data-testid="escolher-variacao-C"] input')
     await clicar('[data-testid="btn-salvar-desenhada"]')
-    expect(api.criar_voz_desenhada).toHaveBeenCalledTimes(1)
-    expect(api.criar_voz_desenhada.mock.calls[0][0]).toMatchObject({ nome: 'Lia', descricao: DESCRICAO, semente: 222 })
+    expect(api.criar_voz_desenhada.mock.calls[0][0]).toMatchObject({ nome: 'Lia', descricao: TRADUZIDA, semente: 103 })
     expect(wrapper.emitted('salva')).toHaveLength(1)
     expect(wrapper.emitted('fechar')).toHaveLength(1)
     wrapper.unmount()
   })
 
-  it('mudar a descrição depois de ouvir bloqueia o Salvar até ouvir de novo', async () => {
+  it('Outras variações sorteia três novas; outra frase repete as mesmas sementes', async () => {
     const wrapper = montar_dom(CriarVoz)
     await flushPromises()
-    await desenhar_ouvir_variar()
+    await desenhar_gerar()
+    await clicar('[data-testid="btn-outra-variacao"]')
+    expect(api.previa_voz_desenhada.mock.calls.slice(3).every((c) => c[0].semente === undefined)).toBe(true)
+    expect(q('[data-testid="variacao-A"]')!.textContent).toContain('104')
+
+    await digitar('[data-testid="frase-voz"]', 'Boa noite, minha gente.')
+    await clicar('[data-testid="btn-ouvir"]')
+    const repetidas = api.previa_voz_desenhada.mock.calls.slice(6).map((c) => [c[0].semente, c[0].texto])
+    expect(repetidas).toEqual([[104, 'Boa noite, minha gente.'], [105, 'Boa noite, minha gente.'], [106, 'Boa noite, minha gente.']])
+    wrapper.unmount()
+  })
+
+  it('descrição já em inglês: não mostra o texto enviado ao modelo', async () => {
+    const wrapper = montar_dom(CriarVoz)
+    await flushPromises()
+    await digitar('[data-testid="nome-voz-desenhada"]', 'Bob')
+    await digitar('[data-testid="descricao-voz"]', 'old man, deep raspy voice')
+    await clicar('[data-testid="btn-ouvir"]')
+    expect(api.previa_voz_desenhada.mock.calls).toHaveLength(3)
+    expect(q('[data-testid="descricao-modelo"]')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('mudar a descrição depois de ouvir bloqueia o Salvar até gerar de novo', async () => {
+    const wrapper = montar_dom(CriarVoz)
+    await flushPromises()
+    await desenhar_gerar()
     await digitar('[data-testid="descricao-voz"]', 'voz masculina calma')
     expect(desabilitado('[data-testid="btn-salvar-desenhada"]')).toBe(true)
     wrapper.unmount()
@@ -117,6 +152,90 @@ describe('criar_voz · aba Desenhar', () => {
     expect(erro).toContain('O VoxCPM2 não está instalado.')
     expect(erro).toContain('Instale no painel Ferramentas.')
     expect(desabilitado('[data-testid="btn-salvar-desenhada"]')).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+// vozes-padrao · 4.11 · Na tela Sistema não há projeto aberto: o modal pede o modelo do Ollama que traduz.
+describe('criar_voz · modelo para traduzir', () => {
+  beforeEach(() => {
+    corpo_documento().innerHTML = ''
+    n = 0
+    api.previa_voz_desenhada.mockReset().mockImplementation(async (corpo: { semente?: number; descricao: string }) => {
+      n++
+      return { semente: corpo.semente ?? 100 + n, wav_base64: `W${n}`, descricao_modelo: descricao_modelo_de(corpo.descricao) }
+    })
+    api.listar_modelos_ollama.mockReset().mockResolvedValue([
+      { nome: 'gemma-local', tamanho_bytes: 1 },
+      { nome: 'llama-local', tamanho_bytes: 2 },
+    ])
+  })
+
+  it('Criar voz fora de um projeto: mostra o campo com o 1º modelo e a prévia envia esse modelo', async () => {
+    const wrapper = montar_dom(CriarVoz, {}, false)
+    await flushPromises()
+    expect(api.listar_modelos_ollama).toHaveBeenCalled()
+    expect(q('[data-testid="modelo-traducao"]')!.textContent).toContain('gemma-local')
+    expect(q('[data-testid="aviso-sem-ollama"]')).toBeNull()
+
+    await desenhar_gerar()
+    const chamadas = api.previa_voz_desenhada.mock.calls.map((c) => c[0])
+    expect(chamadas).toHaveLength(3)
+    expect(chamadas.every((c) => c.modelo === 'gemma-local')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('Criar voz dentro de um projeto: sem o campo, envia o modelo do projeto', async () => {
+    const wrapper = montar_dom(CriarVoz)
+    await flushPromises()
+    expect(q('[data-testid="modelo-traducao"]')).toBeNull()
+    expect(q('[data-testid="aviso-sem-ollama"]')).toBeNull()
+
+    await desenhar_gerar()
+    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === MODELO)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('escolher_modelo (tela Sistema): mostra o campo mesmo com projeto aberto, já com o modelo do projeto', async () => {
+    api.listar_modelos_ollama.mockReset().mockResolvedValue([
+      { nome: 'gemma-local', tamanho_bytes: 1 },
+      { nome: MODELO, tamanho_bytes: 2 },
+    ])
+    const wrapper = montar_dom(CriarVoz, { escolher_modelo: true })
+    await flushPromises()
+    expect(api.listar_modelos_ollama).toHaveBeenCalled()
+    expect(q('[data-testid="modelo-traducao"]')!.textContent).toContain(MODELO)
+
+    await desenhar_gerar()
+    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === MODELO)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('escolher_modelo com o modelo do projeto fora do Ollama: começa no 1º modelo instalado', async () => {
+    const wrapper = montar_dom(CriarVoz, { escolher_modelo: true })
+    await flushPromises()
+    expect(q('[data-testid="modelo-traducao"]')!.textContent).toContain('gemma-local')
+    wrapper.unmount()
+  })
+
+  it('Ollama sem modelos: o campo some, mostra o aviso e a prévia vai sem modelo', async () => {
+    api.listar_modelos_ollama.mockReset().mockResolvedValue([])
+    const wrapper = montar_dom(CriarVoz, {}, false)
+    await flushPromises()
+    expect(q('[data-testid="modelo-traducao"]')).toBeNull()
+    expect(q('[data-testid="aviso-sem-ollama"]')!.textContent).toContain('Sem Ollama: escreva a descrição em inglês.')
+
+    await desenhar_gerar()
+    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === undefined)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('Ollama fora do ar: mostra o aviso', async () => {
+    api.listar_modelos_ollama.mockReset().mockRejectedValue(new Error('ECONNREFUSED'))
+    const wrapper = montar_dom(CriarVoz, {}, false)
+    await flushPromises()
+    expect(q('[data-testid="modelo-traducao"]')).toBeNull()
+    expect(q('[data-testid="aviso-sem-ollama"]')).not.toBeNull()
     wrapper.unmount()
   })
 })
@@ -171,15 +290,17 @@ describe('criar_voz · aba Clonar', () => {
 describe('voz_config · botão Criar voz', () => {
   beforeEach(() => {
     corpo_documento().innerHTML = ''
-    api.previa_voz_desenhada.mockReset()
-      .mockResolvedValueOnce({ semente: 111, wav_base64: 'AAA' })
-      .mockResolvedValueOnce({ semente: 222, wav_base64: 'BBB' })
+    n = 0
+    api.previa_voz_desenhada.mockReset().mockImplementation(async (corpo: { semente?: number; descricao: string }) => {
+      n++
+      return { semente: corpo.semente ?? 100 + n, wav_base64: `W${n}`, descricao_modelo: descricao_modelo_de(corpo.descricao) }
+    })
     api.criar_voz_desenhada.mockReset().mockResolvedValue({ voz: { id: 'lia', voz_id: 'voxcpm/lia' } })
   })
 
   it('salvar no diálogo fecha e pede para o seletor recarregar o catálogo', async () => {
     const wrapper = montar_dom(VozConfig, {
-      modo: 'narrado', voz_narrador: 'kokoro/pf_dora', personagens: [], vozes: [{ id: 'kokoro/pf_dora', nome: 'Dora' }],
+      modo: 'narrado', voz_narrador: 'voxcpm/padrao-narrador_f', personagens: [], vozes: [{ id: 'voxcpm/padrao-narrador_f', nome: 'Narradora' }],
       salvar_modo: vi.fn(async () => {}), salvar_voz_narrador: vi.fn(async () => {}), salvar_voz_personagem: vi.fn(async () => {}),
     })
     await flushPromises()
@@ -187,9 +308,9 @@ describe('voz_config · botão Criar voz', () => {
     await clicar('[data-testid="btn-criar-voz"]')
     expect(q('[data-testid="modal-criar-voz"]')).not.toBeNull()
 
-    await desenhar_ouvir_variar()
+    await desenhar_gerar()
     await clicar('[data-testid="btn-salvar-desenhada"]')
-    expect(api.criar_voz_desenhada.mock.calls[0][0].semente).toBe(222)
+    expect(api.criar_voz_desenhada.mock.calls[0][0].semente).toBe(101)
     expect(wrapper.emitted('vozes-alteradas')).toHaveLength(1)
     expect(q('[data-testid="modal-criar-voz"]')).toBeNull()
     wrapper.unmount()
