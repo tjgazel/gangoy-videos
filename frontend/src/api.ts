@@ -711,7 +711,7 @@ export async function historico_jobs(
   return request(`/api/jobs/historico?pagina=${pagina}${filtro}`);
 }
 
-// Mesma forma da matriz de sugestões (backend/rotas/recursos.ts).
+// Mesma forma da matriz de sugestões (backend/sistema/rotas_recursos.ts).
 export interface ClassesSugestao {
   llm: 'nao_recomendado' | 'medio' | 'grande';
   imagem: 'baixa' | 'media' | 'alta';
@@ -1053,7 +1053,7 @@ export async function remover_campo_provedor(id: string, campo: string): Promise
 }
 
 // estudar-referencias · 4.1 · Referências estudadas localmente (contrato em referencias.ts; rotas em
-// backend/rotas/referencias.ts). Erros viram ErroApi (409 da ferramenta de download com a mensagem).
+// backend/referencias/rotas_referencias.ts). Erros viram ErroApi (409 da ferramenta de download com a mensagem).
 export type { Referencia, VideoReferencia };
 
 // GET /api/referencias → lista com os vídeos de cada referência.
@@ -1152,7 +1152,7 @@ export async function excluir_referencia(id: string): Promise<void> {
   await request<void>(`/api/referencias/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-// resumo-fiel-documento · 4.1 · Fatos do documento (rotas em backend/rotas/fatos.ts).
+// resumo-fiel-documento · 4.1 · Fatos do documento (rotas em backend/documento/rotas_fatos.ts).
 // GET/PUT/juntar devolvem { nivel, fatos, estimativa }; o nível é salvo por atualizar_projeto (nivel_resumo).
 export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado';
 

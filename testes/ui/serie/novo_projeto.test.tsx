@@ -1,0 +1,753 @@
+// frontend-react · 6.1 · Nova série: tela (wizard), passos Ideia e Técnica e cards de visual
+// (porte de testes/ui/novo_projeto.test.ts, passo_ideia.test.ts, passo_tecnica.test.ts e cards_visual.test.ts).
+import { useState } from 'react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({
+  criar_projeto: vi.fn(),
+  criar_personagem: vi.fn(),
+  gerar_enredo: vi.fn(),
+  enviar_documento: vi.fn(),
+  analisar_documento: vi.fn(),
+  listar_modelos_ollama: vi.fn(),
+  listar_loras: vi.fn(),
+  listar_visuais: vi.fn(),
+  instalar_modelo: vi.fn(),
+  instalar_pacote_movimento: vi.fn(),
+  ler_canal: vi.fn(),
+}))
+vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
+
+// Valores extras que os stubs dos passos entregam (documento e minutos), por teste.
+const extra = vi.hoisted(() => ({ ideia: {} as Record<string, unknown>, tecnica: {} as Record<string, unknown> }))
+
+// Passos trocados por stubs que já entregam valores válidos (cada passo tem teste próprio mais abaixo).
+vi.mock('@/componentes/serie/nova/passo_ideia', async () => {
+  const React = await import('react')
+  return {
+    PassoIdeia: (p: { valor: unknown; on_change: (v: unknown) => void; on_valido: (v: boolean) => void }) => {
+      React.useEffect(() => {
+        p.on_change({ titulo: 'Lenda', lore: 'Um mundo.', sementes: ['Ana', 'Beto'], documento: null, ...extra.ideia })
+        p.on_valido(true)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      return React.createElement('div', { 'data-testid': 'passo-ideia' },
+        React.createElement('button', {
+          'data-testid': 'remover-sementes',
+          onClick: () => p.on_change({ ...(p.valor as object), sementes: [] }),
+        }))
+    },
+  }
+})
+vi.mock('@/componentes/serie/nova/passo_tecnica', async () => {
+  const React = await import('react')
+  return {
+    PassoTecnica: (p: { modo_voz: string; on_change: (v: unknown) => void; on_modo_voz: (v: string) => void; on_valido: (v: boolean) => void }) => {
+      React.useEffect(() => {
+        p.on_change({ modelo: 'llama3:8b', resolucao: '1080p', estilo: 'aquarela', max_min_episodio: 5, visual: 'animacao_3d', ...extra.tecnica })
+        p.on_valido(true)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      return React.createElement('div', { 'data-testid': 'passo-tecnica' },
+        React.createElement('span', { 'data-testid': 'campo-vozes' }, p.modo_voz === 'personagens' ? 'Uma voz por personagem' : 'Um narrador'),
+        React.createElement('button', { 'data-testid': 'escolher-narrador', onClick: () => p.on_modo_voz('narrado') }))
+    },
+  }
+})
+
+import NovoProjeto from '@/telas/novo_projeto'
+import { CardsVisual } from '@/componentes/serie/cards_visual'
+import { estado_inicial_canais, useCanaisStore } from '@/stores/canais'
+import { reiniciar_fila, useFilaStore } from '@/stores/fila'
+import type { Ideia, Tecnica } from '@/componentes/serie/nova/tipos'
+
+type Usuario = ReturnType<typeof userEvent.setup>
+
+let erro_console: ReturnType<typeof vi.spyOn>
+beforeEach(() => {
+  erro_console = vi.spyOn(console, 'error').mockImplementation(() => {})
+  Object.values(api).forEach((f) => f.mockReset())
+  extra.ideia = {}
+  extra.tecnica = {}
+  useCanaisStore.setState(estado_inicial_canais)
+  reiniciar_fila()
+})
+afterEach(() => {
+  expect(erro_console).not.toHaveBeenCalled()
+  erro_console.mockRestore()
+})
+
+// Texto da tela sem vazar atributos (`title=`, `data-testid=`) para o conteúdo.
+function sem_vazamento() {
+  expect(document.body.textContent).not.toContain('title=')
+  expect(document.body.textContent).not.toContain('data-testid=')
+}
+
+// ---------------------------------------------------------------- tela (novo_projeto)
+
+function abrir(canal = 'c1') {
+  const router = createMemoryRouter(
+    [
+      { path: '/canais', element: <div data-testid="pagina-canais" /> },
+      { path: '/canais/:id/series', element: <div data-testid="pagina-series" /> },
+      { path: '/canais/:id/series/nova', element: <NovoProjeto /> },
+      { path: '/projetos/:id/roteiro', element: <div data-testid="pagina-roteiro" /> },
+    ],
+    { initialEntries: [`/canais/${canal}/series/nova`] },
+  )
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+async function preencher_e_criar(user: Usuario) {
+  await user.click(await screen.findByTestId('btn-continuar'))
+  await user.click(await screen.findByTestId('btn-criar'))
+}
+
+describe('novo_projeto (tela)', () => {
+  beforeEach(() => {
+    api.criar_projeto.mockResolvedValue({ id: 'p9' })
+    api.criar_personagem.mockResolvedValue({})
+    api.gerar_enredo.mockResolvedValue({ jobs: [{ id: 'j1', referencia: 'enredo:p9:final' }] })
+    api.ler_canal.mockImplementation(async (id: string) => {
+      if (id !== 'c1') throw Object.assign(new Error('Canal não encontrado.'), { status: 404 })
+      return { id: 'c1', nome: 'Gangoy Bíblia', referencias: [] }
+    })
+  })
+
+  it('mostra o nome do canal no topo do wizard e o Voltar leva às séries do canal', async () => {
+    abrir()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nova série em Gangoy Bíblia' })).toBeInTheDocument()
+    expect(api.ler_canal).toHaveBeenCalledWith('c1')
+    expect(screen.getByTestId('btn-voltar')).toHaveAttribute('href', '/canais/c1/series')
+    sem_vazamento()
+  })
+
+  it('canal inexistente: mensagem e link de volta para /canais, sem wizard', async () => {
+    abrir('nao-existe')
+    expect(await screen.findByTestId('canal-inexistente')).toHaveTextContent('Canal não encontrado')
+    expect(screen.getByTestId('link-canais')).toHaveAttribute('href', '/canais')
+    expect(screen.queryByTestId('wizard-novo-projeto')).not.toBeInTheDocument()
+    expect(api.criar_projeto).not.toHaveBeenCalled()
+  })
+
+  it('Wizard cria e abre o roteiro: projeto com canal_id da rota, sem num_cenas/duracao_cena_s, 2 sementes só com nome, enredo e navegação', async () => {
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
+
+    expect(api.criar_projeto).toHaveBeenCalledTimes(1)
+    const corpo = api.criar_projeto.mock.calls[0][0]
+    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', modelo: 'llama3:8b', resolucao: '1080p', estilo: 'aquarela', visual: 'animacao_3d' })
+    expect(corpo).not.toHaveProperty('num_cenas')
+    expect(corpo).not.toHaveProperty('duracao_cena_s')
+
+    expect(api.criar_personagem).toHaveBeenCalledTimes(2)
+    expect(api.criar_personagem).toHaveBeenNthCalledWith(1, 'p9', { nome: 'Ana' })
+    expect(api.criar_personagem).toHaveBeenNthCalledWith(2, 'p9', { nome: 'Beto' })
+    expect(api.gerar_enredo).toHaveBeenCalledWith('p9')
+    // ordem: projeto → personagens → enredo
+    expect(api.criar_projeto.mock.invocationCallOrder[0]).toBeLessThan(api.criar_personagem.mock.invocationCallOrder[0])
+    expect(api.criar_personagem.mock.invocationCallOrder[1]).toBeLessThan(api.gerar_enredo.mock.invocationCallOrder[0])
+  })
+
+  it('falha em gerar_enredo ainda navega ao roteiro', async () => {
+    api.gerar_enredo.mockRejectedValue(new Error('Ollama fora'))
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
+  })
+
+  it('falha numa semente ainda enfileira o enredo e navega', async () => {
+    api.criar_personagem.mockRejectedValueOnce(new Error('falhou'))
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
+    expect(api.gerar_enredo).toHaveBeenCalledWith('p9')
+  })
+
+  it('falha em criar_projeto mostra o erro e não navega', async () => {
+    api.criar_projeto.mockRejectedValue(new Error('Título duplicado'))
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    expect(await screen.findByTestId('alerta-erro')).toHaveTextContent('Título duplicado')
+    expect(api.gerar_enredo).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/canais/c1/series/nova')
+  })
+
+  it('Wizard com documento: 7 minutos, documento enviado antes do enredo e rota ao roteiro', async () => {
+    const arquivo = new File(['# História'], 'historia.md', { type: 'text/markdown' })
+    extra.ideia = { documento: arquivo }
+    extra.tecnica = { max_min_episodio: 7 }
+    api.enviar_documento.mockResolvedValue({ nome: 'historia.md', caracteres: 10 })
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
+
+    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ max_min_episodio: 7 })
+    expect(api.enviar_documento).toHaveBeenCalledWith('p9', arquivo)
+    expect(api.criar_projeto.mock.invocationCallOrder[0]).toBeLessThan(api.enviar_documento.mock.invocationCallOrder[0])
+    expect(api.enviar_documento.mock.invocationCallOrder[0]).toBeLessThan(api.gerar_enredo.mock.invocationCallOrder[0])
+  })
+
+  it('PDF com intervalo e modo', async () => {
+    const arquivo = new File(['%PDF'], 'livro.pdf', { type: 'application/pdf' })
+    extra.ideia = { documento: arquivo, pagina_inicio: '5', pagina_fim: '52', modo_documento: 'resumo', nivel_resumo: 'detalhado' }
+    api.enviar_documento.mockResolvedValue({ nome: 'livro.pdf', caracteres: 10 })
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
+
+    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ modo_documento: 'resumo', nivel_resumo: 'detalhado' })
+    expect(api.enviar_documento).toHaveBeenCalledWith('p9', arquivo, { pagina_inicio: '5', pagina_fim: '52' })
+  })
+
+  it('Padrão conforme o elenco: com semente "Uma voz por personagem"; sem semente "Um narrador"', async () => {
+    const user = userEvent.setup()
+    abrir()
+    await user.click(await screen.findByTestId('btn-continuar'))
+    expect(await screen.findByTestId('campo-vozes')).toHaveTextContent('Uma voz por personagem')
+
+    await user.click(screen.getByTestId('btn-passo-anterior'))
+    await user.click(screen.getByTestId('remover-sementes'))
+    await user.click(screen.getByTestId('btn-continuar'))
+    await waitFor(() => expect(screen.getByTestId('campo-vozes')).toHaveTextContent('Um narrador'))
+  })
+
+  it('Escolha do usuário prevalece: com semente, "Um narrador" vai como modo_voz narrado', async () => {
+    const user = userEvent.setup()
+    abrir()
+    await user.click(await screen.findByTestId('btn-continuar'))
+    await user.click(await screen.findByTestId('escolher-narrador'))
+    await user.click(screen.getByTestId('btn-criar'))
+    await waitFor(() => expect(api.criar_projeto).toHaveBeenCalled())
+    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ modo_voz: 'narrado' })
+  })
+
+  it('Documento recusado: mostra erro e sugestão e não gera enredo', async () => {
+    extra.ideia = { documento: new File(['x'], 'vazio.txt') }
+    api.enviar_documento.mockRejectedValue(
+      Object.assign(new Error('Documento sem texto.'), { status: 422, sugestao: 'Envie um arquivo com texto.' }),
+    )
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    const alerta = await screen.findByTestId('alerta-erro')
+    expect(alerta).toHaveTextContent('Documento sem texto.')
+    expect(alerta).toHaveTextContent('Envie um arquivo com texto.')
+    expect(api.criar_personagem).not.toHaveBeenCalled()
+    expect(api.gerar_enredo).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/canais/c1/series/nova')
+  })
+})
+
+// ---------------------------------------------------------------- passo Ideia
+
+const { PassoIdeia } = await vi.importActual<typeof import('@/componentes/serie/nova/passo_ideia')>(
+  '@/componentes/serie/nova/passo_ideia',
+)
+const { PassoTecnica } = await vi.importActual<typeof import('@/componentes/serie/nova/passo_tecnica')>(
+  '@/componentes/serie/nova/passo_tecnica',
+)
+
+const IDEIA_BASE: Ideia = {
+  titulo: '', lore: '', sementes: [], documento: null, pagina_inicio: '', pagina_fim: '',
+  modo_documento: 'resumo', nivel_resumo: 'equilibrado',
+}
+
+// Faz o papel do pai: guarda o valor e repassa ao passo; registra as mudanças e a validade.
+function renderizar_ideia(inicial: Partial<Ideia> = {}, minutos?: number) {
+  const mudancas: Ideia[] = []
+  const validos: boolean[] = []
+  function Pai() {
+    const [valor, set_valor] = useState<Ideia>({ ...IDEIA_BASE, ...inicial })
+    return (
+      <PassoIdeia
+        valor={valor}
+        minutos={minutos}
+        on_change={(v) => { mudancas.push(v); set_valor(v) }}
+        on_valido={(v) => validos.push(v)}
+      />
+    )
+  }
+  render(<Pai />)
+  return { mudancas, validos }
+}
+const ultimo = <T,>(l: T[]): T | undefined => l[l.length - 1]
+
+describe('passo_ideia', () => {
+  it('valido é false com título de 1 caractere e true com 2', async () => {
+    const user = userEvent.setup()
+    const { validos } = renderizar_ideia({ titulo: 'A' })
+    expect(ultimo(validos)).toBe(false)
+    await user.type(screen.getByLabelText(/^Título/), 'b')
+    expect(ultimo(validos)).toBe(true)
+  })
+
+  it('espaços nas pontas não contam para o título', () => {
+    expect(ultimo(renderizar_ideia({ titulo: ' A ' }).validos)).toBe(false)
+  })
+
+  it('a lore é um textarea com contador', () => {
+    renderizar_ideia({ lore: 'Era uma vez' })
+    const campo = screen.getByTestId('campo-lore')
+    expect(campo.querySelector('textarea')).not.toBeNull()
+    expect(campo).toHaveTextContent('11 / 2000')
+    sem_vazamento()
+  })
+
+  it('título vazio sem interação não mostra erro (só depois de sair do campo)', async () => {
+    const user = userEvent.setup()
+    renderizar_ideia({ titulo: '' })
+    expect(document.body.textContent).not.toContain('pelo menos 2 caracteres')
+    await user.click(screen.getByLabelText(/^Título/))
+    await user.tab()
+    expect(document.body.textContent).toContain('pelo menos 2 caracteres')
+  })
+
+  it('mostra erro inline quando o título é curto', () => {
+    renderizar_ideia({ titulo: 'A' })
+    expect(document.body.textContent).toContain('pelo menos 2 caracteres')
+  })
+
+  it('adicionar "Ana" duas vezes deixa uma só semente', async () => {
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_ideia()
+    const campo = screen.getByLabelText(/Personagens/)
+    await user.type(campo, 'Ana{Enter}')
+    await user.type(campo, ' ana {Enter}')
+    await user.type(campo, 'Ana{Enter}')
+    expect(ultimo(mudancas)?.sementes).toEqual(['Ana'])
+    expect(screen.getAllByTestId('semente')).toHaveLength(1)
+  })
+
+  it('remover a semente pelo chip', async () => {
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_ideia({ sementes: ['Ana', 'Beto'] })
+    await user.click(screen.getByRole('button', { name: 'Remover Ana' }))
+    expect(ultimo(mudancas)?.sementes).toEqual(['Beto'])
+  })
+
+  describe('documento por páginas', () => {
+    const rotulos = Array.from({ length: 60 }, (_, i) => String(i + 1))
+    const analise = {
+      nome: 'livro.pdf',
+      paginas: 60,
+      numeracao: 'rotulos' as const,
+      rotulos,
+      inicios: rotulos.map((r) => `Começo da página ${r}`),
+      tamanhos: rotulos.map((_, i) => 1000 + i),
+    }
+    const pdf = () => new File(['%PDF'], 'livro.pdf', { type: 'application/pdf' })
+    const ROTULO_DOC = 'Documento com a história (opcional)'
+
+    beforeEach(() => {
+      api.analisar_documento.mockResolvedValue(analise)
+    })
+
+    it('o campo de arquivo aceita só .txt, .md e .pdf', () => {
+      renderizar_ideia()
+      expect(screen.getByLabelText(ROTULO_DOC)).toHaveAttribute('accept', '.txt,.md,.pdf')
+    })
+
+    it('Modo do documento: Resumo fiel marcado com nível; Integral esconde o nível', async () => {
+      const user = userEvent.setup()
+      const { mudancas } = renderizar_ideia({ documento: new File(['# x'], 'h.md') })
+      const modo = await screen.findByTestId('seletor-modo-documento')
+      expect(modo).toHaveTextContent('Integral')
+      expect(modo).toHaveTextContent('Resumo fiel')
+      expect(modo).toHaveTextContent('Inspiração')
+      expect(screen.getByRole('radio', { name: /Resumo fiel/ })).toBeChecked()
+      const nivel = screen.getByTestId('seletor-nivel-resumo')
+      expect(nivel).toHaveTextContent('Essencial')
+      expect(nivel).toHaveTextContent('Detalhado')
+      expect(screen.getByRole('radio', { name: 'Equilibrado' })).toBeChecked()
+
+      await user.click(screen.getByRole('radio', { name: /Integral/ }))
+      expect(ultimo(mudancas)?.modo_documento).toBe('integral')
+      expect(screen.queryByTestId('seletor-nivel-resumo')).not.toBeInTheDocument()
+    })
+
+    it('Sem documento não há seletor de modo', () => {
+      renderizar_ideia()
+      expect(screen.queryByTestId('seletor-modo-documento')).not.toBeInTheDocument()
+    })
+
+    it('Campos só com PDF: enviar um PDF analisa e mostra páginas e total', async () => {
+      const user = userEvent.setup()
+      renderizar_ideia()
+      await user.upload(screen.getByLabelText(ROTULO_DOC), new File(['# x'], 'h.md', { type: 'text/markdown' }))
+      expect(await screen.findByTestId('seletor-modo-documento')).toBeInTheDocument()
+      expect(screen.queryByTestId('campo-pagina-inicio')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('previa-total')).not.toBeInTheDocument()
+      expect(api.analisar_documento).not.toHaveBeenCalled()
+
+      const arquivo = pdf()
+      await user.upload(screen.getByLabelText(ROTULO_DOC), arquivo)
+      expect(await screen.findByTestId('previa-total')).toHaveTextContent('60 páginas · numeração do PDF')
+      expect(api.analisar_documento).toHaveBeenCalledWith(arquivo)
+      expect(screen.getByTestId('campo-pagina-inicio')).toBeInTheDocument()
+      expect(screen.getByTestId('campo-pagina-fim')).toBeInTheDocument()
+    })
+
+    it('Prévia do intervalo', async () => {
+      const user = userEvent.setup()
+      renderizar_ideia({ documento: pdf() }, 5)
+      await screen.findByTestId('previa-total')
+      await user.type(screen.getByLabelText('Da página'), '5')
+      await user.type(screen.getByLabelText('Até a página'), '8')
+      const soma = analise.tamanhos.slice(4, 8).reduce((a, b) => a + b, 0) + 2 * 3
+      const previa = await screen.findByTestId('previa-intervalo')
+      expect(previa).toHaveTextContent('Começo da página 5')
+      expect(previa).toHaveTextContent('Começo da página 8')
+      expect(previa).toHaveTextContent(String(soma))
+      expect(previa).toHaveTextContent(`${Math.ceil(soma / (5 * 600))} episódio`)
+      expect(document.body.textContent).toContain('Numeração do PDF')
+    })
+
+    it('Intervalo inválido no wizard', async () => {
+      const user = userEvent.setup()
+      const { validos } = renderizar_ideia({ titulo: 'Lenda', documento: pdf() })
+      await screen.findByTestId('previa-total')
+      await user.type(screen.getByLabelText('Da página'), '10')
+      await user.type(screen.getByLabelText('Até a página'), '3')
+      expect(screen.getByTestId('campo-pagina-fim').textContent).toMatch(/depois|antes|existe/)
+      expect(screen.queryByTestId('previa-intervalo')).not.toBeInTheDocument()
+      expect(ultimo(validos)).toBe(false)
+
+      await user.clear(screen.getByLabelText('Até a página'))
+      await user.type(screen.getByLabelText('Até a página'), '99')
+      expect(screen.getByTestId('campo-pagina-fim')).toHaveTextContent('não existe')
+      expect(ultimo(validos)).toBe(false)
+
+      await user.clear(screen.getByLabelText('Até a página'))
+      await user.type(screen.getByLabelText('Até a página'), '12')
+      expect(ultimo(validos)).toBe(true)
+    })
+
+    it('falha na análise do PDF mostra o erro', async () => {
+      api.analisar_documento.mockRejectedValue(new Error('PDF ilegível.'))
+      renderizar_ideia({ documento: pdf() })
+      expect(await screen.findByText('PDF ilegível.')).toBeInTheDocument()
+    })
+  })
+})
+
+// ---------------------------------------------------------------- passo Técnica
+
+const TECNICA_BASE: Tecnica = {
+  modelo: '', resolucao: '720p', estilo: null, modo_video: 'ken_burns', modelo_movimento: 'ltx',
+  max_min_episodio: 5, visual: 'desenho_2d',
+}
+
+const VISUAIS = [
+  { id: 'desenho_2d', nome: 'Desenho animado 2D' },
+  { id: 'animacao_3d', nome: 'Animação 3D' },
+  { id: 'realista', nome: 'Realista' },
+  { id: 'livro_ilustrado', nome: 'Livro ilustrado' },
+].map((v) => ({
+  ...v, descricao: `Descrição ${v.nome}`, checkpoint: 'x', lora: null, modo_video: 'ken_burns',
+  modelo_movimento: null, faltando: [], tamanho_faltando: 0,
+}))
+
+function renderizar_tecnica(inicial: Partial<Tecnica> = {}) {
+  const mudancas: Tecnica[] = []
+  const validos: boolean[] = []
+  const vozes: string[] = []
+  function Pai() {
+    const [valor, set_valor] = useState<Tecnica>({ ...TECNICA_BASE, ...inicial })
+    return (
+      <PassoTecnica
+        valor={valor}
+        modo_voz="narrado"
+        on_change={(v) => { mudancas.push(v); set_valor(v) }}
+        on_modo_voz={(v) => vozes.push(v)}
+        on_valido={(v) => validos.push(v)}
+      />
+    )
+  }
+  render(<Pai />)
+  return { mudancas, validos, vozes }
+}
+
+async function abrir_avancado(user: Usuario) {
+  await user.click(await screen.findByRole('button', { name: 'Avançado' }))
+}
+async function escolher(user: Usuario, campo: string | RegExp, opcao: string | RegExp) {
+  await user.click(screen.getByRole('combobox', { name: campo }))
+  await user.click(await screen.findByRole('option', { name: opcao }))
+}
+
+describe('passo_tecnica', () => {
+  beforeEach(() => {
+    api.listar_loras.mockResolvedValue(['aquarela', 'noir'])
+    api.listar_visuais.mockResolvedValue(VISUAIS)
+  })
+
+  it('com 2 modelos lista os 2 e valido só fica true depois de escolher um', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([
+      { nome: 'llama3:8b', tamanho_bytes: 4_700_000_000 },
+      { nome: 'qwen3:4b', tamanho_bytes: null },
+    ])
+    const user = userEvent.setup()
+    const { mudancas, validos } = renderizar_tecnica()
+    await user.click(await screen.findByRole('combobox', { name: /Modelo Ollama/ }))
+    const opcoes = (await screen.findAllByRole('option')).map((o) => o.textContent)
+    expect(opcoes).toEqual(['llama3:8b (4,7 GB)', 'qwen3:4b'])
+    expect(ultimo(validos)).toBe(false)
+
+    await user.click(screen.getByRole('option', { name: 'llama3:8b (4,7 GB)' }))
+    expect(ultimo(mudancas)?.modelo).toBe('llama3:8b')
+    await waitFor(() => expect(ultimo(validos)).toBe(true))
+    sem_vazamento()
+  })
+
+  it('com ErroApi 503 mostra a sugestão e "Tentar de novo" chama a API outra vez', async () => {
+    const { ErroApi } = await import('@/api')
+    api.listar_modelos_ollama.mockRejectedValueOnce(
+      new ErroApi('Ollama não respondeu', undefined, 'Abra o Ollama e tente de novo.'),
+    )
+    const user = userEvent.setup()
+    const { validos } = renderizar_tecnica()
+    expect(await screen.findByText('Abra o Ollama e tente de novo.')).toBeInTheDocument()
+    expect(screen.getByTestId('modelos-erro')).toBeInTheDocument()
+    expect(ultimo(validos)).toBe(false)
+    // O resto do passo continua disponível.
+    expect(screen.getByRole('combobox', { name: 'Resolução' })).toBeInTheDocument()
+
+    api.listar_modelos_ollama.mockResolvedValueOnce([{ nome: 'llama3:8b', tamanho_bytes: null }])
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('combobox', { name: /Modelo Ollama/ })).toBeInTheDocument()
+    expect(api.listar_modelos_ollama).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText('Abra o Ollama e tente de novo.')).not.toBeInTheDocument()
+  })
+
+  it('modelo vazio sem interação não mostra "Escolha um modelo." (só depois de sair do campo)', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
+    const user = userEvent.setup()
+    renderizar_tecnica()
+    const campo = await screen.findByRole('combobox', { name: /Modelo Ollama/ })
+    expect(document.body.textContent).not.toContain('Escolha um modelo.')
+    await act(async () => { campo.focus() })
+    await user.tab()
+    expect(document.body.textContent).toContain('Escolha um modelo.')
+  })
+
+  it('a resolução padrão é 720p', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_tecnica({ resolucao: '' as unknown as '720p' })
+    await screen.findByTestId('sem-modelos')
+    expect(ultimo(mudancas)?.resolucao).toBe('720p')
+    await user.click(screen.getByRole('combobox', { name: 'Resolução' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['720p', '1080p'])
+  })
+
+  it('o estilo tem "Sem estilo" (null) e as LoRAs', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_tecnica()
+    await abrir_avancado(user)
+    await user.click(await screen.findByRole('combobox', { name: 'Estilo' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Sem estilo', 'aquarela', 'noir'])
+    await user.click(screen.getByRole('option', { name: 'aquarela' }))
+    expect(ultimo(mudancas)?.estilo).toBe('aquarela')
+  })
+
+  it('o modo de vídeo tem Ken Burns, LTX-Video (leve) e Wan 2.2 5B (qualidade), com Ken Burns por padrão', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const user = userEvent.setup()
+    renderizar_tecnica()
+    await abrir_avancado(user)
+    const campo = await screen.findByRole('combobox', { name: 'Modo de vídeo' })
+    expect(campo).toHaveTextContent('Ken Burns')
+    await user.click(campo)
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
+      'Ken Burns', 'LTX-Video (leve)', 'Wan 2.2 5B (qualidade)',
+    ])
+  })
+
+  it('escolher Wan 2.2 5B (qualidade) emite modo_video movimento e modelo_movimento wan', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_tecnica()
+    await abrir_avancado(user)
+    await escolher(user, 'Modo de vídeo', 'Wan 2.2 5B (qualidade)')
+    expect(ultimo(mudancas)).toMatchObject({ modo_video: 'movimento', modelo_movimento: 'wan' })
+  })
+
+  it('escolher LTX-Video (leve) emite movimento/ltx; Ken Burns volta a ken_burns', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_tecnica()
+    await abrir_avancado(user)
+    await escolher(user, 'Modo de vídeo', 'LTX-Video (leve)')
+    expect(ultimo(mudancas)).toMatchObject({ modo_video: 'movimento', modelo_movimento: 'ltx' })
+    await escolher(user, 'Modo de vídeo', 'Ken Burns')
+    expect(ultimo(mudancas)?.modo_video).toBe('ken_burns')
+  })
+
+  it('os cards de visual aparecem à vista e o modo de vídeo só ao abrir "Avançado"', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const user = userEvent.setup()
+    renderizar_tecnica()
+    expect(await screen.findByTestId('card-visual-animacao_3d')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Modo de vídeo' })).not.toBeInTheDocument()
+    await abrir_avancado(user)
+    expect(await screen.findByRole('combobox', { name: 'Modo de vídeo' })).toBeInTheDocument()
+  })
+
+  it('escolher "Animação 3D" emite visual animacao_3d', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_tecnica()
+    await user.click(await screen.findByTestId('card-visual-animacao_3d'))
+    expect(ultimo(mudancas)?.visual).toBe('animacao_3d')
+  })
+
+  it('mudar o modo de vídeo ou o estilo em "Avançado" grava visual personalizado', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const user = userEvent.setup()
+    const { mudancas } = renderizar_tecnica()
+    await abrir_avancado(user)
+    await escolher(user, 'Modo de vídeo', 'Wan 2.2 5B (qualidade)')
+    expect(ultimo(mudancas)).toMatchObject({ visual: 'personalizado', modelo_movimento: 'wan' })
+    await escolher(user, 'Estilo', 'noir')
+    expect(ultimo(mudancas)).toMatchObject({ visual: 'personalizado', estilo: 'noir' })
+  })
+
+  it('sem nenhum modelo instalado mostra o aviso e valido é false', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    const { validos } = renderizar_tecnica()
+    expect(await screen.findByTestId('sem-modelos')).toHaveTextContent('Nenhum modelo')
+    expect(ultimo(validos)).toBe(false)
+  })
+
+  it('Vozes: escolher "Um narrador" avisa o pai; minutos começam em 5 e fora de 3..10 invalida', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
+    const user = userEvent.setup()
+    const { vozes, validos } = renderizar_tecnica({ modelo: 'llama3:8b' })
+    const minutos = await screen.findByLabelText('Minutos por episódio')
+    expect(minutos).toHaveValue(5)
+    await waitFor(() => expect(ultimo(validos)).toBe(true))
+    await escolher(user, 'Vozes', 'Uma voz por personagem')
+    expect(ultimo(vozes)).toBe('personagens')
+    await user.clear(minutos)
+    await user.type(minutos, '11')
+    expect(screen.getByText('Informe um número inteiro de 3 a 10.')).toBeInTheDocument()
+    expect(ultimo(validos)).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------- cards de visual
+
+function visual(id: string, nome: string, faltando: { id: string; nome: string; tamanho_bytes: number }[] = []) {
+  return {
+    id, nome, descricao: `Descrição ${nome}`, checkpoint: 'x', lora: null, modo_video: 'ken_burns', modelo_movimento: null,
+    faltando, tamanho_faltando: faltando.reduce((s, f) => s + f.tamanho_bytes, 0),
+  }
+}
+const lista_visuais = () => [
+  visual('desenho_2d', 'Desenho animado 2D'),
+  visual('animacao_3d', 'Animação 3D'),
+  { ...visual('realista', 'Realista', [{ id: 'realvisxl_v5', nome: 'RealVisXL', tamanho_bytes: 6979321856 }]), checkpoint: 'realvisxl_v5' },
+  visual('livro_ilustrado', 'Livro ilustrado'),
+]
+
+async function montar_cards(valor: string | null) {
+  api.listar_visuais.mockResolvedValue(lista_visuais())
+  const on_escolher = vi.fn()
+  render(<CardsVisual valor={valor} on_escolher={on_escolher} />)
+  await screen.findByTestId('card-visual-realista')
+  return { on_escolher }
+}
+
+describe('cards_visual', () => {
+  beforeEach(() => {
+    api.instalar_modelo.mockResolvedValue({ estado: 'baixando' })
+  })
+
+  it('mostra os quatro cards com nome e descrição', async () => {
+    await montar_cards('desenho_2d')
+    for (const id of ['desenho_2d', 'animacao_3d', 'realista', 'livro_ilustrado']) {
+      expect(screen.getByTestId(`card-visual-${id}`)).toBeInTheDocument()
+    }
+    expect(document.body.textContent).toContain('Animação 3D')
+    expect(document.body.textContent).toContain('Descrição Realista')
+    sem_vazamento()
+  })
+
+  it('destaca só o escolhido', async () => {
+    await montar_cards('animacao_3d')
+    expect(screen.getByTestId('card-visual-animacao_3d')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('card-visual-desenho_2d')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('personalizado não destaca nenhum e mostra o aviso', async () => {
+    await montar_cards('personalizado')
+    expect(document.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0)
+    expect(document.body.textContent).toContain('Visual personalizado (ajustado em Avançado)')
+  })
+
+  it('clicar chama on_escolher com o id', async () => {
+    const user = userEvent.setup()
+    const { on_escolher } = await montar_cards(null)
+    await user.click(screen.getByTestId('card-visual-livro_ilustrado'))
+    expect(on_escolher).toHaveBeenCalledWith('livro_ilustrado')
+  })
+
+  it('Realista com modelo faltando mostra o tamanho e baixa pelo botão (sem escolher o card)', async () => {
+    const user = userEvent.setup()
+    const { on_escolher } = await montar_cards('desenho_2d')
+    expect(document.body.textContent).toContain('Precisa baixar 6,5 GB')
+    await user.click(screen.getByRole('button', { name: 'Baixar agora' }))
+    expect(api.instalar_modelo).toHaveBeenCalledWith('realvisxl_v5')
+    // O download segue em segundo plano: a lista só recarrega quando o SSE avisa o fim.
+    expect(api.listar_visuais).toHaveBeenCalledTimes(1)
+    expect(on_escolher).not.toHaveBeenCalled()
+  })
+
+  it('mostra o progresso do SSE e recarrega a lista ao concluir', async () => {
+    const user = userEvent.setup()
+    await montar_cards('realista')
+    await user.click(within_card('realista', 'Baixar agora'))
+    act(() => {
+      useFilaStore.setState({
+        progresso_modelos: { realvisxl_v5: { id: 'realvisxl_v5', fase: 'baixando', bytes: 3489660928, total: 6979321856 } },
+      })
+    })
+    await waitFor(() => expect(screen.getByTestId('card-visual-realista')).toHaveTextContent('50%'))
+    expect(api.listar_visuais).toHaveBeenCalledTimes(1)
+    act(() => {
+      useFilaStore.setState({
+        progresso_modelos: { realvisxl_v5: { id: 'realvisxl_v5', fase: 'concluido', bytes: 6979321856, total: 6979321856 } },
+      })
+    })
+    await waitFor(() => expect(api.listar_visuais).toHaveBeenCalledTimes(2))
+  })
+
+  it('falha no download mostra o erro no card', async () => {
+    api.instalar_modelo.mockRejectedValue(new Error('Sem espaço em disco.'))
+    const user = userEvent.setup()
+    await montar_cards('realista')
+    await user.click(within_card('realista', 'Baixar agora'))
+    expect(await screen.findByText('Sem espaço em disco.')).toBeInTheDocument()
+  })
+})
+
+function within_card(id: string, botao: string): HTMLElement {
+  const card = screen.getByTestId(`card-visual-${id}`)
+  const b = Array.from(card.querySelectorAll('button')).find((x) => x.textContent?.includes(botao))
+  if (!b) throw new Error(`Botão "${botao}" não encontrado no card ${id}`)
+  return b
+}
+

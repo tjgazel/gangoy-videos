@@ -4,7 +4,7 @@
 // depois as criadas pelo usuário, por nome. Com gênero, a lista mostra só as vozes dele, mais a
 // selecionada de outro gênero (no fim), para o campo não ficar vazio.
 import { PREFIXO_ID_PADRAO, VOZES_PADRAO, e_voz_padrao } from '@compartilhado/contratos/vozes_padrao'
-import type { FaixaEtaria, Voz, VozCatalogo } from '../../api'
+import type { FaixaEtaria, Voz, VozCatalogo } from '@/api'
 
 export type GeneroSeletor = 'feminino' | 'masculino' | null | undefined
 

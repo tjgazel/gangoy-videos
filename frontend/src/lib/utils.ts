@@ -1,9 +1,7 @@
-// Utilitário do shadcn-vue (estudio-base, D2): junta classes condicionais (clsx)
-// e resolve conflitos entre utilitários do Tailwind (tailwind-merge).
-import type { ClassValue } from 'clsx'
-import { clsx } from 'clsx'
+import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
-export function cn(...inputs: ClassValue[]): string {
+/** Junta classes condicionais e resolve conflitos do Tailwind (padrão do shadcn/ui). */
+export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }

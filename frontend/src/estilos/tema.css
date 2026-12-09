@@ -1,0 +1,148 @@
+/*
+ * Tema do renderer React (change frontend-react, D1/D4): Tailwind v4 completo + variáveis
+ * do shadcn.
+ *
+ * Entra o `@import "tailwindcss"` inteiro (com o
+ * preflight) e o reset/base vale para o documento todo.
+ * `source("../")` restringe a varredura automática a frontend/src (o caminho é relativo
+ * a este arquivo; sem ele a base seria o cwd, a raiz do repositório).
+ *
+ * As variáveis ficam em `:root` (escuro, padrão) e `:root.claro` (claro, com a classe no
+ * `<html>`). `dark:` vale quando o `<html>` NÃO tem a classe `claro`.
+ */
+@import "tailwindcss" source("../");
+
+@custom-variant dark (&:where(:root:not(.claro), :root:not(.claro) *));
+
+/* Escuro (padrão): fundo quase preto neutro, superfícies em 2 níveis, acento violeta
+ * único (#7C5CFF ≈ oklch(0.60 0.22 286)) e texto em 3 níveis (foreground, muted, sutil). */
+:root {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.185 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.6 0.22 286);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.24 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --sutil: oklch(0.52 0 0);
+  --accent: oklch(0.26 0.03 286);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.64 0.21 25);
+  --sucesso: oklch(0.72 0.17 155);
+  --info: oklch(0.72 0.13 230);
+  --aviso: oklch(0.8 0.16 80);
+  --progresso: oklch(0.8 0.13 205);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.6 0.22 286 / 60%);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.165 0 0);
+  --sidebar-foreground: oklch(0.97 0 0);
+  --sidebar-primary: oklch(0.6 0.22 286);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.23 0 0);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.6 0.22 286 / 60%);
+}
+
+/* Claro: mesma estrutura, fundo branco, superfícies cinza muito leve, mesmo acento. */
+:root.claro {
+  --background: oklch(0.99 0 0);
+  --foreground: oklch(0.16 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0 0);
+  --primary: oklch(0.56 0.23 286);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.2 0 0);
+  --muted: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --sutil: oklch(0.6 0 0);
+  --accent: oklch(0.95 0.02 286);
+  --accent-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.58 0.22 27);
+  --sucesso: oklch(0.55 0.16 155);
+  --info: oklch(0.55 0.15 240);
+  --aviso: oklch(0.62 0.16 65);
+  --progresso: oklch(0.6 0.12 210);
+  --border: oklch(0.91 0 0);
+  --input: oklch(0.89 0 0);
+  --ring: oklch(0.56 0.23 286 / 50%);
+  --sidebar: oklch(0.975 0 0);
+  --sidebar-foreground: oklch(0.16 0 0);
+  --sidebar-primary: oklch(0.56 0.23 286);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.94 0 0);
+  --sidebar-accent-foreground: oklch(0.2 0 0);
+  --sidebar-border: oklch(0.91 0 0);
+  --sidebar-ring: oklch(0.56 0.23 286 / 50%);
+}
+
+/* Liga as variáveis aos utilitários (bg-background, text-muted-foreground, rounded-lg…). */
+@theme {
+  /* Fontes locais (importadas em main.tsx). */
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-sutil: var(--sutil);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-sucesso: var(--sucesso);
+  --color-info: var(--info);
+  --color-aviso: var(--aviso);
+  --color-progresso: var(--progresso);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+/* Base global (o preflight já zera margens, links, listas, botões e formulários). */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+}

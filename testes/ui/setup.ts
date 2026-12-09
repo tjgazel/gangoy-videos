@@ -1,16 +1,21 @@
-// Preparação do ambiente happy-dom para os testes de componente: o Vuetify
-// usa ResizeObserver e matchMedia, que o happy-dom não fornece por completo.
-class ResizeObserverFalso {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach } from 'vitest'
 
-// O tsconfig.node não tem a lib DOM, então o global é tratado como objeto solto.
+// Sem `globals: true` o RTL não registra o cleanup sozinho; desmonta após cada teste.
+afterEach(() => {
+  cleanup()
+})
+
+// Polyfills que o Radix (Select, Tooltip, Sidebar, Dialog) precisa no happy-dom.
 const alvo = globalThis as unknown as Record<string, unknown>
 
 if (typeof alvo.ResizeObserver === 'undefined') {
-  alvo.ResizeObserver = ResizeObserverFalso
+  alvo.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
 }
 
 if (typeof alvo.matchMedia !== 'function') {
@@ -26,15 +31,13 @@ if (typeof alvo.matchMedia !== 'function') {
   })
 }
 
-// O v-dialog/v-overlay lê visualViewport (ausente no happy-dom).
-if (typeof alvo.visualViewport === 'undefined') {
-  alvo.visualViewport = {
-    width: 1024,
-    height: 768,
-    scale: 1,
-    offsetLeft: 0,
-    offsetTop: 0,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }
+// O tsconfig.node (que inclui este arquivo) não tem a lib DOM: acesso por globalThis.
+const el = (alvo.Element as { prototype: Record<string, unknown> }).prototype
+if (typeof el.hasPointerCapture !== 'function') el.hasPointerCapture = () => false
+if (typeof el.setPointerCapture !== 'function') el.setPointerCapture = () => {}
+if (typeof el.releasePointerCapture !== 'function') el.releasePointerCapture = () => {}
+if (typeof el.scrollIntoView !== 'function') el.scrollIntoView = () => {}
+
+if (typeof alvo.PointerEvent === 'undefined') {
+  alvo.PointerEvent = class extends (alvo.MouseEvent as new (t: string) => object) {}
 }

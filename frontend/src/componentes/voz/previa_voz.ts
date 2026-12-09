@@ -1,6 +1,6 @@
 // voz-provedores · 2.3 · Prévia de voz (design D4): cache por voz + texto e um único áudio
 // (tocar uma prévia pausa a anterior).
-import { previa_voz } from '../../api'
+import { previa_voz } from '@/api'
 import { normalizar_id_voz } from './ordem_vozes'
 
 const cache = new Map<string, string>()
