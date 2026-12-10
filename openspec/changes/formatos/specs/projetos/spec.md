@@ -36,5 +36,5 @@ O PUT do projeto SHALL aceitar `formato` (dados completos, validados pela regra 
 ## REMOVED Requirements
 
 ### Requirement: Máximo de minutos por episódio
-**Reason**: A duração do episódio passa a ser `formato.dados.forma.duracao_min` da cópia do formato na série; `max_min_episodio` sai do contrato e do banco, sem compatibilidade.
-**Migration**: Envie `formato_id` na criação e edite a duração pelo `formato` no PUT; a regra de `num_cenas` sem teto continua no requisito "Total de cenas sem teto". O banco de teste é recriado.
+**Reason**: A duração do episódio passa a ser `formato.dados.forma.duracao_min` da cópia do formato na série; `max_min_episodio` sai do contrato e do banco.
+**Migration**: Envie `formato_id` na criação e edite a duração pelo `formato` no PUT; a regra de `num_cenas` sem teto continua no requisito "Total de cenas sem teto". No banco em uso, a migração `003_formatos.sql` dá a cada série a cópia do pronto Ficção com personagens, com `duracao_min` igual ao `max_min_episodio` antigo (spec `esquema-banco`).

@@ -54,11 +54,15 @@ Os `dados` do formato SHALL ser validados de forma estrita, sem campos desconhec
 - **THEN** `forma.ppm` passa a ter origem `voce`, e `forma.duracao_min` continua `medido`
 
 ### Requirement: Formato a partir de referências
-`POST /api/formatos/gerar` SHALL receber de 1 a 3 ids de referência com ficha (canal com ficha do canal ou vídeo com ficha), enfileirar o job `gerar_formato` e responder 202. Referência sem ficha, inexistente ou fora de 1 a 3 SHALL dar 400 sem criar job. O formato SHALL ser gravado com `origem` `referencias` e os ids em `referencias_ids`.
+`POST /api/formatos/gerar` SHALL receber de 1 a 3 ids de referência da Biblioteca com ficha (canal com ficha do canal ou vídeo com ficha, cadastrada à mão ou pelo Radar), enfileirar o job `gerar_formato` e responder 202. Referência sem ficha, inexistente ou fora de 1 a 3 SHALL dar 400 sem criar job. O formato SHALL ser gravado com `origem` `referencias` e os ids em `referencias_ids`.
 
 #### Scenario: Referência sem ficha (teste automatizado)
 - **WHEN** o pedido traz um canal ainda sem ficha do canal, ou 4 referências
 - **THEN** a resposta é 400 com mensagem em pt-BR, e nenhum job é criado
+
+#### Scenario: Referência estudada pelo Radar (teste automatizado)
+- **WHEN** o pedido traz uma referência com ficha do canal criada a partir de um candidato do Radar
+- **THEN** a resposta é 202 e o job `gerar_formato` é enfileirado
 
 ### Requirement: Medidas das referências sem IA
 O job SHALL calcular sem IA, com origem `medido`: `ppm` = média das palavras por minuto das fichas, `duracao_min` = média das durações arredondada e limitada a 3-10, e `promessa_s` = média do tempo da primeira virada das fichas de vídeo, limitada a 5-60. Os demais campos SHALL vir do Ollama, com origem `ia`.
@@ -82,11 +86,15 @@ Apagar um formato da biblioteca SHALL manter intactas as séries que o copiaram,
 - **THEN** a série continua com os mesmos `formato.dados`, e `formato_origem_id` fica nulo
 
 ### Requirement: Tela Formatos
-A tela Formatos (`/formatos`) SHALL listar os prontos e os da biblioteca e ter "Novo" com três caminhos: duplicar um pronto, gerar de referências (seletor de 1 a 3 referências com ficha) e do zero (com os valores de Ficção). O editor SHALL ter as seções Forma, Corpo, Falas, Tom e lições e Estilo de cena (com o selo "usado a partir da tipos-de-cena"), com o selo de origem em cada campo. Apagar SHALL pedir confirmação dizendo que as séries não mudam.
+A tela Formatos (`/formatos`) SHALL listar os prontos e os da biblioteca e ter "Novo" com três caminhos: duplicar um pronto, gerar de referências (seletor de 1 a 3 com ficha, ou o link para a Biblioteca se não houver) e do zero (com os valores de Ficção). O editor SHALL ter as seções Forma, Corpo, Falas, Tom e lições e Estilo de cena (com o selo "usado a partir da tipos-de-cena"), com o selo de origem em cada campo. Apagar SHALL pedir confirmação dizendo que as séries não mudam.
 
 #### Scenario: Novo do zero (teste automatizado)
 - **WHEN** o usuário escolhe "Novo" › "Do zero"
 - **THEN** o editor abre com os valores de Ficção, e salvar cria um formato com `origem` `zero` e os campos com origem `voce`
+
+#### Scenario: Sem referência com ficha (teste automatizado)
+- **WHEN** o usuário escolhe "Novo" › "De referências" e nenhuma referência tem ficha
+- **THEN** o diálogo mostra o aviso com o link para `/descobrir/biblioteca`, e "Gerar" fica desabilitado
 
 #### Scenario: Pronto sem edição na tela (teste automatizado)
 - **WHEN** o usuário abre um pronto

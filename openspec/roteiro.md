@@ -15,7 +15,7 @@ Exceção só por dependência real (o treinador precisa de vídeos publicados).
 | 3 | kits-e-motores | feito | Kits de modelos, Z-Image Turbo, Wan 2.2 14B, ACE-Step, MMAudio, um ComfyUI por placa |
 | 4 | descobrir-canais | feito | Entrada: nicho/tema → canais de referência encontrados e avaliados → estudo de referências |
 | 5 | modelo-padrao | feito | Um modelo do Ollama só, com visão, escolhido na tela Sistema e usado por todos os jobs de IA; sai a escolha por projeto e as regras de fallback espalhadas, para o Ollama não trocar de modelo na GPU |
-| 6 | **formatos** | **planejada, próxima** (ajustar: delta de esquema-banco conta as tabelas do radar; deltas de telas-projeto e painel-projeto sem o modelo do Ollama, depois da modelo-padrao) | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
+| 6 | **formatos** | **planejada, próxima (ajustada ao app em 10/12/2026)** | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
 | 7 | pacote-publicacao | a planejar | Título, promessa e capa definidos antes do roteiro; descrição, tags |
 | 8 | referencias-visuais | a planejar | Personagens e cenários com imagem de referência aprovada; cena gerada consultando as referências |
 | 9 | tipos-de-cena | planejada (ajustar; delta de painel-projeto sem o modelo do Ollama, depois da modelo-padrao) | Gráficos, imagem animada e vídeo IA por cena; música e efeitos. Ajustar ao formato e às referências visuais |

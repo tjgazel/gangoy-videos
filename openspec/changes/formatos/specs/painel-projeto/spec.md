@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Aba Configurações
-A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, o visual (cards), o modo de voz, a voz do narrador (`seletor_voz`) e a seção Formato. Em "Avançado", recolhido: o modelo do Ollama, o modo de vídeo ("Ken Burns" ou "Wan 2.2 14B") e, com o Wan 2.2 14B, a opção "Usar Ken Burns se faltar memória de vídeo". O documento e as páginas SHALL aparecer só para leitura. Uma ideia diferente SHALL pedir confirmação de que o plano e as cenas serão gerados de novo e, confirmada, gerar o enredo.
+A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, o visual (cards), o modo de voz, a voz do narrador (`seletor_voz`) e a seção Formato. Em "Avançado", recolhido: o modo de vídeo ("Ken Burns" ou "Wan 2.2 14B") e, com o Wan 2.2 14B, a opção "Usar Ken Burns se faltar memória de vídeo". A aba SHALL NOT ter campo de modelo do Ollama. O documento e as páginas SHALL aparecer só para leitura. Uma ideia diferente SHALL pedir confirmação de que o plano e as cenas serão gerados de novo e, confirmada, gerar o enredo.
 
 #### Scenario: Salvar o modo de vídeo (teste automatizado)
 - **WHEN** o usuário abre "Avançado", troca o modo de vídeo para "Wan 2.2 14B" e salva
@@ -13,7 +13,7 @@ A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, 
 
 #### Scenario: Avançado recolhido (teste automatizado)
 - **WHEN** o usuário abre a aba
-- **THEN** vê os cards de visual e a seção Formato e não vê os campos de modelo do Ollama e modo de vídeo até abrir "Avançado"
+- **THEN** vê os cards de visual e a seção Formato e não vê o modo de vídeo até abrir "Avançado"; aberto o "Avançado", não há campo de modelo do Ollama
 
 ### Requirement: Duração do episódio editável
 A duração do episódio SHALL ser o campo de minutos (3 a 10) da forma, no editor da seção Formato. Com documento, salvar um valor diferente SHALL pedir confirmação de que a divisão do documento em episódios muda e que o plano e as cenas serão gerados de novo; confirmado, SHALL gravar e gerar o enredo. Sem documento, SHALL gravar e avisar que vale para os episódios ainda não gerados.

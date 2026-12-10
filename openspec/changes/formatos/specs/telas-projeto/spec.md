@@ -1,10 +1,10 @@
 ## MODIFIED Requirements
 
 ### Requirement: Tela de lista e criação de projetos
-A aba "Séries" do canal SHALL mostrar as séries do canal como uma grade de cards. Cada card SHALL trazer o título, o modelo, a data de atualização e uma barra com os 6 pontos de etapa vindos de `GET /api/projetos/:id/pipeline`, cada ponto com cor, ícone e texto acessível do estado. A aba SHALL ter uma busca por título, que ignora maiúsculas e acentos, e um estado vazio com o botão "Criar primeira série". O botão "Nova série" SHALL abrir o wizard em `/canais/:id/series/nova`, com o canal já definido e mostrado no topo. O wizard tem 3 passos:
+A aba "Séries" do canal SHALL mostrar as séries do canal como uma grade de cards. Cada card SHALL trazer o título, a data de atualização e uma barra com os 6 pontos de etapa vindos de `GET /api/projetos/:id/pipeline`, cada ponto com cor, ícone e texto acessível do estado. A aba SHALL ter uma busca por título, que ignora maiúsculas e acentos, e um estado vazio com o botão "Criar primeira série". O botão "Nova série" SHALL abrir o wizard em `/canais/:id/series/nova`, com o canal já definido e mostrado no topo. O wizard tem 3 passos:
 - **Formato:** a escolha do formato da série (requisito "Passo Formato no wizard");
 - **Ideia:** título, lore/premissa em área de texto e personagens-semente opcionais, só com o nome;
-- **Técnica:** seletor com os modelos Ollama instalados, resolução e o visual (cards), sem seletor de estilo.
+- **Técnica:** resolução e o visual (cards), sem seletor de estilo nem de modelo do Ollama.
 
 O wizard SHALL NOT pedir número de cenas nem duração por cena. Ao criar, o app SHALL:
 1. criar o projeto com o `canal_id`, o `formato_id` escolhido e as sementes;
@@ -31,7 +31,11 @@ As telas da série SHALL mostrar no topo o caminho "Canal › Série", com o can
 
 #### Scenario: Seletor de modelos e Ollama desligado (verificação na tela)
 - **WHEN** o usuário chega ao passo Técnica com o Ollama ligado e, depois, com ele desligado
-- **THEN** no primeiro caso escolhe o modelo num seletor com os modelos instalados; no segundo vê a mensagem com a sugestão e o botão "Tentar de novo", sem poder criar
+- **THEN** nos dois casos o passo não mostra seletor de modelo nem mensagem do Ollama, e a série pode ser criada
+
+#### Scenario: Passo Técnica sem modelo (teste automatizado)
+- **WHEN** o passo Técnica é montado
+- **THEN** não há seletor de modelo, a lista de modelos do Ollama não é pedida e "Criar" fica habilitado com os outros campos válidos
 
 #### Scenario: Caminho do canal na série (teste automatizado)
 - **WHEN** a aba Plano de uma série do canal "Gangoy Bíblia" é aberta

@@ -34,6 +34,6 @@ Fora do escopo: transições entre cenas, mapas e infográficos, formatos e paco
 - Banco (`001_esquema.sql` reescrita): colunas novas em `cenas` e `episodios`; colunas removidas em `projetos`. Banco de teste recriado.
 - Backend: `backend/roteiro` (esquema e prompts do LLM), `backend/midia` (plano de mídia por tipo, jobs novos `gerar_musica` e `gerar_efeito`), `backend/comfyui` (grafos ACE-Step e MMAudio), `backend/linha_do_tempo`, `backend/fila/manipuladores_jobs.ts`.
 - Contratos: `linha_do_tempo.ts` (v2), `cena.ts`, `projeto.ts`, `episodio`.
-- Remotion (`video/`): componentes de gráfico e áudio.
+- Remotion (`compartilhado/video/`): componentes de gráfico e áudio.
 - Frontend: tela do episódio e configurações da série.
 - Exige o kit `base` (ACE-Step, MMAudio) instalado para música e efeitos.
