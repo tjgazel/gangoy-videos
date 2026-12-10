@@ -40,3 +40,10 @@ O executor (`backend/nucleo/banco.ts:14-88`) aplica os `.sql` de `banco/migratio
 ## Migration Plan
 
 Deploy único: o app novo traz só `001_esquema.sql`; no primeiro boot, o banco antigo é guardado e um novo é criado. Rollback: reinstalar a versão anterior e renomear o arquivo `.antigo-*` de volta para `gangoy.sqlite`.
+
+## Verificação na tela (7.1)
+
+App de desenvolvimento aberto sobre o `gangoy.sqlite` do workspace (das 43 migrações): o log da API citou `gangoy.sqlite.antigo-20261209-215510`, os três arquivos (`.sqlite`, `-wal`, `-shm`) ficaram ao lado e o banco novo tem só `001_esquema.sql` em `migrations`. O primeiro uso pediu o workspace (o banco novo não tem `workspace_caminho`); confirmado o mesmo. Canal e série criados no banco novo (`canal_id` gravado, datas do canal `integer`).
+
+Achado na verificação: a série nova "O Farol Abandonado" recebeu o alias `o-farol-abandonado`, cuja pasta (do banco antigo) ainda tinha cenas e vídeo final. `gerar_alias` passou a tratar pasta existente no disco como ocupada (a rota de criação passa a checagem do workspace).
+

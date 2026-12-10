@@ -14,6 +14,7 @@ import { criar_job } from '../../../backend/fila/fila_jobs'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import { assinatura_voz } from '../../../backend/midia/assinatura_cena'
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let raiz: string
 let banco: DatabaseSync
@@ -32,6 +33,7 @@ const VOZ = 'voxcpm/abc'
 
 function preparar(com_audio = true): { projeto_id: string; audio: string } {
   const projeto = criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: `Transpal ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste', modelo: 'llama-3.2', estilo: null, resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: VOZ,

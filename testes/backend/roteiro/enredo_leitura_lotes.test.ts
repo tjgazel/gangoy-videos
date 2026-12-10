@@ -83,7 +83,7 @@ describe('Leitura em lotes', () => {
 
   it('um episódio maior que 12.000 caracteres vai sozinho no lote', async () => {
     tmp = banco_temporario()
-    const id = projeto_com_paginas(2, 13_000, 30)
+    const id = projeto_com_paginas(2, 13_000, 10)
     const fake = chat_lotes()
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
     expect(fake.pedidos).toHaveLength(2)
@@ -166,7 +166,7 @@ describe('Teto de episódios com documento', () => {
 
   it('Documento com mais de 20 episódios: 25 partes viram 25 episódios', async () => {
     tmp = banco_temporario()
-    const id = projeto_com_paginas(25, 600, 1)
+    const id = projeto_com_paginas(25, 1800, 3)
     const fake = chat_lotes()
     const r = await gerar_plano(tmp.banco, id, { chat: fake.chat })
     expect(r.episodios).toHaveLength(25)

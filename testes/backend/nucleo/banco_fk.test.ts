@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let dir: string
 beforeEach(() => {
@@ -14,8 +15,8 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 function inserir_projeto(banco: DatabaseSync, id: string): void {
   banco
-    .prepare('INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em) VALUES (?, ?, ?, 1, 1)')
-    .run(id, 't', 'm')
+    .prepare('INSERT INTO projetos (id, titulo, modelo, canal_id, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 1, 1)')
+    .run(id, 't', 'm', canal_semente(banco))
 }
 function inserir_cena(banco: DatabaseSync, id: string, projeto_id: string, ordem = 1): void {
   banco

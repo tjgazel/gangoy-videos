@@ -13,6 +13,7 @@ import { relogio_real } from '../../../backend/nucleo/relogio'
 import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
 import { rodar_job } from '../../apoio/rodar_job'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let comfy: Server
 let url_ok = ''
@@ -58,6 +59,7 @@ function preparar(url_comfyui: string) {
   const pedidos: PedidoJob[] = []
   const executor = { enfileirar: (p: PedidoJob) => (pedidos.push(p), { id: `j${pedidos.length}` }) } as unknown as ExecutorJobs
   const projeto = criar_projeto(tmp.banco, {
+    canal_id: canal_semente(tmp.banco),
     titulo: 'Com vídeo', descricao: 'd', modelo: 'm', estilo: null, resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'pf_dora',
   })

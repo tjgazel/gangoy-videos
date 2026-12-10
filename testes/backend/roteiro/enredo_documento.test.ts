@@ -20,7 +20,7 @@ const paragrafo = (k: number, tamanho: number): string => {
 const documento = (n: number, tamanho: number): string =>
   Array.from({ length: n }, (_, i) => paragrafo(i + 1, tamanho)).join('\n\n')
 
-function projeto_com_documento(texto: string, max_min = 1, descricao = ''): string {
+function projeto_com_documento(texto: string, max_min = 3, descricao = ''): string {
   const id = projeto_de_teste(tmp.banco)
   tmp.banco
     .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, max_min_episodio = ?, descricao = ? WHERE id = ?')
@@ -54,10 +54,10 @@ function chat_fake_lotes(): { chat: FuncaoChatOllama; pedidos: PedidoChatOllama[
 describe('enredo_documento · Prompt fiel ao documento', () => {
   it('a fase 1 recebe o documento, pede N episódios e grava texto_fonte por episódio', async () => {
     tmp = banco_temporario()
-    const texto = documento(3, 500)
-    const partes = dividir_em_partes(texto, 1)
+    const texto = documento(3, 1500)
+    const partes = dividir_em_partes(texto, 3)
     expect(partes).toHaveLength(3)
-    const id = projeto_com_documento(texto, 1, 'Tom de fábula.')
+    const id = projeto_com_documento(texto, 3, 'Tom de fábula.')
     const fake = chat_fake_lotes()
 
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
@@ -97,18 +97,18 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
   it('o prompt da fase 2 do episódio 1 contém o trecho dele e a instrução de não inventar', async () => {
     tmp = banco_temporario()
-    const texto = documento(3, 500)
-    const partes = dividir_em_partes(texto, 1)
+    const texto = documento(3, 1500)
+    const partes = dividir_em_partes(texto, 3)
     const id = projeto_com_documento(texto)
     const fake = chat_fake_lotes()
     const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
-
     const prompt = conteudo(fake.pedidos[1])
-    expect(prompt).toContain(partes[0])
-    expect(prompt).not.toContain(partes[1])
+    // Com `max_min_episodio` 3 (mínimo do esquema) a fase 2 recebe o trecho em blocos: confere o começo dele (a 1ª frase).
+    expect(prompt).toContain(partes[0].slice(0, 25))
+    expect(prompt).not.toContain(partes[1].slice(0, 25))
     expect(prompt).toMatch(/não invente fatos nem personagens/i)
     expect(prompt).toMatch(/segmente/i)
     // elenco-vozes-e-imagens · 5.2: com o elenco no prompt, o modelo deixava a narração vazia.
@@ -118,7 +118,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
   it('documento longo (prompt > 12.000 caracteres) leva options.num_ctx na fase 1', async () => {
     tmp = banco_temporario()
-    const texto = documento(16, 800)
+    const texto = documento(16, 2400)
     const id = projeto_com_documento(texto)
     const fake = chat_fake_lotes()
 
@@ -131,7 +131,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
   it('lote com números diferentes dos pedidos é recusado e nada é gravado', async () => {
     tmp = banco_temporario()
-    const id = projeto_com_documento(documento(3, 500))
+    const id = projeto_com_documento(documento(3, 1500))
     const pedidos: PedidoChatOllama[] = []
     const chat: FuncaoChatOllama = async (pedido) => {
       pedidos.push(pedido)
@@ -168,8 +168,8 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 describe('enredo_documento · modo_documento nos prompts', () => {
   it('Prompt fiel ao documento: ligado, lote e fase 2 mandam não inventar e levam o trecho', async () => {
     tmp = banco_temporario()
-    const texto = documento(3, 500)
-    const partes = dividir_em_partes(texto, 1)
+    const texto = documento(3, 1500)
+    const partes = dividir_em_partes(texto, 3)
     const id = projeto_com_documento(texto)
     tmp.banco.prepare('UPDATE projetos SET modo_documento = ? WHERE id = ?').run('integral', id)
     const fake = chat_fake_lotes()
@@ -184,7 +184,7 @@ describe('enredo_documento · modo_documento nos prompts', () => {
     expect(lote).not.toMatch(/pode adaptar/)
 
     const fase2 = conteudo(fake.pedidos[1])
-    expect(fase2).toContain(partes[0])
+    expect(fase2).toContain(partes[0].slice(0, 25))
     expect(fase2).toMatch(/não invente/i)
     expect(fase2).toMatch(/nenhuma frase do trecho fica de fora/i)
     expect(fase2).not.toMatch(/pode adaptar/)
@@ -192,8 +192,8 @@ describe('enredo_documento · modo_documento nos prompts', () => {
 
   it('Documento como inspiração: desligado, lote e fase 2 trazem o trecho e permitem adaptar, sem "invente"', async () => {
     tmp = banco_temporario()
-    const texto = documento(3, 500)
-    const partes = dividir_em_partes(texto, 1)
+    const texto = documento(3, 1500)
+    const partes = dividir_em_partes(texto, 3)
     const id = projeto_com_documento(texto)
     tmp.banco.prepare('UPDATE projetos SET modo_documento = ? WHERE id = ?').run('inspiracao', id)
     const fake = chat_fake_lotes()
@@ -208,8 +208,8 @@ describe('enredo_documento · modo_documento nos prompts', () => {
     expect(lote).not.toMatch(/invente/i)
 
     const fase2 = conteudo(fake.pedidos[1])
-    expect(fase2).toContain(partes[0])
-    expect(fase2).not.toContain(partes[1])
+    expect(fase2).toContain(partes[0].slice(0, 25))
+    expect(fase2).not.toContain(partes[1].slice(0, 25))
     expect(fase2).toMatch(/pode adaptar, resumir e criar cenas e falas/)
     expect(fase2).not.toMatch(/invente/i)
     expect(fase2).not.toMatch(/nenhuma frase do trecho fica de fora/i)
@@ -221,17 +221,17 @@ describe('enredo_documento · Páginas de cada episódio', () => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)
     const ins = tmp.banco.prepare('INSERT INTO documento_paginas (projeto_id, numero, rotulo, texto) VALUES (?, ?, ?, ?)')
-    for (let n = 1; n <= 6; n++) ins.run(id, n, null, `${paragrafo(n, 500)}
+    for (let n = 1; n <= 6; n++) ins.run(id, n, null, `${paragrafo(n, 1500)}
 
-${paragrafo(n + 100, 500)}`)
+${paragrafo(n + 100, 1500)}`)
     tmp.banco
-      .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 2, documento_pagina_fim = 5, max_min_episodio = 1 WHERE id = ?')
+      .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 2, documento_pagina_fim = 5, max_min_episodio = 3 WHERE id = ?')
       .run('recorte', id)
-    // limite 600 por parte: cada parágrafo de 500 fica sozinho; 2 por página × 4 páginas = 8 partes
+    // limite 1800 por parte: cada parágrafo de 1500 fica sozinho; 2 por página × 4 páginas = 8 partes
     const esperado = dividir_paginas_em_partes(
-      [2, 3, 4, 5].map((n) => ({ numero: n, rotulo: null, texto: `${paragrafo(n, 500)}
+      [2, 3, 4, 5].map((n) => ({ numero: n, rotulo: null, texto: `${paragrafo(n, 1500)}
 
-${paragrafo(n + 100, 500)}` })), 1)
+${paragrafo(n + 100, 1500)}` })), 3)
     const fake = chat_fake_lotes()
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
 

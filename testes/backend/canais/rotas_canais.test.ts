@@ -82,6 +82,14 @@ describe('rotas /api/canais', () => {
     expect((await req('GET', '/api/canais/nao-existe')).status).toBe(404)
   })
 
+  it('Data do canal: criado_em e atualizado_em são gravados como inteiro', async () => {
+    const canal = await criar('Canal de datas')
+    const linha = inst.banco
+      .prepare('SELECT typeof(criado_em) AS t1, typeof(atualizado_em) AS t2 FROM canais WHERE id = ?')
+      .get(canal.id) as { t1: string; t2: string }
+    expect(linha).toEqual({ t1: 'integer', t2: 'integer' })
+  })
+
   it('Nome repetido e campo inválido', async () => {
     const canal = await criar('Gangoy Bíblia')
     expect((await req('POST', '/api/canais', { nome: 'gangoy biblia' })).status).toBe(409)

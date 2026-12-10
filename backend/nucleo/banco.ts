@@ -1,18 +1,70 @@
 // F0 · T-1 · Banco SQLite via node:sqlite (nativo do Node 22, sem dependência).
 import { DatabaseSync } from 'node:sqlite'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs'
 import path from 'node:path'
 import { config_padrao } from './config'
 
 export interface OpcoesBanco {
   dir_migrations?: string
   log?: (mensagem: string) => void
+  // Função de renomear o banco antigo (padrão `renameSync`); o teste injeta uma que falha.
+  renomear?: (de: string, para: string) => void
+}
+
+function dois(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+// consolidar-banco · 5.1 (D2): se a tabela `migrations` cita um nome que não está na pasta, o banco é
+// das migrações antigas: guarda o arquivo (e -wal/-shm) como `.antigo-AAAAMMDD-HHMMSS` e deixa o
+// caminho livre para um banco novo. Nunca apaga dados; se a renomeação falhar, lança sem tocar no arquivo.
+function guardar_banco_antigo(caminho_sqlite: string, opcoes: OpcoesBanco): void {
+  if (!existsSync(caminho_sqlite)) return
+  const diretorio = opcoes.dir_migrations ?? config_padrao().dir_migrations
+  if (!existsSync(diretorio)) return
+  const na_pasta = new Set(readdirSync(diretorio).filter((n) => n.toLowerCase().endsWith('.sql')))
+  let registradas: string[] = []
+  const sonda = new DatabaseSync(caminho_sqlite, { readOnly: true })
+  try {
+    const tem = sonda.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'migrations'").get()
+    if (tem) registradas = (sonda.prepare('SELECT nome FROM migrations').all() as { nome: string }[]).map((l) => l.nome)
+  } finally {
+    sonda.close()
+  }
+  if (registradas.every((nome) => na_pasta.has(nome))) return
+
+  const d = new Date()
+  const sufixo = `.antigo-${d.getFullYear()}${dois(d.getMonth() + 1)}${dois(d.getDate())}-${dois(d.getHours())}${dois(d.getMinutes())}${dois(d.getSeconds())}`
+  const renomear = opcoes.renomear ?? renameSync
+  const feitos: { de: string; para: string }[] = []
+  for (const origem of [caminho_sqlite, caminho_sqlite + '-wal', caminho_sqlite + '-shm']) {
+    if (!existsSync(origem)) continue
+    try {
+      renomear(origem, origem + sufixo)
+      feitos.push({ de: origem, para: origem + sufixo })
+    } catch (erro) {
+      for (const f of feitos.reverse()) {
+        try {
+          renomear(f.para, f.de)
+        } catch {
+          // melhor esforço: o arquivo guardado continua no disco
+        }
+      }
+      const motivo = erro instanceof Error ? erro.message : String(erro)
+      throw new Error(
+        `Não foi possível guardar o banco antigo "${origem}" (as migrações dele não existem mais): ${motivo}. Nada foi apagado; feche o que estiver usando o arquivo ou renomeie-o manualmente.`,
+      )
+    }
+  }
+  const log = opcoes.log ?? ((m) => console.log(m))
+  log(`[banco] banco das migrações antigas guardado em ${caminho_sqlite + sufixo}; criado um banco novo`)
 }
 
 // Abre (criando o diretório e a tabela de config, se preciso), aplica as
 // migrações e devolve a conexão. Se a abertura falhar, fecha a conexão antes de propagar.
 export function abrir_banco(caminho_sqlite: string, opcoes: OpcoesBanco = {}): DatabaseSync {
   mkdirSync(path.dirname(caminho_sqlite), { recursive: true })
+  guardar_banco_antigo(caminho_sqlite, opcoes)
   const banco = new DatabaseSync(caminho_sqlite)
   try {
     // D11: sem FK durante as migrations (permite recriar tabela); liga depois da limpeza.

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../backend/nucleo/banco'
+import { canal_semente } from './canal_semente'
 import { criar_projeto, obter_projeto } from '../../backend/projetos/projetos'
 import { listar_cenas, type Cena, type FuncaoChatOllama } from '../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../backend/ollama/servico_ollama'
@@ -28,7 +29,7 @@ export function banco_temporario(): BancoTemporario {
   }
 }
 
-export function projeto_de_teste(banco: DatabaseSync, num_cenas = 5): string {
+export function projeto_de_teste(banco: DatabaseSync, num_cenas = 5, canal_id?: string): string {
   return criar_projeto(banco, {
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'projeto de teste',
@@ -39,6 +40,7 @@ export function projeto_de_teste(banco: DatabaseSync, num_cenas = 5): string {
     num_cenas,
     modo_voz: 'narrado',
     voz_narrador: 'pf_dora',
+    canal_id: canal_id ?? canal_semente(banco),
   }).id
 }
 

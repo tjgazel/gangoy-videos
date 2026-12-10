@@ -17,6 +17,7 @@ import {
 import { estado_render_cenas, estado_voz_cenas } from '../../../backend/projetos/servico_estado_projeto'
 import { criar_manipulador_render_video } from '../../../backend/midia/job_video_ken_burns'
 import { rodar_job } from '../../apoio/rodar_job'
+import { canal_semente } from '../../apoio/canal_semente'
 
 const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
 let pasta: string
@@ -35,6 +36,7 @@ afterAll(() => {
 
 function montar() {
   const projeto = criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
     modelo: 'm',

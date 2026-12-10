@@ -1,22 +1,22 @@
-// Tarefa 1.3 · pares português/inglês dos prompts visuais (migration 026, hash e par desatualizado).
+// Tarefa 1.3 · pares português/inglês dos prompts visuais (hash e par desatualizado).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { aplicar_migracoes } from '../../../backend/nucleo/banco'
 import { hash_par, par_desatualizado } from '../../../backend/traducao/pares_traducao'
 import { listar_cenas } from '../../../backend/roteiro/enredo'
 import { listar_personagens } from '../../../backend/personagens/personagens'
+import { canal_semente } from '../../apoio/canal_semente'
 
 const RAIZ_TMP = path.join(__dirname, '..', '..', '.tmp')
 const MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
 let dir: string
-let dir_mig: string
 let banco: DatabaseSync
 
 function inserir_base(): void {
-  banco.prepare('INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em) VALUES (?, ?, ?, 1, 1)').run('p1', 'p1', 'm')
+  banco.prepare('INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id) VALUES (?, ?, ?, 1, 1, ?)').run('p1', 'p1', 'm', canal_semente(banco))
   banco
     .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, origem, criado_em) VALUES ('pe1', 'p1', 'Ana', 'moça alta', 's', 'usuario', 1)")
     .run()
@@ -28,9 +28,6 @@ function inserir_base(): void {
 beforeEach(() => {
   mkdirSync(RAIZ_TMP, { recursive: true })
   dir = mkdtempSync(path.join(RAIZ_TMP, 'par-'))
-  dir_mig = path.join(dir, 'migrations')
-  mkdirSync(dir_mig)
-  for (const arq of readdirSync(MIGRATIONS).filter((f) => f < '026')) cpSync(path.join(MIGRATIONS, arq), path.join(dir_mig, arq))
   banco = new DatabaseSync(path.join(dir, 'b.sqlite'))
   banco.exec('PRAGMA foreign_keys = ON;')
 })
@@ -56,23 +53,9 @@ describe('hash_par e par_desatualizado', () => {
   })
 })
 
-describe('migration 026_prompts_bilingues', () => {
-  it('cria as colunas novas, nulas em linhas antigas', () => {
-    aplicar_migracoes(banco, dir_mig)
-    inserir_base()
-    cpSync(path.join(MIGRATIONS, '026_prompts_bilingues.sql'), path.join(dir_mig, '026_prompts_bilingues.sql'))
-    expect(aplicar_migracoes(banco, dir_mig)).toBe(1)
-    expect(banco.prepare('SELECT prompt_visual_pt, prompt_movimento, prompt_movimento_pt, sinc_visual, sinc_movimento FROM cenas').get()).toEqual({
-      prompt_visual_pt: null, prompt_movimento: null, prompt_movimento_pt: null, sinc_visual: null, sinc_movimento: null,
-    })
-    expect(banco.prepare('SELECT descricao_visual_en, sinc_visual FROM personagens').get()).toEqual({ descricao_visual_en: null, sinc_visual: null })
-  })
-})
-
 describe('leitura dos pares', () => {
   beforeEach(() => {
-    cpSync(path.join(MIGRATIONS, '026_prompts_bilingues.sql'), path.join(dir_mig, '026_prompts_bilingues.sql'))
-    aplicar_migracoes(banco, dir_mig)
+    aplicar_migracoes(banco, MIGRATIONS)
     inserir_base()
   })
 

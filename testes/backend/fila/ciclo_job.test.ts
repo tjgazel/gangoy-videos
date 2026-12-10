@@ -12,6 +12,7 @@ import { relogio_real } from '../../../backend/nucleo/relogio'
 import {
   ao_fechar_aplicacao,
   criar_job,
+  listar_jobs,
   obter_job,
   vincular_barramento,
   type Job,
@@ -102,6 +103,12 @@ describe('executar_como_job', () => {
     const progresso = vistos.filter((j) => j.status === 'executando').map((j) => j.progresso)
     // 0 (início), 10 (uma só vez), 99 (limite).
     expect(progresso).toEqual([0, 10, 99])
+  })
+
+  it('job sem projeto é gravado e aparece na fila', () => {
+    const job = criar_job(banco, { nome: 'tarefa_de_sistema' })
+    expect(job.projeto_id ?? null).toBeNull()
+    expect(listar_jobs(banco).some((j) => j.id === job.id)).toBe(true)
   })
 
   it('estado final não sobrescreve job já interrompido', async () => {

@@ -60,11 +60,13 @@ export function slug(titulo: string): string {
 }
 
 // Gera um alias único: tenta o slug direto; se já existe, acrescenta -2, -3, …
-export function gerar_alias(titulo: string, banco: DatabaseSync): string {
+// `pasta_ocupada`: a pasta `projetos/<alias>` já existe no disco (por exemplo, de um banco antigo
+// guardado como `.antigo-*`); conta como ocupada para a série nova não herdar mídia alheia.
+export function gerar_alias(titulo: string, banco: DatabaseSync, pasta_ocupada: (alias: string) => boolean = () => false): string {
   const base = slug(titulo)
   let candidato = base
   let n = 2
-  while (banco.prepare('SELECT 1 FROM projetos WHERE alias = ?').get(candidato)) {
+  while (banco.prepare('SELECT 1 FROM projetos WHERE alias = ?').get(candidato) || pasta_ocupada(candidato)) {
     candidato = `${base}-${n++}`
   }
   return candidato
@@ -97,7 +99,7 @@ function mapear(linha: Record<string, unknown>): Projeto {
     max_min_episodio: (linha.max_min_episodio ?? 5) as number,
     documento_nome: (linha.documento_nome ?? null) as string | null,
     documento_caracteres: (linha.documento_caracteres ?? 0) as number,
-    // resumo-fiel-documento · 1.2 · colunas da migration 040 (`seguir_documento` fica no banco, sem uso).
+    // resumo-fiel-documento · 1.2 · colunas da migration 040.
     modo_documento: (linha.modo_documento ?? 'resumo') as ModoDocumento,
     nivel_resumo: (linha.nivel_resumo ?? 'equilibrado') as NivelResumo,
     documento_paginas_total: (linha.documento_paginas_total ?? null) as number | null,
@@ -123,10 +125,10 @@ function campos_do_visual(id: string) {
   }
 }
 
-export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada): Projeto {
+export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_ocupada?: (alias: string) => boolean): Projeto {
   const agora = Date.now()
   const id = randomUUID()
-  const alias = gerar_alias(dados.titulo, banco)
+  const alias = gerar_alias(dados.titulo, banco, pasta_ocupada)
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
   const visual = dados.visual ?? null
   const canal_id = dados.canal_id ?? null
@@ -245,10 +247,6 @@ export function atualizar_projeto(
 }
 
 export function excluir_projeto(banco: DatabaseSync, id: string): void {
-  banco.prepare('DELETE FROM cenas WHERE projeto_id = ?').run(id)
-  banco.prepare('DELETE FROM personagens WHERE projeto_id = ?').run(id)
-  // `documento_paginas` não tem chave estrangeira, então é apagada aqui, junto com os episódios.
-  banco.prepare('DELETE FROM documento_paginas WHERE projeto_id = ?').run(id)
-  banco.prepare('DELETE FROM episodios WHERE projeto_id = ?').run(id)
+  // O banco apaga o resto em cascata (cenas, personagens, episódios, páginas, linhas do tempo, jobs...).
   banco.prepare('DELETE FROM projetos WHERE id = ?').run(id)
 }

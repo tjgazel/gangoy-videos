@@ -45,7 +45,7 @@ async function gerar(seguir: number, respostas: CenaResp[][]) {
   tmp = banco_temporario()
   const id = projeto_de_teste(tmp.banco)
   tmp.banco
-    .prepare('UPDATE projetos SET documento_historia = ?, max_min_episodio = 1, modo_documento = ? WHERE id = ?')
+    .prepare('UPDATE projetos SET documento_historia = ?, max_min_episodio = 3, modo_documento = ? WHERE id = ?')
     .run(TRECHO, seguir ? 'integral' : 'inspiracao', id)
   const fake = chat_fake_narracao(respostas)
   const deps = { chat: fake.chat }

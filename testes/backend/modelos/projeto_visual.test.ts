@@ -12,6 +12,7 @@ import { assinatura_imagem_atual } from '../../../backend/midia/assinatura_cena'
 import { estado_render_cenas } from '../../../backend/projetos/servico_estado_projeto'
 import { VISUAIS } from '../../../backend/modelos/visuais'
 import { obter_modelo } from '../../../backend/modelos/catalogo_modelos'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let pasta: string
 let banco: DatabaseSync
@@ -38,6 +39,7 @@ function dados(extra: Partial<ProjetoEntrada> = {}): ProjetoEntrada {
     num_cenas: 1,
     modo_voz: 'narrado',
     voz_narrador: 'pf_dora',
+    canal_id: canal_semente(banco),
     ...extra,
   }
 }

@@ -71,3 +71,9 @@ Ao abrir um banco cuja tabela `migrations` cita um arquivo que não existe na pa
 #### Scenario: Renomeação falha (teste automatizado)
 - **WHEN** o arquivo antigo não pode ser renomeado
 - **THEN** a abertura falha com mensagem em pt-BR que cita o arquivo, e ele continua intacto
+
+As pastas `projetos/<alias>` das séries do banco antigo continuam no disco; uma série nova SHALL NOT receber um alias cuja pasta já existe (o alias ganha o sufixo `-2`, `-3`…), para não herdar mídia de outra série.
+
+#### Scenario: Pasta de série antiga no disco (teste automatizado)
+- **WHEN** uma série "Farol" é criada e as pastas `projetos/farol` e `projetos/farol-2` já existem
+- **THEN** o alias da série nova é `farol-3`

@@ -25,6 +25,7 @@ import { criar_job, listar_jobs } from '../../../backend/fila/fila_jobs'
 import { assinatura_voz_atual } from '../../../backend/midia/assinatura_cena'
 import { obter_projeto } from '../../../backend/projetos/projetos'
 import type { PedidoSintese } from '../../../backend/voz/servico_tts'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let dir_app: string
 let workspace: string
@@ -69,6 +70,7 @@ function executar(projeto_id: string, ordem: number): Promise<Job> {
 
 function criar_projeto_teste(opcoes?: { modo_voz?: 'narrado' | 'personagens'; voz_narrador?: string }): string {
   const projeto = criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: `Projeto F3 ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'projeto de teste',
     modelo: 'llama-3.2',

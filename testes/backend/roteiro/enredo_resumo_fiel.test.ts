@@ -147,7 +147,7 @@ describe('gerar_plano · modo resumo', () => {
 
   it('não divide por tamanho: o número de episódios vem dos fatos, não do recorte', async () => {
     // 3 páginas de 13.000 caracteres e 1 min por episódio: no modo integral seriam vários episódios.
-    const { banco, id } = projeto_resumo(2, { paginas: 3, tamanho: 13_000, max_min: 1, pagina_do: (i) => i })
+    const { banco, id } = projeto_resumo(2, { paginas: 3, tamanho: 13_000, max_min: 3, pagina_do: (i) => i })
     const fake = chat_plano()
     const r = await gerar_plano(banco, id, { chat: fake.chat })
     expect(r.episodios).toHaveLength(1)

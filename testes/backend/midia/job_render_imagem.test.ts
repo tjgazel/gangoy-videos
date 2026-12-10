@@ -25,6 +25,7 @@ import { rodar_job } from '../../apoio/rodar_job'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import { assinatura_imagem_atual } from '../../../backend/midia/assinatura_cena'
 import { prompt_da_cena } from '../../../backend/midia/prompt_cena'
+import { canal_semente } from '../../apoio/canal_semente'
 
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -251,6 +252,7 @@ describe('executor-jobs — manipulador render_imagem', () => {
 describe('episodio-editavel � assinatura_imagem gravada pelo job', () => {
   function cena_nova() {
     const projeto = criar_projeto(banco, {
+      canal_id: canal_semente(banco),
       titulo: `Projeto assin ${Math.random().toString(36).slice(2, 8)}`,
       descricao: 'teste',
       modelo: 'm',

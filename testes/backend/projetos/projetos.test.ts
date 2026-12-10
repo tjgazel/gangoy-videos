@@ -13,6 +13,7 @@ import {
   obter_projeto,
   atualizar_projeto,
 } from '../../../backend/projetos/projetos'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let dir_temp: string
 let arquivo: string
@@ -40,6 +41,7 @@ function dados_base() {
     num_cenas: 5,
     modo_voz: 'narrado' as 'narrado' | 'personagens',
     voz_narrador: 'pf_dora',
+    canal_id: canal_semente(banco),
   }
 }
 

@@ -9,6 +9,7 @@ import { abrir_banco } from '../../../backend/nucleo/banco'
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import { criar_projeto, type Projeto } from '../../../backend/projetos/projetos'
 import { estado_render_cenas, estado_voz_cenas } from '../../../backend/projetos/servico_estado_projeto'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let pasta: string
 let banco: DatabaseSync
@@ -26,6 +27,7 @@ afterAll(() => {
 
 function montar(): Projeto {
   const projeto = criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
     modelo: 'm',

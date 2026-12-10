@@ -84,7 +84,7 @@ export function listar_canais(banco: DatabaseSync): CanalNaLista[] {
   const linhas = banco.prepare(`
     SELECT c.*, (SELECT COUNT(*) FROM projetos p WHERE p.canal_id = c.id) AS num_series
     FROM canais c
-    ORDER BY CAST(c.atualizado_em AS INTEGER) DESC, c.nome
+    ORDER BY c.atualizado_em DESC, c.nome
   `).all() as Record<string, unknown>[]
   return linhas.map((l) => ({ ...linha_para_canal(l), num_series: Number(l.num_series) }))
 }

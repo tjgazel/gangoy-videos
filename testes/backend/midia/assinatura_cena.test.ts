@@ -16,6 +16,7 @@ import {
   assinatura_voz,
   assinatura_voz_atual,
 } from '../../../backend/midia/assinatura_cena'
+import { canal_semente } from '../../apoio/canal_semente'
 
 const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
 let dir: string
@@ -67,6 +68,7 @@ describe('assinaturas puras', () => {
 
 function montar_projeto() {
   return criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
     modelo: 'm',

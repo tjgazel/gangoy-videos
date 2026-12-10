@@ -1,1 +1,0 @@
-ALTER TABLE projetos ADD COLUMN visual TEXT;

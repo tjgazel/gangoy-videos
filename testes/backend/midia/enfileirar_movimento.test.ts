@@ -9,6 +9,7 @@ import { definir_config } from '../../../backend/nucleo/banco'
 import { prompt_da_cena } from '../../../backend/midia/prompt_cena'
 import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let tmp: BancoTemporario
 let banco: DatabaseSync
@@ -22,6 +23,7 @@ const executor = {
 
 function projeto_com(extra: Record<string, unknown>) {
   const id = criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: 'Projeto movimento',
     descricao: 'd',
     modelo: 'm',

@@ -1,7 +1,7 @@
 // movimento-real-comfyui · 1.1 · Campos `modelo_movimento` e `fallback_ken_burns` do projeto
-// (spec projetos): default, persistência, valor inválido e migração de projetos existentes.
+// (spec projetos): default, persistência e valor inválido.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { abrir_banco } from '../../../backend/nucleo/banco'
@@ -81,38 +81,5 @@ describe('campos de movimento do projeto (API)', () => {
       const erro = (await res.json()) as { erro: string; problemas?: { campo: string }[] }
       expect(erro.problemas?.[0]?.campo).toBe(campo)
     }
-  })
-})
-
-describe('migration 014 sobre projetos existentes', () => {
-  it('projetos antigos ganham os defaults e reaplicar não falha', () => {
-    const origem = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
-    const dir_mig = path.join(dir, 'migrations')
-    mkdirSync(dir_mig)
-    for (const nome of readdirSync(origem).filter((n) => n.endsWith('.sql') && n < '014')) {
-      copyFileSync(path.join(origem, nome), path.join(dir_mig, nome))
-    }
-    const caminho = path.join(dir, 'b.sqlite')
-    const antigo = abrir_banco(caminho, { dir_migrations: dir_mig })
-    antigo.prepare(
-      `INSERT INTO projetos (id, titulo, descricao, modelo, estilo, resolucao, duracao_cena_s, num_cenas,
-         alias, enredo, criado_em, atualizado_em)
-       VALUES ('p1', 'Antigo', '', 'm', NULL, '720p', 5, 2, 'antigo', NULL, 1, 1)`,
-    ).run()
-    antigo.close()
-    // Até a 040: a 041 (estudio-base) apaga os projetos antigos.
-    for (const nome of readdirSync(origem).filter((n) => n.endsWith('.sql') && n >= '014' && n < '041')) {
-      copyFileSync(path.join(origem, nome), path.join(dir_mig, nome))
-    }
-
-    const completo = abrir_banco(caminho, { dir_migrations: dir_mig })
-    const linha = completo.prepare('SELECT modo_video, modelo_movimento, fallback_ken_burns FROM projetos WHERE id = ?')
-      .get('p1') as Record<string, unknown>
-    expect(linha).toMatchObject({ modo_video: 'ken_burns', modelo_movimento: 'ltx', fallback_ken_burns: 1 })
-    completo.close()
-
-    const de_novo = abrir_banco(caminho, { dir_migrations: dir_mig })
-    expect(de_novo.prepare('SELECT COUNT(*) AS n FROM projetos').get()).toMatchObject({ n: 1 })
-    de_novo.close()
   })
 })

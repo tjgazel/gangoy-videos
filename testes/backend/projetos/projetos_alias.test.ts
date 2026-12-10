@@ -7,8 +7,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
-import { criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
+import { gerar_alias, criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
 import type { ProjetoEntrada } from '../../../backend/projetos/projetos'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let dir: string
 let arquivo: string
@@ -36,6 +37,7 @@ function criar(titulo: string): void {
     num_cenas: 5,
     modo_voz: 'narrado',
     voz_narrador: 'pf_dora',
+    canal_id: canal_semente(banco),
   }
   criar_projeto(banco, dados)
 }
@@ -43,6 +45,7 @@ function criar(titulo: string): void {
 describe('F2 T-1 — alias do projeto', () => {
   it('gera alias a partir do título (minúsculo, sem acento, hífens)', () => {
     const projeto = criar_projeto(banco, {
+      canal_id: canal_semente(banco),
       titulo: 'Minha Série Aventura',
       descricao: '',
       modelo: 'llama3:8b',
@@ -59,9 +62,16 @@ describe('F2 T-1 — alias do projeto', () => {
     expect(lido?.alias).toBe('minha-serie-aventura')
   })
 
+  it('pasta já existente no disco (de um banco antigo) também conta como ocupada', () => {
+    const ocupadas = new Set(['farol', 'farol-2'])
+    expect(gerar_alias('Farol', banco, (a) => ocupadas.has(a))).toBe('farol-3')
+    expect(gerar_alias('Outra', banco, (a) => ocupadas.has(a))).toBe('outra')
+  })
+
   it('colisão: segundo projeto com o mesmo título recebe sufixo -2', () => {
     criar('Título Único')
     const segundo = criar_projeto(banco, {
+      canal_id: canal_semente(banco),
       titulo: 'Título Único',
       descricao: '',
       modelo: 'llama3:8b',

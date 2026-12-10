@@ -14,6 +14,7 @@ import { relogio_real } from '../../../backend/nucleo/relogio'
 import { criar_job } from '../../../backend/fila/fila_jobs'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import { assinatura_voz } from '../../../backend/midia/assinatura_cena'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let raiz: string
 let banco: DatabaseSync
@@ -32,6 +33,7 @@ const VOZ = 'voxcpm/abc'
 
 function preparar(): string {
   const projeto = criar_projeto(banco, {
+    canal_id: canal_semente(banco),
     titulo: `Palavras ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste', modelo: 'llama-3.2', estilo: null, resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: VOZ,

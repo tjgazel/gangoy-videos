@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { canal_padrao } from '../../apoio/canal_padrao'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -70,7 +71,7 @@ describe('projetos-e-cast T-1.2', () => {
     const { abrir_banco } = await import('../../../backend/nucleo/banco')
     const arq = path.join(dir_app, 'outro.sqlite')
     const b = abrir_banco(arq)
-    b.prepare("INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em) VALUES ('x', 'T', 'm', 1, 1)").run()
+    b.prepare("INSERT INTO projetos (id, titulo, modelo, canal_id, criado_em, atualizado_em) VALUES ('x', 'T', 'm', ?, 1, 1)").run(canal_semente(b))
     b.prepare("INSERT INTO cenas (id, projeto_id, ordem, descricao, seed, criado_em, duracao_s) VALUES ('c', 'x', 1, 'd', 's', 1, 4)").run()
     expect(listar_cenas(b, 'x')[0].duracao_s).toBe(4)
     b.close()

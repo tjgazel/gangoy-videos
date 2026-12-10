@@ -38,7 +38,7 @@ function contar(tabela: string): number {
 }
 
 describe('migration marcada sem-fk', () => {
-  it('recria_tabela_pai_preserva_filhos e religa as chaves', () => {
+  it('recriar a tabela pai sem perder filhos e religar as chaves', () => {
     writeFileSync(
       path.join(dir_mig, '002_recria.sql'),
       '-- gangoy:sem-fk\n' +
@@ -54,7 +54,7 @@ describe('migration marcada sem-fk', () => {
     expect(fk()).toBe(1)
   })
 
-  it('filho_orfao: lança citando o arquivo, desfaz e religa as chaves', () => {
+  it('violação desfaz a migration: lança citando o arquivo, desfaz e religa as chaves', () => {
     writeFileSync(
       path.join(dir_mig, '002_orfao.sql'),
       '-- gangoy:sem-fk\n' +
@@ -69,7 +69,7 @@ describe('migration marcada sem-fk', () => {
     expect(fk()).toBe(1)
   })
 
-  it('sem_marca: DROP TABLE com as chaves ligadas segue apagando em cascata', () => {
+  it('sem a marca: DROP TABLE com as chaves ligadas segue apagando em cascata', () => {
     writeFileSync(path.join(dir_mig, '002_normal.sql'), 'DELETE FROM pai WHERE id = 1;')
     aplicar_migracoes(banco, dir_mig)
     expect(contar('filho')).toBe(1)

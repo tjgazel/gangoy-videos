@@ -12,6 +12,7 @@ import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import { assinatura_imagem_atual, assinatura_video_atual, assinatura_voz_atual } from '../../../backend/midia/assinatura_cena'
 import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
 import type { RespostaJobs } from '../../apoio/aguardar_jobs'
+import { canal_semente } from '../../apoio/canal_semente'
 
 const fonte_sem_gpu: FonteRecursos = {
   listar_gpus: () => [],
@@ -60,6 +61,7 @@ function arquivo(projeto: Projeto, ordem: number, nome: string): void {
 // Projeto com 3 cenas no episódio 1 (todas com fala) e 1 no episódio 2, tudo em dia.
 function montar(): Projeto {
   const criado = criar_projeto(inst.banco, {
+    canal_id: canal_semente(inst.banco),
     titulo: 'Episódio mídia', descricao: 'd', modelo: 'm', estilo: null, resolucao: '720p', duracao_cena_s: 5,
     num_cenas: 4, modo_voz: 'narrado', voz_narrador: 'pf_dora', checkpoint: catalogo[0].arquivo,
   })

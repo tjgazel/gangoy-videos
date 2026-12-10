@@ -480,7 +480,8 @@ export function criar_servidor(
     if (dados.checkpoint === undefined || dados.checkpoint === null) {
       dados.checkpoint = primeiro_checkpoint_instalado(opcoes_catalogo)
     }
-    res.status(201).json({ projeto: criar_projeto(banco, dados) })
+    const workspace = obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+    res.status(201).json({ projeto: criar_projeto(banco, dados, (alias) => existsSync(pasta_projeto(workspace, alias))) })
   })
 
   app.get('/api/projetos/:id', (req, res) => {

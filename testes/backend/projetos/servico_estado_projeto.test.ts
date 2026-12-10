@@ -16,6 +16,7 @@ import {
   estado_render_final,
   estado_voz_cenas,
 } from '../../../backend/projetos/servico_estado_projeto'
+import { canal_semente } from '../../apoio/canal_semente'
 
 let pasta: string
 let banco: DatabaseSync
@@ -34,6 +35,7 @@ function novo_projeto(num_cenas = 3): Projeto {
     num_cenas,
     modo_voz: 'narrado',
     voz_narrador: 'pf_dora',
+    canal_id: canal_semente(banco),
   } as never)
 }
 
