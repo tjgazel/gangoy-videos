@@ -78,13 +78,6 @@ O serviço Ollama SHALL listar os modelos instalados e SHALL enviar `keep_alive`
 - **WHEN** o serviço consulta um servidor Ollama fake
 - **THEN** lista os modelos; com contexto de conflito na mesma GPU a request carrega `keep_alive: 0`, e sem conflito não força `0`
 
-### Requirement: Listagem de modelos instalados
-`GET /api/modelos` SHALL devolver os modelos Ollama instalados, e SHALL responder 200 com lista vazia quando o Ollama estiver ausente ou mudo, nunca 500.
-
-#### Scenario: Ollama ausente (F1 DT-9, teste automatizado)
-- **WHEN** `GET /api/modelos` é chamado sem Ollama respondendo
-- **THEN** a resposta é 200 com lista vazia
-
 ### Requirement: Modelos Ollama para o seletor
 `GET /api/ollama/modelos` SHALL devolver `{ modelos: [{ nome, tamanho_bytes }] }` com os modelos instalados no Ollama, ordenados por nome. Com o Ollama sem responder, SHALL responder 503 no formato de erro padrão, com `erro` e `sugestao` em pt-BR orientando a ligar o Ollama. Ollama ligado sem modelos SHALL responder 200 com lista vazia.
 

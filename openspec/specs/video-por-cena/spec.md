@@ -92,11 +92,11 @@ modos do projeto: `ken_burns` enfileira `render_video` e `movimento` enfileira
 - **THEN** a resposta é 202 com lista de jobs vazia e nenhum job é criado
 
 #### Scenario: Modo movimento ainda indisponível (teste automatizado)
-- **WHEN** o projeto está com `modo_video: "movimento"`, o pacote do modelo está instalado e o
+- **WHEN** o projeto está com `modo_video: "movimento"`, o kit `video_ia` está instalado e o
   vídeo de uma cena é pedido
 - **THEN** a resposta não é mais 422 de "em breve": o modo está disponível e segue o cenário abaixo
 
 #### Scenario: Modo movimento com pesos instalados (teste automatizado)
-- **WHEN** o projeto está com `modo_video: "movimento"`, o pacote do modelo está instalado e o
+- **WHEN** o projeto está com `modo_video: "movimento"`, o kit `video_ia` está instalado e o
   vídeo de uma cena é pedido
 - **THEN** a resposta é 202 com um job `render_movimento` de referência `video:<id>:cena_<n>`

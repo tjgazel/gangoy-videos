@@ -6,10 +6,10 @@ Traga o ComfyUI ao ar automaticamente no boot do backend, sem conflito com inst�
 ## Requirements
 
 ### Requirement: Auto-início do ComfyUI no carregamento
-Ao iniciar, o backend SHALL tentar deixar o ComfyUI ativo em `127.0.0.1:8188`: se o health check responde, não lança nada; senão, com o repo em `ferramentas/comfyui/` e as dependências ok, lança o processo com o Python embutido na GPU do ComfyUI da configuração (padrão `0`, na ordem do `nvidia-smi`) e aguarda o health check com timeout. Com o repo ausente SHALL NOT lançar nada, nem conflitar com instância já ativa na porta.
+Ao iniciar, o backend SHALL tentar deixar ativa uma instância do ComfyUI por placa da lista efetiva (spec `instancias-comfyui`), cada uma em `127.0.0.1:<porta da placa>`: se o health check da porta responde, não lança nada para aquela placa; senão, com o repo em `ferramentas/comfyui/` e as dependências ok, lança o processo com o Python embutido, `--cuda-device <placa>` e `--port <porta>`, e aguarda o health check com timeout. As placas SHALL ser iniciadas uma depois da outra. Com o repo ausente SHALL NOT lançar nada, nem conflitar com instância já ativa na porta.
 
 #### Scenario: ComfyUI já ativo (teste automatizado)
-- **WHEN** o backend inicia e `127.0.0.1:8188` já responde ao health check
+- **WHEN** o backend inicia com a lista `["0"]` e `127.0.0.1:8188` já responde ao health check
 - **THEN** o auto-início não faz nada: nenhum novo processo é lançado e o health check continua respondendo
 
 #### Scenario: ComfyUI inativo com repo instalado (teste automatizado)
@@ -22,11 +22,15 @@ Ao iniciar, o backend SHALL tentar deixar o ComfyUI ativo em `127.0.0.1:8188`: s
 
 #### Scenario: Timeout de subida (teste automatizado)
 - **WHEN** o backend lançou o ComfyUI e ele não respondeu dentro do timeout
-- **THEN** o auto-início registra a falha sem novas tentativas e o painel Ferramentas passa a reportar o ComfyUI ausente
+- **THEN** o auto-início registra a falha daquela placa sem novas tentativas, segue para a próxima placa, e o painel reporta aquela instância como ausente
 
 #### Scenario: GPU configurada (teste automatizado)
-- **WHEN** a configuração define a GPU do ComfyUI como `1` e o auto-início lança o processo
-- **THEN** os argumentos incluem `--cuda-device 1` e o ambiente traz `CUDA_DEVICE_ORDER=PCI_BUS_ID`
+- **WHEN** a lista efetiva é `["1"]` e o auto-início lança o processo
+- **THEN** os argumentos incluem `--cuda-device 1 --port 8189` e o ambiente traz `CUDA_DEVICE_ORDER=PCI_BUS_ID`
+
+#### Scenario: Duas placas (teste automatizado)
+- **WHEN** a lista efetiva é `["0","1"]` e nenhuma porta responde
+- **THEN** são lançados dois processos, um com `--cuda-device 0 --port 8188` e outro com `--cuda-device 1 --port 8189`, ambos com `CUDA_DEVICE_ORDER=PCI_BUS_ID` no ambiente
 
 ### Requirement: Coexistência com o Ollama na mesma GPU
 O ComfyUI iniciado automaticamente SHALL respeitar a regra de que o uso do ComfyUI e do Ollama não ocorre simultaneamente na GPU: em repouso o processo NÃO SHALL ocupar VRAM (o modelo só carrega em execução), e o auto-início SHALL lançar o ComfyUI com o cache de modelo entre prompts desligado, para que a VRAM liberte após cada render e os jobs do LLM local não fiquem bloqueados. A serialização em si continua por conta da fila (1 job por GPU) e do `keep_alive: 0` do Ollama.
@@ -47,16 +51,16 @@ Quando o perfil de recursos não apresenta GPU utilizável (classe de movimento 
 - **THEN** o auto-início não lança nenhum processo e o painel exibe a explicação em pt-BR
 
 ### Requirement: Encerramento do ComfyUI lançado pela API
-Quando a API para, ela SHALL encerrar a árvore de processos do ComfyUI que ela mesma lançou nesta execução. Um ComfyUI que já estava ativo antes (health check respondendo no boot) SHALL NOT ser encerrado. O Ollama SHALL NOT ser encerrado em nenhum caso.
+Quando a API para, ela SHALL encerrar a árvore de processos de cada instância do ComfyUI que ela mesma lançou nesta execução. Uma instância que já estava ativa antes (health check respondendo no boot) SHALL NOT ser encerrada. O Ollama SHALL NOT ser encerrado em nenhum caso.
 
 #### Scenario: ComfyUI lançado pela API (teste automatizado)
-- **WHEN** o auto-início lançou o ComfyUI (PID registrado) e a API para
-- **THEN** o encerrador falso recebe o PID uma vez
+- **WHEN** o auto-início lançou duas instâncias (PIDs registrados) e a API para
+- **THEN** o encerrador falso recebe cada PID uma vez
 
 #### Scenario: ComfyUI já ativo (teste automatizado)
-- **WHEN** o ComfyUI já respondia no boot (nada foi lançado) e a API para
-- **THEN** o encerrador falso não é chamado
+- **WHEN** a instância da 8188 já respondia no boot, a da 8189 foi lançada, e a API para
+- **THEN** o encerrador falso recebe só o PID da 8189
 
 #### Scenario: Fechar o app encerra o ComfyUI (verificação na tela)
-- **WHEN** o app empacotado lançou o ComfyUI e o usuário fecha o app
-- **THEN** `netstat -ano | findstr 8188` não mostra nada ouvindo
+- **WHEN** o app empacotado lançou as instâncias e o usuário fecha o app
+- **THEN** `netstat -ano | findstr "8188 8189"` não mostra nada ouvindo

@@ -8,7 +8,7 @@ Telas Vue de lista, criação e detalhe de projetos, com acompanhamento do job d
 ### Requirement: Tela de lista e criação de projetos
 A aba "Séries" do canal SHALL mostrar as séries do canal como uma grade de cards. Cada card SHALL trazer o título, o modelo, a data de atualização e uma barra com os 6 pontos de etapa vindos de `GET /api/projetos/:id/pipeline`, cada ponto com cor, ícone e texto acessível do estado. A aba SHALL ter uma busca por título, que ignora maiúsculas e acentos, e um estado vazio com o botão "Criar primeira série". O botão "Nova série" SHALL abrir o wizard em `/canais/:id/series/nova`, com o canal já definido e mostrado no topo. O wizard tem 2 passos:
 - **Ideia:** título, lore/premissa em área de texto e personagens-semente opcionais, só com o nome;
-- **Técnica:** seletor com os modelos Ollama instalados, resolução e estilo.
+- **Técnica:** seletor com os modelos Ollama instalados, resolução e o visual (cards), sem seletor de estilo.
 
 O wizard SHALL NOT pedir número de cenas nem duração por cena. Ao criar, o app SHALL:
 1. criar o projeto com o `canal_id` e as sementes;
@@ -51,33 +51,6 @@ O frontend SHALL manter um store único com o projeto aberto, suas cenas, person
 #### Scenario: Falha ao carregar (teste automatizado)
 - **WHEN** a API responde 404 para o projeto
 - **THEN** o store expõe o erro com a mensagem da API e `projeto` fica nulo
-
-### Requirement: Seletor de modo de vídeo e vídeos pendentes
-O seletor de modo de vídeo com "Ken Burns", "LTX-Video (leve)" e "Wan 2.2 5B (qualidade)", todos habilitados, SHALL ficar em "Avançado", na aba Configurações e no passo Técnica do wizard; à vista, o movimento vem do visual escolhido. Com LTX ou Wan,
-a aba Configurações SHALL mostrar o chip dos pesos, o botão "Instalar pesos (X GB)" se faltar algo
-(baixa só ao clique, com progresso) e a opção "Usar Ken Burns se faltar memória de vídeo".
-"Gerar vídeos" na tela do episódio SHALL ficar desabilitado sem cena pendente ou sem os pesos.
-
-#### Scenario: Três modos e estado dos pesos (teste automatizado)
-- **WHEN** a aba Configurações recebe um projeto em `movimento`/`wan` e o pacote `wan` `parcial`
-- **THEN** o seletor mostra "Wan 2.2 5B (qualidade)", o chip indica pesos faltando e o botão mostra
-  o tamanho que falta
-
-#### Scenario: Modo movimento desabilitado (verificação na tela)
-- **WHEN** o usuário abre "Avançado" na aba Configurações
-- **THEN** nenhum dos três modos aparece desabilitado ou com "em breve"
-
-#### Scenario: Instalar pesos pela tela (verificação na tela)
-- **WHEN** o usuário escolhe "LTX-Video (leve)" e clica em "Instalar pesos (X GB)"
-- **THEN** a barra avança arquivo por arquivo e, no fim, o chip mostra os pesos instalados
-
-#### Scenario: Gerar vídeos pendentes (verificação na tela)
-- **WHEN** há cenas do episódio com imagem e sem vídeo e o usuário clica em "Gerar vídeos" em "Avançado"
-- **THEN** só essas cenas mostram progresso de vídeo e terminam com o player
-
-#### Scenario: Modo escolhido no wizard (verificação na tela)
-- **WHEN** o usuário cria um projeto escolhendo o visual "Animação 3D" no passo Técnica
-- **THEN** a aba Configurações do projeto novo mostra esse visual, e o "Avançado" mostra o LTX
 
 ### Requirement: Etapa Personagens editável
 A etapa Personagens SHALL mostrar três seções: "Personagens", "Objetos" e "Cenários". Cada personagem fica num card com avatar com a inicial, nome, descrição visual, gênero, faixa etária e voz editáveis e um chip de origem ("Você" ou "Modelo"); objetos e cenários, num card com nome e descrição visual editáveis e o chip de origem, sem gênero, faixa nem voz. Salvar SHALL chamar a edição e mostrar o erro da API no card. Cada seção SHALL ter "Adicionar" pelo nome. O seletor de voz SHALL listar primeiro as vozes do gênero e da faixa etária do personagem e mostrar a faixa de cada voz.
@@ -278,22 +251,6 @@ A cena com áudio SHALL mostrar o estado da checagem de pronúncia: "ok", "Pron�
 - **WHEN** o usuário abre uma cena marcada, ouve o áudio e manda gerar de novo
 - **THEN** o novo áudio passa pela checagem e o aviso some se a semelhança atingir o limite
 
-### Requirement: GPU no cartão da ferramenta
-A tela Sistema SHALL mostrar a escolha de GPU dentro do cartão da ferramenta que a usa, e não em seções soltas.
-
-#### Scenario: GPU da voz
-- **WHEN** a tela Sistema lista as ferramentas
-- **THEN** a escolha "GPU da voz" aparece dentro do cartão do VoxCPM2
-
-#### Scenario: GPU do ComfyUI
-- **WHEN** a tela Sistema lista as ferramentas
-- **THEN** a escolha "GPU do ComfyUI" aparece dentro do cartão do ComfyUI
-- **AND** não há mais seções de GPU soltas abaixo dos cartões
-
-#### Scenario: Resolução do LTX
-- **WHEN** a tela Sistema mostra o pacote de movimento LTX-Video
-- **THEN** a escolha da resolução do vídeo com movimento aparece dentro do cartão do LTX-Video, e não numa seção solta
-
 ### Requirement: Vozes na tela Sistema
 A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir um projeto, pelo cartão do VoxCPM2.
 
@@ -405,3 +362,38 @@ O seletor de voz de um personagem SHALL mostrar as vozes que outro personagem ou
 #### Scenario: Voz de outro personagem (teste automatizado)
 - **WHEN** "Ana" usa `voxcpm/padrao-adulto_f1` e o editor abre o seletor de "Bia"
 - **THEN** essa voz aparece desativada com "em uso por Ana"
+
+### Requirement: Seletor de modo de vídeo com o Wan 2.2 14B e vídeos pendentes
+O seletor de modo de vídeo com "Ken Burns" e "Wan 2.2 14B", os dois habilitados, SHALL ficar em "Avançado", na aba Configurações e no passo Técnica do wizard; à vista, o movimento vem do visual. Com o Wan 2.2 14B, a aba Configurações SHALL mostrar "Usar Ken Burns se faltar memória de vídeo". "Gerar vídeos" na tela do episódio SHALL ficar desabilitado sem cena pendente ou, no modo `movimento`, sem o kit `video_ia` instalado.
+
+#### Scenario: Dois modos (teste automatizado)
+- **WHEN** a aba Configurações recebe um projeto em `movimento`/`wan`
+- **THEN** o seletor mostra "Wan 2.2 14B" e a opção "Usar Ken Burns se faltar memória de vídeo"
+
+#### Scenario: Modo movimento desabilitado (verificação na tela)
+- **WHEN** o usuário abre "Avançado" na aba Configurações
+- **THEN** nenhum dos dois modos aparece desabilitado ou com "em breve"
+
+#### Scenario: Gerar vídeos sem o kit (teste automatizado)
+- **WHEN** o projeto está em `movimento`, há cena com imagem e sem vídeo, e o kit `video_ia` não está instalado
+- **THEN** "Gerar vídeos" fica desabilitado; com o kit instalado, fica habilitado
+
+#### Scenario: Gerar vídeos pendentes (verificação na tela)
+- **WHEN** há cenas do episódio com imagem e sem vídeo e o usuário clica em "Gerar vídeos" em "Avançado"
+- **THEN** só essas cenas mostram progresso de vídeo e terminam com o player
+
+#### Scenario: Modo escolhido no wizard (verificação na tela)
+- **WHEN** o usuário cria um projeto escolhendo o visual "Animação 3D" no passo Técnica
+- **THEN** a aba Configurações do projeto novo mostra esse visual, e o "Avançado" mostra o "Wan 2.2 14B"
+
+### Requirement: GPU e placas no cartão da ferramenta
+A tela Sistema SHALL mostrar a escolha de GPU dentro do cartão da ferramenta que a usa, e não em seções soltas.
+
+#### Scenario: GPU da voz
+- **WHEN** a tela Sistema lista as ferramentas
+- **THEN** a escolha "GPU da voz" aparece dentro do cartão do VoxCPM2
+
+#### Scenario: Placas do ComfyUI
+- **WHEN** a tela Sistema lista as ferramentas
+- **THEN** o painel "Placas do ComfyUI" aparece dentro do cartão do ComfyUI
+- **AND** não há mais seções de GPU soltas abaixo dos cartões

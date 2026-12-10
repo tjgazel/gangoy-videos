@@ -25,7 +25,7 @@ Define como o usuário edita uma cena do episódio (texto, campos em português 
 - **THEN** a resposta é 400 citando a faixa de 3 a 6; num projeto em `ken_burns`, 10 é aceito
 
 ### Requirement: Assinatura e estado desatualizado
-Ao concluir, os jobs de voz, imagem e vídeo SHALL gravar na cena a assinatura (hash) das entradas que usaram: voz = texto falado e voz resolvida; imagem = prompt positivo, negativo, seed e checkpoint; vídeo = assinatura da imagem, duração e modo de vídeo. Os estados de voz e de render SHALL trazer `desatualizada: true` quando o arquivo existe e a assinatura atual difere da gravada. Assinatura gravada nula (mídia antiga) SHALL contar como em dia.
+Ao concluir, os jobs de voz, imagem e vídeo SHALL gravar na cena a assinatura (hash) das entradas que usaram: voz = texto falado e voz resolvida; imagem = prompt positivo, negativo e seed; vídeo = assinatura da imagem, duração e modo de vídeo. Os estados de voz e de render SHALL trazer `desatualizada: true` quando o arquivo existe e a assinatura atual difere da gravada. Assinatura gravada nula (mídia antiga) SHALL contar como em dia.
 
 #### Scenario: Fala editada desatualiza a voz (teste automatizado)
 - **WHEN** a cena 2 tem voz sintetizada e o cliente edita o `texto_fala`

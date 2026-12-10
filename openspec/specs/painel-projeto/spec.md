@@ -54,10 +54,10 @@ As colunas SHALL dividir a largura disponível, com largura mínima de 220 px; s
 - **THEN** as 6 colunas aparecem lado a lado, ocupando a largura toda
 
 ### Requirement: Aba Configurações
-A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, o visual (cards), o modo de voz, a voz do narrador (`seletor_voz`) e a duração média do episódio. Em "Avançado", recolhido: o modelo do Ollama, o estilo, o checkpoint (só os instalados; sem nenhum, aviso com link para Sistema), o modo de vídeo e, com LTX ou Wan, o estado dos pesos. O documento e as páginas SHALL aparecer só para leitura. Uma ideia diferente SHALL pedir confirmação de que o plano e as cenas serão gerados de novo e, confirmada, gerar o enredo.
+A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, o visual (cards), o modo de voz, a voz do narrador (`seletor_voz`) e a duração média do episódio. Em "Avançado", recolhido: o modelo do Ollama, o modo de vídeo ("Ken Burns" ou "Wan 2.2 14B") e, com o Wan 2.2 14B, a opção "Usar Ken Burns se faltar memória de vídeo". O documento e as páginas SHALL aparecer só para leitura. Uma ideia diferente SHALL pedir confirmação de que o plano e as cenas serão gerados de novo e, confirmada, gerar o enredo.
 
 #### Scenario: Salvar o modo de vídeo (teste automatizado)
-- **WHEN** o usuário abre "Avançado", troca o modo de vídeo para LTX e salva
+- **WHEN** o usuário abre "Avançado", troca o modo de vídeo para "Wan 2.2 14B" e salva
 - **THEN** o projeto é gravado com `modo_video` `movimento` e `visual` `personalizado`
 
 #### Scenario: Ideia nova (teste automatizado)
@@ -66,7 +66,7 @@ A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, 
 
 #### Scenario: Avançado recolhido (teste automatizado)
 - **WHEN** o usuário abre a aba
-- **THEN** vê os cards de visual e não vê os campos de checkpoint, estilo e modo de vídeo até abrir "Avançado"
+- **THEN** vê os cards de visual e não vê os campos de modelo do Ollama e modo de vídeo até abrir "Avançado"
 
 ### Requirement: Aba Plano da história
 A aba SHALL ter o que hoje está no Roteiro sobre o plano:
@@ -89,17 +89,6 @@ A aba SHALL listar os episódios com vídeo final exportado, cada um com o playe
 #### Scenario: Dois finais (teste automatizado)
 - **WHEN** os episódios 1 e 2 têm vídeo final e o 2 está desatualizado
 - **THEN** a aba mostra os dois players, e só o 2 traz o aviso de desatualizado
-
-### Requirement: Descrição do checkpoint e do estilo
-Na aba Configurações, abaixo do checkpoint e do estilo escolhidos, SHALL aparecer a descrição do efeito vinda do catálogo e, no estilo, a licença. "Sem estilo" SHALL dizer que a imagem usa só o checkpoint. Uma LoRA fora do catálogo SHALL aparecer como "LoRA adicionada por você, sem descrição". Trocar a escolha SHALL trocar a descrição na hora, antes de salvar.
-
-#### Scenario: Descrição muda com a escolha (teste automatizado)
-- **WHEN** o usuário troca o checkpoint de "Stable Diffusion XL Base 1.0" para "RealVisXL V5"
-- **THEN** o texto abaixo do campo passa a ser a descrição do RealVisXL
-
-#### Scenario: LoRA do usuário (teste automatizado)
-- **WHEN** a lista de estilos traz `meu_estilo.safetensors`, que não está no catálogo
-- **THEN** ao escolhê-lo, aparece "LoRA adicionada por você, sem descrição"
 
 ### Requirement: Duração do episódio editável
 A aba Configurações SHALL ter "Duração média do episódio (minutos)", de 3 a 10. Com documento, salvar um valor diferente SHALL pedir confirmação de que a divisão do documento em episódios muda e que o plano e as cenas serão gerados de novo; confirmado, SHALL gravar e gerar o enredo. Sem documento, SHALL gravar e avisar que vale para os episódios ainda não gerados.

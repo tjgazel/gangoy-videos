@@ -56,29 +56,6 @@ O cliente SHALL expor `obter_ferramentas` (`GET /api/ferramentas` → array de `
 - **WHEN** `acao_ferramenta(nome, "instalar")` recebe um `nome` fora do conjunto conhecido
 - **THEN** o cliente propaga o erro de 404 com a mensagem em pt-BR devolvida pela API
 
-### Requirement: Função de LoRAs no cliente
-
-O cliente SHALL expor `listar_loras` (`GET /api/loras` → a lista de LoRAs do ComfyUI), devolvendo lista vazia quando o ComfyUI está fora, conforme a resposta da API.
-
-#### Scenario: Tela de render carrega os estilos (verificação na tela)
-
-- **WHEN** a tela Render monta e chama `listar_loras`
-- **THEN** a lista de estilos exibida corresponde aos valores devolvidos pela API (vazia se o ComfyUI está ausente)
-
-### Requirement: Função de renderização no cliente
-
-O cliente SHALL expor `renderizar_tudo` (`POST /api/render/:id` com opções `{ estilo?, duracao_s? }`) e `renderizar_cena` (`POST /api/render/:id/cena/:ordem`), devolvendo `JobsEnfileirados` (`{ jobs: [{ id, referencia }] }`, resposta 202) e propagando como `ErroApi` os erros síncronos de validação (400, 404, 422).
-
-#### Scenario: Renderizar todas as cenas (teste automatizado)
-
-- **WHEN** `renderizar_tudo(id, { estilo, duracao_s })` é chamada e o backend responde 202
-- **THEN** o cliente envia `POST /api/render/:id` com essas opções e devolve `{ jobs }` com `id` e `referencia` de cada job
-
-#### Scenario: Cena interrompida propaga ErroApi (teste automatizado)
-
-- **WHEN** o backend responde 400 ou 422 de validação síncrona com `erro` e `sugestao` (a falha de uma cena durante a execução não chega mais nesta resposta: aparece no job)
-- **THEN** o cliente lança `ErroApi` com a mensagem e a sugestão preservadas
-
 ### Requirement: Funções de voz e tipos Voz e EstadoVoz no cliente
 
 O cliente SHALL expor `listar_vozes` (`GET /api/vozes` → array de `Voz`), `sintetizar_vozes` (`POST /api/voz/:id` → `JobsEnfileirados`) e `sintetizar_voz_cena` (`POST /api/voz/:id/cena/:ordem` → `JobsEnfileirados` com um job), além dos tipos `Voz` (`id` e nome amigável) e `EstadoVoz` (`alias` e `cenas` com `ordem`, `status` e `audio`).
@@ -183,3 +160,17 @@ A função `exportar_mp4(id, episodio?)` SHALL aceitar o episódio. Todas SHALL 
 #### Scenario: Upload pelo cliente (teste automatizado)
 - **WHEN** `enviar_documento` é chamado com um `File` `historia.pdf` e a API responde 422
 - **THEN** a requisição vai para `/api/projetos/<id>/documento?nome=historia.pdf` com o corpo cru e o token, e a função lança `ErroApi` com a `sugestao`
+
+### Requirement: Função de renderização de cena no cliente
+
+O cliente SHALL expor `renderizar_cena` (`POST /api/render/:id/cena/:ordem`), devolvendo `JobsEnfileirados` (`{ jobs: [{ id, referencia }] }`, resposta 202) e propagando como `ErroApi` os erros síncronos de validação (400, 404, 422).
+
+#### Scenario: Renderizar uma cena (teste automatizado)
+
+- **WHEN** `renderizar_cena(id, ordem)` é chamada e o backend responde 202
+- **THEN** o cliente envia `POST /api/render/:id/cena/:ordem` e devolve `{ jobs }` com `id` e `referencia` de cada job
+
+#### Scenario: Cena interrompida propaga ErroApi (teste automatizado)
+
+- **WHEN** o backend responde 400 ou 422 de validação síncrona com `erro` e `sugestao` (a falha de uma cena durante a execução não chega mais nesta resposta: aparece no job)
+- **THEN** o cliente lança `ErroApi` com a mensagem e a sugestão preservadas
