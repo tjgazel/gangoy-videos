@@ -13,7 +13,7 @@ Exceção só por dependência real (o treinador precisa de vídeos publicados).
 | 1 | estudio-base, frontend-react, estudar-referencias, resumo-fiel-documento | feito | Base de dados, telas, estudo de referências e resumo fiel do documento |
 | 2 | narracao-primeiro | feito | Voz → palavras com tempo (whisper) → cenas; linha do tempo JSON renderizada no Remotion |
 | 3 | kits-e-motores | feito | Kits de modelos, Z-Image Turbo, Wan 2.2 14B, ACE-Step, MMAudio, um ComfyUI por placa |
-| 4 | descobrir-canais | feito (verificada no Chrome; a arquivar) | Entrada: nicho/tema → canais de referência encontrados e avaliados → estudo de referências |
+| 4 | descobrir-canais | feito | Entrada: nicho/tema → canais de referência encontrados e avaliados → estudo de referências |
 | 5 | **modelo-padrao** | **a planejar (próxima)** | Um modelo do Ollama só, com visão, escolhido na tela Sistema e usado por todos os jobs de IA; sai a escolha por projeto e as regras de fallback espalhadas, para o Ollama não trocar de modelo na GPU |
 | 6 | formatos | planejada (ajustar: delta de esquema-banco conta as tabelas do radar) | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
 | 7 | pacote-publicacao | a planejar | Título, promessa e capa definidos antes do roteiro; descrição, tags |
