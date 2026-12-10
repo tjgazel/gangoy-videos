@@ -1,5 +1,4 @@
-// frontend-react · 6.9 · Episódio, parte 3: FinalEpisodio, PlayerEpisodio e MontagemTimeline.
-// Reproduz testes/ui/final_episodio.test.ts, player_episodio.test.ts e montagem_timeline.test.ts.
+// frontend-react · 6.9 · Episódio, parte 3: FinalEpisodio (o player e a linha do tempo ficam em estudio_linha_do_tempo.test.tsx).
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,8 +23,6 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api', () => api)
 
 import { FinalEpisodio } from '@/componentes/episodio/final_episodio'
-import { MontagemTimeline } from '@/componentes/episodio/montagem_timeline'
-import { PlayerEpisodio } from '@/componentes/episodio/player_episodio'
 import { reiniciar_fila, useFilaStore } from '@/stores/fila'
 import { reiniciar_projeto_atual, useProjetoAtualStore } from '@/stores/projeto_atual'
 
@@ -122,13 +119,6 @@ describe('Vídeo final do episódio', () => {
     expect(screen.getByTestId('arquivo-audio')).toHaveAttribute('href', '/api/midia/p1/video_final_ep2.m4a')
   })
 
-  it('linha do tempo só com as cenas do episódio, a sem clipe marcada', async () => {
-    await montar_final()
-    expect(screen.queryByTestId('clipe-1')).toBeNull()
-    expect(within(screen.getByTestId('clipe-4')).getByTestId('clipe-faltante')).toBeInTheDocument()
-    expect(within(screen.getByTestId('clipe-5')).queryByTestId('clipe-faltante')).toBeNull()
-  })
-
   it('Rui sem voz: Exportar episódio desativado com o motivo', async () => {
     const { container } = await montar_final()
     act(() =>
@@ -141,177 +131,47 @@ describe('Vídeo final do episódio', () => {
     expect(container.innerHTML).toContain('title="Falta voz para: Rui"')
     expect(screen.getByTitle('Falta voz para: Rui')).toBeInTheDocument()
   })
-})
 
-describe('Player do episódio', () => {
-  const previa = (ordem: number, extra: Record<string, unknown> = {}) => ({
-    ordem,
-    duracao_s: 2,
-    video_url: null,
-    imagem_url: `http://x/img${ordem}.png`,
-    audio_url: `http://x/a${ordem}.wav`,
-    legendas: [{ inicio: 0, fim: 5, texto: `Fala ${ordem}` }],
-    ...extra,
+  it('mostra o volume medido do final', async () => {
+    const dados = JSON.parse(JSON.stringify(montagem))
+    dados.episodios[1].final.lufs = -14.1
+    await montar_final(dados)
+    expect(screen.getByTestId('final-lufs')).toHaveTextContent('-14,1 LUFS')
+    expect(screen.getByTestId('final-episodio-video').querySelector('video')).not.toBeNull()
   })
-  const Midia = (globalThis as unknown as { HTMLMediaElement: { prototype: object } }).HTMLMediaElement
-  const espiar_play = (impl: () => Promise<void> = () => Promise.resolve()) =>
-    vi.spyOn(Midia.prototype as { play: () => Promise<void> }, 'play').mockImplementation(impl)
-  const montar_player = async (on_fechar = vi.fn()) => {
-    const r = render(<PlayerEpisodio projeto_id="p1" n={1} on_fechar={on_fechar} />)
+
+  it('recusa por linha do tempo desatualizada oferece "Remontar linha do tempo"', async () => {
+    const erro = new api.ErroApi('A linha do tempo está desatualizada.')
+    erro.problemas = [{ campo: 'linha_do_tempo', mensagem: 'linha do tempo desatualizada' }]
+    api.exportar_mp4.mockRejectedValue(erro)
+    const on_remontar = vi.fn()
+    api.obter_montagem.mockResolvedValue(montagem)
+    render(<FinalEpisodio projeto_id="p1" episodio={episodio as never} multi on_remontar={on_remontar} />)
     await act(async () => {})
-    return { ...r, on_fechar }
-  }
-
-  beforeEach(() => {
-    vi.spyOn(Midia.prototype as { pause: () => void }, 'pause').mockImplementation(() => {})
+    await userEvent.click(screen.getByTestId('btn-exportar-episodio'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Remontar linha do tempo' }))
+    expect(on_remontar).toHaveBeenCalledTimes(1)
   })
 
-  it('Sequência com cena faltando: 1 → "Cena 2 ainda não gerada" → 3', async () => {
-    vi.useFakeTimers()
-    espiar_play()
-    api.obter_previa_episodio.mockResolvedValue({
-      cenas: [previa(1), previa(2, { imagem_url: null, audio_url: null, legendas: [] }), previa(3)],
-    })
-    await montar_player()
-    expect(api.obter_previa_episodio).toHaveBeenCalledWith('p1', 1)
-    expect(screen.getByText('Cena 1 de 3')).toBeInTheDocument()
-    fireEvent.ended(screen.getByTestId('player-audio'))
-    expect(screen.getByText('Cena 2 ainda não gerada')).toBeInTheDocument()
-    await act(async () => {
-      vi.advanceTimersByTime(2000)
-    })
-    expect(screen.getByText('Cena 3 de 3')).toBeInTheDocument()
+  it('caso combinado (desatualizada + arquivo faltando) também oferece "Remontar linha do tempo"', async () => {
+    const erro = new api.ErroApi('Não dá para exportar.')
+    erro.problemas = [{ campo: 'linha_do_tempo', mensagem: 'está desatualizada' }, { campo: 'cena_4', mensagem: 'sem video.mp4' }]
+    api.exportar_mp4.mockRejectedValue(erro)
+    api.obter_montagem.mockResolvedValue(montagem)
+    render(<FinalEpisodio projeto_id="p1" episodio={episodio as never} multi on_remontar={vi.fn()} />)
+    await act(async () => {})
+    await userEvent.click(screen.getByTestId('btn-exportar-episodio'))
+    expect(await screen.findByRole('button', { name: 'Remontar linha do tempo' })).toBeInTheDocument()
   })
 
-  it('ao abrir, já toca a voz da cena 1 (o áudio existe quando o play é chamado)', async () => {
-    const tocados: string[] = []
-    vi.spyOn(Midia.prototype as { play: () => Promise<void> }, 'play').mockImplementation(function (this: { getAttribute(n: string): string | null }) {
-      tocados.push(this.getAttribute('src') ?? '')
-      return Promise.resolve()
-    })
-    api.obter_previa_episodio.mockResolvedValue({ cenas: [previa(1), previa(2)] })
-    await montar_player()
-    expect(tocados).toContain('http://x/a1.wav')
-  })
-
-  it('play recusado pelo navegador: o botão volta a "Tocar"', async () => {
-    espiar_play(() => Promise.reject(new Error('NotAllowedError')))
-    api.obter_previa_episodio.mockResolvedValue({ cenas: [previa(1), previa(2)] })
-    await montar_player()
-    expect(await screen.findByRole('button', { name: 'Tocar' })).toBeInTheDocument()
-  })
-
-  it('botões seguinte e anterior; fechar chama on_fechar; legenda e limpeza do timer', async () => {
-    espiar_play()
-    api.obter_previa_episodio.mockResolvedValue({ cenas: [previa(1), previa(2)] })
-    const { on_fechar, container } = await montar_player()
-    expect(screen.getByTestId('player-legenda')).toHaveTextContent('Fala 1')
-    await userEvent.click(screen.getByTestId('player-seguinte'))
-    expect(screen.getByText('Cena 2 de 2')).toBeInTheDocument()
-    await userEvent.click(screen.getByTestId('player-anterior'))
-    expect(screen.getByText('Cena 1 de 2')).toBeInTheDocument()
-    await userEvent.click(screen.getByTestId('player-fechar'))
-    expect(on_fechar).toHaveBeenCalled()
-    sem_vazamento(container)
-  })
-
-  it('falha ao carregar mostra o erro; sem cenas mostra o vazio', async () => {
-    api.obter_previa_episodio.mockRejectedValue(new Error('Sem prévia'))
-    const a = await montar_player()
-    expect(screen.getByTestId('player-erro')).toHaveTextContent('Sem prévia')
-    a.unmount()
-    api.obter_previa_episodio.mockResolvedValue({ cenas: [] })
-    await montar_player()
-    expect(screen.getByTestId('player-vazio')).toHaveTextContent('Episódio sem cenas.')
-  })
-
-  it('ao desmontar, o timer da cena sem mídia é cancelado', async () => {
-    vi.useFakeTimers()
-    espiar_play()
-    api.obter_previa_episodio.mockResolvedValue({
-      cenas: [previa(1, { imagem_url: null, audio_url: null }), previa(2)],
-    })
-    const { unmount } = await montar_player()
-    expect(vi.getTimerCount()).toBe(1)
-    unmount()
-    expect(vi.getTimerCount()).toBe(0)
-  })
-})
-
-describe('MontagemTimeline', () => {
-  const cenas = [
-    { ordem: 1, video: true, duracao_s: 4, audio: true, audio_exigido: true, miniatura: '/api/midia/p1/cena_1/imagem.png' },
-    { ordem: 2, video: true, duracao_s: 5.25, audio: false, audio_exigido: true, miniatura: null },
-    { ordem: 3, video: false, duracao_s: null, audio: true, audio_exigido: true, miniatura: null },
-  ]
-
-  it('timeline_em_ordem_com_duracao', () => {
-    render(<MontagemTimeline cenas={cenas} />)
-    const itens = screen.getAllByRole('listitem')
-    expect(itens).toHaveLength(3)
-    expect(itens[0]).toHaveTextContent('Cena 1')
-    expect(itens[0]).toHaveTextContent('4,0 s')
-    expect(itens[1]).toHaveTextContent('Cena 2')
-    expect(itens[1]).toHaveTextContent('5,3 s')
-    expect(itens[2]).toHaveTextContent('Cena 3')
-  })
-
-  it('indicador_audio_ausente_na_cena_2', () => {
-    render(<MontagemTimeline cenas={cenas} />)
-    expect(within(screen.getByTestId('clipe-1')).getByTestId('audio-ok')).toBeInTheDocument()
-    expect(within(screen.getByTestId('clipe-2')).getByTestId('audio-ausente')).toBeInTheDocument()
-    expect(within(screen.getByTestId('clipe-2')).queryByTestId('audio-ok')).toBeNull()
-  })
-
-  it('cena_sem_clipe_marcada_faltante', () => {
-    render(<MontagemTimeline cenas={cenas} />)
-    expect(within(screen.getByTestId('clipe-3')).getByTestId('clipe-faltante')).toBeInTheDocument()
-    expect(screen.getByTestId('clipe-3')).toHaveTextContent('Sem clipe')
-    expect(within(screen.getByTestId('clipe-1')).queryByTestId('clipe-faltante')).toBeNull()
-  })
-
-  it('aria_label_no_indicador', () => {
-    render(<MontagemTimeline cenas={cenas} />)
-    expect(within(screen.getByTestId('clipe-1')).getByTestId('audio-ok')).toHaveAttribute('aria-label', 'Cena 1 com áudio')
-    expect(within(screen.getByTestId('clipe-2')).getByTestId('audio-ausente')).toHaveAttribute('aria-label', 'Cena 2 sem áudio')
-  })
-
-  describe('Grupos na linha do tempo', () => {
-    const cinco = [1, 2, 3, 4, 5].map((ordem) => ({ ordem, video: true, duracao_s: 4, audio: true, audio_exigido: true, miniatura: null }))
-    const ep = (numero: number, titulo: string, n: number) => ({
-      numero, titulo, cenas: n, duracao_s: n * 4, final: { url: '', existe: false, desatualizado: false },
-    })
-
-    it('com dois episódios mostra um grupo por episódio, em ordem, com cabeçalho', () => {
-      render(<MontagemTimeline cenas={cinco} episodios={[ep(1, 'Começo', 3), ep(2, 'Fim', 2)] as never} />)
-      const grupos = screen.getAllByTestId('grupo-timeline')
-      expect(grupos).toHaveLength(2)
-      const cab = screen.getAllByTestId('cabecalho-timeline')
-      expect(cab[0]).toHaveTextContent(/^Episódio 1 · Começo$/)
-      expect(cab[1]).toHaveTextContent(/^Episódio 2 · Fim$/)
-      expect(within(grupos[0]).getAllByRole('listitem')).toHaveLength(3)
-      expect(within(grupos[1]).getAllByRole('listitem')).toHaveLength(2)
-      expect(within(grupos[1]).getByTestId('clipe-4')).toBeInTheDocument()
-    })
-
-    it('com um episódio só não tem cabeçalho e lista como antes', () => {
-      render(<MontagemTimeline cenas={cinco} episodios={[ep(1, 'Único', 5)] as never} />)
-      expect(screen.queryByTestId('cabecalho-timeline')).toBeNull()
-      expect(screen.queryByTestId('grupo-timeline')).toBeNull()
-      expect(screen.getAllByRole('listitem')).toHaveLength(5)
-    })
-  })
-
-  it('a miniatura leva o token de sessão na query (img não manda header)', () => {
-    ;(window as unknown as { gangoy?: { token?: string } }).gangoy = { token: 'tok123' }
-    try {
-      const { container } = render(<MontagemTimeline cenas={cenas} />)
-      const src = container.querySelector('img')?.getAttribute('src') ?? ''
-      expect(src).toContain('/api/midia/p1/cena_1/imagem.png')
-      expect(src).toContain('t=tok123')
-      sem_vazamento(container)
-    } finally {
-      delete (window as unknown as { gangoy?: unknown }).gangoy
-    }
+  it('recusa por arquivo faltando não oferece "Remontar"', async () => {
+    const erro = new api.ErroApi('Há cenas sem vídeo')
+    erro.problemas = [{ campo: 'cena_4', mensagem: 'sem video.mp4' }]
+    api.exportar_mp4.mockRejectedValue(erro)
+    render(<FinalEpisodio projeto_id="p1" episodio={episodio as never} multi on_remontar={vi.fn()} />)
+    await act(async () => {})
+    await userEvent.click(screen.getByTestId('btn-exportar-episodio'))
+    await screen.findByTestId('problemas-export')
+    expect(screen.queryByRole('button', { name: 'Remontar linha do tempo' })).toBeNull()
   })
 })

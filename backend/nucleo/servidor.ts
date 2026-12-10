@@ -99,6 +99,7 @@ import { gpu_voz_efetiva } from '../fila/agendador_gpu'
 import { registrar_rotas_vozes_locais } from '../voz/rotas_vozes_locais'
 import { registrar_rotas_referencias, type ContextoRotasReferencias } from '../referencias/rotas_referencias'
 import { registrar_rotas_canais } from '../canais/rotas_canais'
+import { registrar_rotas_linha_do_tempo } from '../linha_do_tempo/rotas_linha_do_tempo'
 import { caminhos_download, sondar_download } from '../ferramentas/instalar_download'
 import { criar_youtube_download } from '../referencias/youtube_download'
 import { criar_router_projetos } from '../projetos/rotas_projetos'
@@ -299,6 +300,9 @@ export function criar_servidor(
     // estudar-referencias · D4 · Fala com tempos (idioma automático).
     transcrever_segmentos: async (arquivo, duracao_s, signal) =>
       transcritor_real()?.transcrever_segmentos(arquivo, duracao_s, signal) ?? sem_ffmpeg,
+    // narracao-primeiro · D2 · Fala com tempo por palavra, no idioma do canal.
+    transcrever_palavras: async (wav, idioma, signal) =>
+      transcritor_real()?.transcrever_palavras(wav, idioma, signal) ?? sem_ffmpeg,
   }
   const barramento = deps.barramento ?? criar_barramento()
   vincular_barramento(banco, barramento)
@@ -690,6 +694,7 @@ export function criar_servidor(
   registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, chat: voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal)) })
   registrar_rotas_personagens(app, { banco })
   registrar_rotas_canais(app, { banco, resolver_workspace })
+  registrar_rotas_linha_do_tempo(app, { banco, resolver_workspace, sondar: deps.sondar })
   registrar_rotas_referencias(app, {
     banco,
     resolver_workspace,

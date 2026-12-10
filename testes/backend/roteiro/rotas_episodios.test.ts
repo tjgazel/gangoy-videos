@@ -363,6 +363,8 @@ describe('episodio-concluido-e-continuacao 1.2 — Conclusão e vídeo final na 
     const final = path.join(pasta_projeto(workspace, alias), 'video_final_ep2.mp4')
     writeFileSync(final, 'mp4-falso')
     utimesSync(final, 1000, 1000)
+    // Critério do final desatualizado: a linha do tempo do episódio 2 foi gravada depois do final (1000 s).
+    inst.banco.prepare(`INSERT INTO linhas_do_tempo (projeto_id, episodio, versao, conteudo, ajustes, assinaturas, criada_em, atualizada_em) VALUES (?, ?, 1, '{}', '{}', '{}', ?, ?) ON CONFLICT (projeto_id, episodio) DO UPDATE SET atualizada_em = excluded.atualizada_em`).run(id, 2, 1, 2_000_000)
 
     const eps = await listar()
     expect(eps[0]).toMatchObject({ numero: 1, concluido: true, memoria: 'Resumo da memória', final: { existe: false, desatualizado: false } })

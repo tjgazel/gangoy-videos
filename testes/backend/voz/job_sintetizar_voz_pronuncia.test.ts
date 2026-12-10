@@ -11,7 +11,7 @@ import { abrir_banco } from '../../../backend/nucleo/banco'
 import { criar_provedor_voxcpm, type DepsProvedorVoxcpm } from '../../../backend/voz/provedor_voxcpm'
 import { definir_provedor_voxcpm, type PedidoSintese } from '../../../backend/voz/servico_tts'
 import type { VozLocal } from '../../../backend/voz/vozes_locais'
-import type { Transcritor, ResultadoTranscricao } from '../../../backend/voz/transcritor'
+import type { Transcritor, ResultadoPalavras } from '../../../backend/voz/transcritor'
 import { criar_manipulador_sintetizar_voz, type DepsManipuladorVoz } from '../../../backend/voz/job_sintetizar_voz'
 import { executar_como_job } from '../../../backend/fila/ciclo_job'
 import { relogio_real } from '../../../backend/nucleo/relogio'
@@ -67,15 +67,21 @@ function voxcpm_falso(): { deps: DepsProvedorVoxcpm; sementes: number[] } {
   return { deps, sementes }
 }
 
+// Palavras de 0,5 s em sequência para o texto dado.
+function falar(texto: string): { texto: string; palavras: { inicio: number; fim: number; texto: string }[] } {
+  return { texto, palavras: texto.split(' ').map((t, i) => ({ texto: t, inicio: i * 0.5, fim: (i + 1) * 0.5 })) }
+}
+
 // Transcritor falso: lê o conteúdo do WAV e devolve o texto da semelhança mapeada.
 function transcritor_por_conteudo(mapa: Record<string, number>): Transcritor & { chamadas: number } {
   const t = {
     chamadas: 0,
+    transcrever: async () => ({ estado: 'ausente' as const }),
     transcrever_segmentos: async () => ({ estado: 'ausente' as const }),
-    async transcrever(wav: string): Promise<ResultadoTranscricao> {
+    async transcrever_palavras(wav: string): Promise<ResultadoPalavras> {
       t.chamadas++
       const conteudo = readFileSync(wav, 'utf8')
-      return { estado: 'ok', texto: com_semelhanca(mapa[conteudo] ?? 1) }
+      return { estado: 'ok', ...falar(com_semelhanca(mapa[conteudo] ?? 1)) }
     },
   }
   return t
@@ -159,7 +165,7 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     const { projeto_id, audio } = preparar('voxcpm/abc')
     let n = 0
     const falsa = async (pedido: PedidoSintese) => { n++; writeFileSync(pedido.saida, 'falsa'); return { ok: true } }
-    const ausente: Transcritor = { transcrever: async () => ({ estado: 'ausente' }), transcrever_segmentos: async () => ({ estado: 'ausente' }) }
+    const ausente: Transcritor = { transcrever: async () => ({ estado: 'ausente' }), transcrever_segmentos: async () => ({ estado: 'ausente' }), transcrever_palavras: async () => ({ estado: 'ausente' }) }
     const final = await rodar(projeto_id, { sintetizar_voz: falsa, transcritor: ausente })
     expect(final?.status).toBe('concluido')
     expect(n).toBe(1)
@@ -170,7 +176,7 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
   it('erro do transcritor ou transcritor não injetado também deixam "nao_verificada"', async () => {
     const falsa = async (pedido: PedidoSintese) => { writeFileSync(pedido.saida, 'falsa'); return { ok: true } }
     const com_erro = preparar('voxcpm/abc')
-    const erro: Transcritor = { transcrever: async () => ({ estado: 'erro', mensagem: 'falhou' }), transcrever_segmentos: async () => ({ estado: 'ausente' }) }
+    const erro: Transcritor = { transcrever: async () => ({ estado: 'erro', mensagem: 'falhou' }), transcrever_segmentos: async () => ({ estado: 'ausente' }), transcrever_palavras: async () => ({ estado: 'erro', mensagem: 'falhou' }) }
     expect((await rodar(com_erro.projeto_id, { sintetizar_voz: falsa, transcritor: erro }))?.status).toBe('concluido')
     expect(cena(com_erro.projeto_id).pronuncia_estado).toBe('nao_verificada')
     const sem = preparar('voxcpm/abc')
@@ -184,7 +190,8 @@ describe('vozes-gratis 3.3 — checagem e tentativas no job', () => {
     const { projeto_id, audio } = preparar('voxcpm/abc')
     const controle = new AbortController()
     const transcritor: Transcritor = {
-      async transcrever() { controle.abort(); return { estado: 'ok', texto: com_semelhanca(0.5) } },
+      transcrever: async () => ({ estado: 'ausente' }),
+      async transcrever_palavras() { controle.abort(); return { estado: 'ok', ...falar(com_semelhanca(0.5)) } },
       transcrever_segmentos: async () => ({ estado: 'ausente' }),
     }
     const job = criar_job(banco, { nome: 'sintetizar_voz', prioridade: 'batch', projeto_id, gpu: '1', parametros: { projeto_id, ordem: 1, workspace: raiz } })

@@ -1,146 +1,116 @@
-// voz-e-montagem-na-tela · 3.3 · Rota POST /api/exportar/:id: pré-validação (D6) antes de
-// enfileirar. 422 com `problemas` e nenhum job criado; 202 quando tudo está presente.
+// narracao-primeiro · 6.5 · Rota POST /api/exportar/:id: recusa (422 com `problemas`, sem job) sem linha do tempo,
+// com ela desatualizada ou com arquivo citado faltando; 202 quando tudo está pronto (export-video).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
-import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
-import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
-import { pasta_cena } from '../../../backend/nucleo/caminhos'
-import { aguardar_jobs, type RespostaJobs } from '../../apoio/aguardar_jobs'
+import { pasta_cena, pasta_projeto } from '../../../backend/nucleo/caminhos'
+import { criar_manipulador_exportar } from '../../../backend/montagem/job_exportar'
 import { criar_personagem } from '../../../backend/personagens/personagens'
-import { canal_padrao } from '../../apoio/canal_padrao'
+import { aguardar_jobs, type RespostaJobs } from '../../apoio/aguardar_jobs'
+import { criar_ambiente, criar_projeto_com_cenas, type Ambiente, type CenaFalsa } from '../../apoio/projeto_com_narracao'
+import { ffmpeg_fake, renderizador_fake, type Registro } from '../../apoio/exportar_fakes'
 
-let dir: string
-let workspace: string
-let inst: InstanciaServidor
-let base: string
-
+let amb: Ambiente
+let registro: Registro
 beforeEach(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'gangoy-rexp-'))
-  workspace = path.join(dir, 'ws')
-  mkdirSync(workspace, { recursive: true })
-  inst = criar_servidor({
-    caminho_banco: path.join(dir, 'gangoy.sqlite'),
-    porta: 0,
-    fonte_recursos: fonte_sistema,
-    url_ollama: 'http://127.0.0.1:1',
-    url_comfyui: 'http://127.0.0.1:1',
-    ffmpeg: async (_binario, args) => {
-      writeFileSync(args[args.length - 1], 'mp4-falso')
-    },
+  registro = { render: [], ffmpeg: [] }
+  amb = await criar_ambiente({
+    manipuladores: { exportar: criar_manipulador_exportar({ renderizar: renderizador_fake(registro), ffmpeg: ffmpeg_fake(registro), sondar: async () => 4 }) },
   })
-  await inst.iniciar()
-  base = `http://127.0.0.1:${inst.porta}`
-  const res = await fetch(`${base}/api/workspace`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ caminho: workspace }),
-  })
-  expect(res.status).toBe(200)
 })
+afterEach(async () => { await amb.parar() })
 
-afterEach(async () => {
-  await inst?.parar()
-  rmSync(dir, { recursive: true, force: true })
-})
+const P = (...t: string[]) => t.map((texto, i) => ({ texto, inicio: i * 0.8, fim: i * 0.8 + 0.7 }))
+const completa = (n: number): CenaFalsa => ({ fala: `Fala ${n}.`, audio_s: 2, palavras: P('Fala', `${n}.`), imagem: true })
+const jobs_exportar = () => listar_jobs(amb.inst.banco).filter((j) => j.nome === 'exportar')
 
-async function criar_projeto_com_cenas(num_cenas: number): Promise<{ id: string; alias: string }> {
-  const res = await fetch(`${base}/api/projetos`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Exportar', modelo: 'm', num_cenas, canal_id: await canal_padrao(base) }),
-  })
-  expect(res.status).toBe(201)
-  const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }
-  const insere = inst.banco.prepare(
-    'INSERT INTO cenas (id, projeto_id, ordem, descricao, texto_fala, falante, seed, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-  )
-  for (let ordem = 1; ordem <= num_cenas; ordem++) {
-    insere.run(`cena-${projeto.id}-${ordem}`, projeto.id, ordem, `desc ${ordem}`, `fala ${ordem}`, 'narrador', '1', Date.now())
-  }
-  return projeto
-}
+const montar = (id: string, n = 1) => fetch(`${amb.base}/api/projetos/${id}/episodios/${n}/linha-do-tempo`, { method: 'POST' })
+const exportar = (id: string, corpo?: unknown) =>
+  fetch(`${amb.base}/api/exportar/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo === undefined ? undefined : JSON.stringify(corpo) })
+type Erro = { erro: string; sugestao: string; problemas: Array<{ campo: string; mensagem: string }> }
 
-function gravar(alias: string, ordem: number, arquivo: string): void {
-  const pasta = pasta_cena(workspace, alias, ordem)
-  mkdirSync(pasta, { recursive: true })
-  writeFileSync(path.join(pasta, arquivo), 'x')
-}
-
-describe('voz-e-montagem-na-tela 3.3 — rota de export', () => {
-  it('export_recusa_com_problemas: cena 2 sem vídeo e cena 3 com fala sem áudio → 422 e nenhum job', async () => {
-    const p = await criar_projeto_com_cenas(3)
-    gravar(p.alias, 1, 'video.mp4')
-    gravar(p.alias, 1, 'audio.wav')
-    gravar(p.alias, 2, 'audio.wav')
-    gravar(p.alias, 3, 'video.mp4')
-
-    const res = await fetch(`${base}/api/exportar/${p.id}`, { method: 'POST' })
+describe('narracao-primeiro 6.5 — rota de exportação', () => {
+  it('Sem linha do tempo: 422 em pt-BR pedindo para montar e nenhum job', async () => {
+    const p = await criar_projeto_com_cenas(amb, [completa(1), completa(2)])
+    const res = await exportar(p.id)
     expect(res.status).toBe(422)
-    const corpo = (await res.json()) as { erro: string; sugestao: string; problemas: Array<{ campo: string; mensagem: string }> }
-    expect(corpo.erro).toBeTruthy()
-    expect(corpo.sugestao).toBeTruthy()
-    expect(corpo.problemas).toEqual([
-      { campo: 'cena_2', mensagem: 'sem video.mp4' },
-      { campo: 'cena_3', mensagem: 'sem audio.wav' },
-    ])
-    expect(listar_jobs(inst.banco).filter((j) => j.nome === 'exportar')).toHaveLength(0)
+    const corpo = (await res.json()) as Erro
+    expect(corpo.erro).toContain('linha do tempo')
+    expect(corpo.sugestao).toContain('Montar linha do tempo')
+    expect(corpo.problemas).toEqual([{ campo: 'linha_do_tempo', mensagem: 'ainda não foi montada' }])
+    expect(jobs_exportar()).toHaveLength(0)
   })
 
-  it('export_aceito_202: tudo presente → 202 com referência export:<id>:final', async () => {
-    const p = await criar_projeto_com_cenas(2)
-    for (const ordem of [1, 2]) {
-      gravar(p.alias, ordem, 'video.mp4')
-      gravar(p.alias, ordem, 'audio.wav')
-    }
-    const res = await fetch(`${base}/api/exportar/${p.id}`, { method: 'POST' })
+  it('Linha do tempo desatualizada (voz de uma cena mudou): 422 citando a linha e nenhum job', async () => {
+    const p = await criar_projeto_com_cenas(amb, [completa(1), completa(2)])
+    expect((await montar(p.id)).status).toBe(200)
+    amb.inst.banco.prepare("UPDATE cenas SET assinatura_voz = 'voz-nova' WHERE projeto_id = ? AND ordem = 2").run(p.id)
+    const res = await exportar(p.id)
+    expect(res.status).toBe(422)
+    const corpo = (await res.json()) as Erro
+    expect(corpo.erro).toBe('A linha do tempo do episódio 1 está desatualizada.')
+    expect(corpo.sugestao).toContain('Montar linha do tempo')
+    expect(corpo.problemas).toEqual([{ campo: 'linha_do_tempo', mensagem: 'está desatualizada' }])
+    expect(jobs_exportar()).toHaveLength(0)
+  })
+
+  it('Arquivo citado faltando: 422 e problemas cita a cena e o arquivo', async () => {
+    const p = await criar_projeto_com_cenas(amb, [completa(1), completa(2)])
+    expect((await montar(p.id)).status).toBe(200)
+    rmSync(path.join(pasta_cena(amb.workspace, p.alias, 2), 'audio.wav'))
+    const res = await exportar(p.id)
+    expect(res.status).toBe(422)
+    const corpo = (await res.json()) as Erro
+    expect(corpo.problemas).toContainEqual({ campo: 'cena_2', mensagem: 'sem audio.wav' })
+    expect(corpo.erro).toContain('cena_2')
+    expect(jobs_exportar()).toHaveLength(0)
+  })
+
+  it('Pronto: 202 com referência export:<id>:final, linha nos parâmetros e job concluído com o final gravado', async () => {
+    const p = await criar_projeto_com_cenas(amb, [completa(1), completa(2)])
+    const montada = (await (await montar(p.id)).json()) as { linha_do_tempo: unknown }
+    const res = await exportar(p.id)
     expect(res.status).toBe(202)
     const corpo = (await res.json()) as RespostaJobs
     expect(corpo.jobs).toEqual([{ id: expect.any(String), referencia: `export:${p.id}:final` }])
-    const [job] = await aguardar_jobs(inst, corpo.jobs)
-    expect(job.status).toBe('concluido')
+    const parametros = JSON.parse(jobs_exportar()[0].parametros as string)
+    expect(Object.keys(parametros).sort()).toEqual(['alias', 'linha_do_tempo', 'workspace'])
+    expect(parametros.linha_do_tempo).toEqual(montada.linha_do_tempo)
+    const [job] = await aguardar_jobs(amb.inst, corpo.jobs)
+    expect(job.status, String(job.mensagem)).toBe('concluido')
+    const pasta = pasta_projeto(amb.workspace, p.alias)
+    expect(existsSync(path.join(pasta, 'video_final.mp4'))).toBe(true)
+    expect(JSON.parse(readFileSync(path.join(pasta, 'video_final.json'), 'utf8'))).toMatchObject({ lufs: -14.2 })
   })
 
-  it('o job revalida no início: arquivo que sumiu depois do pedido termina em erro sem chamar o ffmpeg', async () => {
-    const p = await criar_projeto_com_cenas(2)
-    for (const ordem of [1, 2]) gravar(p.alias, ordem, 'video.mp4')
-    // sem audio.wav: a rota recusaria; o job enfileirado direto revalida com a mesma regra.
-    const job = inst.executor.enfileirar({
-      nome: 'exportar',
-      prioridade: 'batch',
-      projeto_id: p.id,
-      referencia: `export:${p.id}:final`,
-      parametros: { alias: p.alias, num_cenas: 2, workspace, cenas: [1, 2].map((ordem) => ({ ordem, texto_fala: 'fala', descricao: 'd' })) },
-    })
-    const final = await inst.executor.aguardar(job.id)
-    expect(final.status).toBe('erro')
-    expect(final.mensagem as string).toContain('cena_1')
-    expect(final.sugestao).toBeTruthy()
+  it('Projeto inexistente: 404', async () => {
+    expect((await exportar('nao-existe')).status).toBe(404)
+  })
+
+  it('pedido inválido: 400', async () => {
+    const p = await criar_projeto_com_cenas(amb, [completa(1)])
+    expect((await exportar(p.id, { episodio: 0 })).status).toBe(400)
   })
 })
 
 // voz-exclusiva-personagem · 3.1 · Exportação bloqueada sem voz (spec voz-tts).
 describe('voz-exclusiva-personagem 3.1 — exportação sem voz de personagem', () => {
   it('Rui sem voz no modo personagens: 409 citando Rui e nenhum job; com voz: 202', async () => {
-    const p = await criar_projeto_com_cenas(2)
-    for (const ordem of [1, 2]) {
-      gravar(p.alias, ordem, 'video.mp4')
-      gravar(p.alias, ordem, 'audio.wav')
-    }
-    inst.banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(p.id)
-    criar_personagem(inst.banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
-    const res = await fetch(`${base}/api/exportar/${p.id}`, { method: 'POST' })
+    const p = await criar_projeto_com_cenas(amb, [completa(1), completa(2)])
+    expect((await montar(p.id)).status).toBe(200)
+    amb.inst.banco.prepare("UPDATE projetos SET modo_voz = 'personagens' WHERE id = ?").run(p.id)
+    criar_personagem(amb.inst.banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
+    const res = await exportar(p.id)
     expect(res.status).toBe(409)
     const corpo = (await res.json()) as { erro: string; sugestao: string }
     expect(corpo.erro).toBe('Falta voz para: Rui.')
     expect(corpo.sugestao).toContain('Personagens')
-    expect(listar_jobs(inst.banco).filter((j) => j.nome === 'exportar')).toHaveLength(0)
+    expect(jobs_exportar()).toHaveLength(0)
 
-    inst.banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ?").run(p.id)
-    const ok = await fetch(`${base}/api/exportar/${p.id}`, { method: 'POST' })
+    amb.inst.banco.prepare("UPDATE personagens SET voz = 'voz_rui' WHERE projeto_id = ?").run(p.id)
+    const ok = await exportar(p.id)
     expect(ok.status).toBe(202)
-    await aguardar_jobs(inst, ((await ok.json()) as RespostaJobs).jobs)
+    await aguardar_jobs(amb.inst, ((await ok.json()) as RespostaJobs).jobs)
   })
 })

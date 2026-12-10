@@ -11,6 +11,16 @@ export interface ErroExport {
   mensagem: string
   sugestao: string | null
   problemas: string[]
+  // A exportação foi recusada porque a linha do tempo está desatualizada: a tela oferece "Remontar".
+  desatualizada: boolean
+}
+
+// Recusa por linha do tempo desatualizada (mensagem, sugestão ou algum problema citam as duas coisas).
+function recusa_por_desatualizada(e: { message: string; sugestao?: string; problemas?: { campo: string; mensagem: string }[] }): boolean {
+  const problemas = e.problemas ?? []
+  if (problemas.some((p) => p.campo === 'linha_do_tempo' && /desatualizad/i.test(p.mensagem))) return true
+  const textos = [e.message, e.sugestao ?? '', ...problemas.map((p) => `${p.campo} ${p.mensagem}`)]
+  return textos.some((t) => /linha[ _]do[ _]tempo/i.test(t) && /desatualizad/i.test(t))
 }
 
 function nome_de(url: string): string {
@@ -41,20 +51,11 @@ export function use_final_episodio({ projeto_id, episodio, multi, on_exportado }
 
   const ep = montagem?.episodios.find((e) => e.numero === episodio.numero) ?? null
 
-  // Cenas do episódio: fatia da lista geral pela contagem `cenas` dos episódios anteriores.
-  let cenas: EstadoMontagem['cenas'] = []
-  if (montagem) {
-    if (!multi) cenas = montagem.cenas
-    else {
-      const antes = montagem.episodios.filter((e) => e.numero < episodio.numero).reduce((s, e) => s + e.cenas, 0)
-      cenas = montagem.cenas.slice(antes, antes + (ep?.cenas ?? episodio.cenas))
-    }
-  }
-
   const nome_video = multi ? `video_final_ep${episodio.numero}.mp4` : 'video_final.mp4'
   const existe = ep?.final.existe ?? montagem?.final.presente ?? episodio.final.existe
   const desatualizado = ep?.final.desatualizado ?? episodio.final.desatualizado
   const duracao_s = ep?.duracao_s ?? episodio.duracao_s
+  const lufs = ep?.final.lufs ?? (multi ? undefined : montagem?.final.lufs) ?? null
   const arquivo_video = ep?.final.url ? nome_de(ep.final.url) : nome_video
   const src_video = url_midia(projeto_id, arquivo_video, montagem?.final.criado_em)
 
@@ -112,8 +113,8 @@ export function use_final_episodio({ projeto_id, episodio, multi, on_exportado }
       if (multi) await exportar_mp4(projeto_id, episodio.numero)
       else await exportar_mp4(projeto_id)
     } catch (e: unknown) {
-      if (e instanceof ErroApi) setErro({ mensagem: e.message, sugestao: e.sugestao ?? null, problemas: (e.problemas ?? []).map(linha_problema) })
-      else setErro({ mensagem: e instanceof Error ? e.message : 'Falha ao exportar o vídeo final.', sugestao: null, problemas: [] })
+      if (e instanceof ErroApi) setErro({ mensagem: e.message, sugestao: e.sugestao ?? null, problemas: (e.problemas ?? []).map(linha_problema), desatualizada: recusa_por_desatualizada(e) })
+      else setErro({ mensagem: e instanceof Error ? e.message : 'Falha ao exportar o vídeo final.', sugestao: null, problemas: [], desatualizada: false })
     } finally {
       setEnfileirando(false)
     }
@@ -122,7 +123,7 @@ export function use_final_episodio({ projeto_id, episodio, multi, on_exportado }
   function cancelar(): void {
     if (!job) return
     useFilaStore.getState().cancelar(job.id).catch((e: unknown) => {
-      setErro({ mensagem: e instanceof Error ? e.message : 'Não foi possível cancelar a exportação.', sugestao: null, problemas: [] })
+      setErro({ mensagem: e instanceof Error ? e.message : 'Não foi possível cancelar a exportação.', sugestao: null, problemas: [], desatualizada: false })
     })
   }
 
@@ -134,7 +135,7 @@ export function use_final_episodio({ projeto_id, episodio, multi, on_exportado }
   }
 
   return {
-    erro, limpar_erro: () => setErro(null), erro_abrir, cenas, duracao_s, motivo_sem_voz, exportando, existe, job, desatualizado,
+    erro, limpar_erro: () => setErro(null), erro_abrir, lufs, duracao_s, motivo_sem_voz, exportando, existe, job, desatualizado,
     src_video, arquivos, pode_abrir, exportar, cancelar, abrir_pasta,
   }
 }

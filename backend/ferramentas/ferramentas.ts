@@ -22,6 +22,7 @@ import {
   deps_reais as deps_instalar_reais,
   instalar_comfyui,
   instalar_ffmpeg,
+  instalar_navegador_render,
   instalar_python,
   type AoProgresso,
   type DepsInstalarFerramentas,
@@ -46,7 +47,7 @@ import {
   type SondaDownload,
 } from './instalar_download'
 
-export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'voxcpm' | 'transcritor' | 'download'
+export type NomeFerramenta = 'ffmpeg' | 'ollama' | 'python' | 'comfyui' | 'voxcpm' | 'transcritor' | 'download' | 'navegador_render'
 export type EstadoFerramenta = 'ok' | 'ausente' | 'falha'
 
 export interface StatusFerramenta {
@@ -87,10 +88,13 @@ export interface ProbesFerramentas {
   // (testes antigos) a ferramenta aparece como "ausente", sem rodar nada.
   download?: DepsDownload
   caminhos_download?: CaminhosDownload
+  // narracao-primeiro 6.1 · executável do Chrome Headless Shell em ferramentas/chrome-headless-shell/.
+  // Opcional: sem ela (testes antigos) a ferramenta aparece como "ausente".
+  navegador_render_binario?(): string | null
 }
 
 export const NOMES_FERRAMENTAS: readonly NomeFerramenta[] = [
-  'ffmpeg', 'ollama', 'python', 'comfyui', 'voxcpm', 'transcritor', 'download',
+  'ffmpeg', 'ollama', 'python', 'comfyui', 'voxcpm', 'transcritor', 'download', 'navegador_render',
 ]
 
 const ROTULOS: Record<NomeFerramenta, string> = {
@@ -101,6 +105,7 @@ const ROTULOS: Record<NomeFerramenta, string> = {
   voxcpm: 'VoxCPM2 (voz local na GPU)',
   transcritor: 'Transcritor (checagem de pronúncia)',
   download: 'Download de vídeos (estudo de referências)',
+  navegador_render: 'Navegador do render (Chrome Headless Shell)',
 }
 
 function nome_valido(nome: string): nome is NomeFerramenta {
@@ -234,6 +239,16 @@ export async function verificar_ferramenta(
       return status_voz_local(nome, await sondar_voz_local(probes, nome))
     case 'download':
       return status_download(await sondar_ferramenta_download(probes))
+    case 'navegador_render': {
+      const binario = probes.navegador_render_binario?.() ?? null
+      return binario
+        ? status('navegador_render', 'ok', `Navegador do render detectado em ${exibir_caminho(binario)}.`)
+        : status(
+            'navegador_render',
+            'ausente',
+            'Navegador do render não encontrado. Use o botão "Instalar" — o app baixa o Chrome Headless Shell (cerca de 130 MB) em ferramentas/chrome-headless-shell/; sem ele o app não exporta o vídeo final.',
+          )
+    }
   }
 }
 
@@ -296,6 +311,16 @@ export async function instalar_ferramenta(
     return status_download(await sondar_ferramenta_download(probes))
   }
   const deps = depsInstalar ?? deps_instalar_reais()
+  if (nome === 'navegador_render') {
+    // narracao-primeiro 6.1 · presente → no-op; ausente (ou "Atualizar") → baixa e normaliza.
+    if (!forcar && probes.navegador_render_binario?.()) return ja_disponivel('navegador_render')
+    const resultado = await instalar_navegador_render(deps, undefined, aoProgresso)
+    if (!resultado.ok) {
+      return status('navegador_render', 'falha', `Não foi possível instalar o navegador do render: ${resultado.erro}. Verifique a rede e tente de novo.`)
+    }
+    const binario = probes.navegador_render_binario?.() ?? null
+    return status('navegador_render', 'ok', binario ? `Navegador do render instalado em ${exibir_caminho(binario)}.` : 'Navegador do render instalado em ferramentas/chrome-headless-shell/.')
+  }
   if (nome === 'ffmpeg') {
     // D-8/D-10: presente → no-op; ausente → download + extração em
     // ferramentas/ffmpeg/ (o bin/ normalizado é candidato aceito pelo probe).
@@ -401,6 +426,13 @@ export function probes_reais(): ProbesFerramentas {
           resolve(false)
         }
       })
+    },
+    navegador_render_binario: () => {
+      const candidatos = [
+        path.join(raiz_ferramentas, 'chrome-headless-shell', 'chrome-headless-shell.exe'),
+        path.join(raiz_ferramentas, 'chrome-headless-shell', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe'),
+      ]
+      return candidatos.find((c) => existsSync(c)) ?? null
     },
     // vozes-gratis 2.6 · sondas reais do VoxCPM2 e do transcritor.
     voz_local: deps_voz_local_reais(),

@@ -4,8 +4,8 @@
 //  - POST /api/render/:id/cena/:ordem: imagem + vídeo gravados no workspace
 //    (projetos/<alias>/cena_<n>/{imagem.png,video.mp4}) + jobs na fila
 //  - POST /api/render/:id: todas as cenas do projeto
-//  - POST /api/exportar/:id: video_final.mp4 na raiz do projeto; sem clipe →
-//    422 com as cenas faltantes (job não é enfileirado)
+//  - POST /api/exportar/:id: sem linha do tempo → 422 (job não é enfileirado); o export feliz está em
+//    rotas_exportar.test.ts (narracao-primeiro 6.5)
 //  - validações: cena fora do range do projeto → 400; duracao_s fora de 3-6 → 400
 // ComfyUI: fake http.createServer (padrão F0 T-12); ffmpeg: fake injetado.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -100,7 +100,7 @@ beforeAll(async () => {
   workspace = mkdtempSync(path.join(tmpdir(), 'gangoy-f2-e2e-ws-'))
 
   // ffmpeg fake: escreve o arquivo de saída (último argumento, na pasta de contorno).
-  const ffmpeg_fake = async (_binario: string, args: string[]): Promise<void> => {
+  const ffmpeg_fake = async (args: string[]): Promise<void> => {
     writeFileSync(args[args.length - 1], MP4_FAKE)
   }
 
@@ -214,29 +214,6 @@ describe('F2 T-4 — rotas render/export/LoRAs (E2E)', () => {
     expect(res.status).toBe(400)
   })
 
-  it('POST /api/exportar/:id: video_final.mp4 na raiz + job exportar concluido', async () => {
-    const projeto = await criar_projeto('Exportar tudo')
-    const res_render = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })
-    expect(res_render.status).toBe(202)
-    await aguardar_jobs(inst!, ((await res_render.json()) as RespostaJobs).jobs)
-    gravar_clipes(projeto.alias, [1, 2])
-
-    const res = await fetch(`${base}/api/exportar/${projeto.id}`, { method: 'POST' })
-    // Lê o corpo UMA única vez (o body do fetch não pode ser consumido 2x).
-    const texto = await res.text()
-    expect(res.status, `exportar deve devolver 202 (corpo: ${texto.slice(0, 160)})`).toBe(202)
-    const corpo = JSON.parse(texto) as RespostaJobs
-    expect(corpo.jobs).toEqual([{ id: expect.any(String), referencia: `export:${projeto.id}:final` }])
-    const [job] = await aguardar_jobs(inst!, corpo.jobs)
-    expect(job.status).toBe('concluido')
-    expect(job.nome).toBe('exportar')
-    expect(job.projeto_id).toBe(projeto.id)
-    expect(job.referencia).toBe(`export:${projeto.id}:final`)
-
-    const esperado = path.join(pasta_projeto(projeto.alias), 'video_final.mp4')
-    expect(existsSync(esperado), 'video_final.mp4 criado').toBe(true)
-  })
-
   it('GET /api/projetos/:id/estado-render: por cena + MP4 final com caminho e tamanho', async () => {
     const projeto = await criar_projeto('Estado render')
 
@@ -267,18 +244,6 @@ describe('F2 T-4 — rotas render/export/LoRAs (E2E)', () => {
     expect(corpo1.cenas.every((c) => typeof c.imagem_atualizada_em === 'number'), 'versão numérica da imagem').toBe(true)
     expect(corpo1.cenas.every((c) => c.imagem && c.video), 'imagens e vídeos presentes').toBe(true)
     expect(corpo1.final.presente).toBe(false)
-
-    // Após exportar: final presente com caminho em video_final.mp4 e tamanho > 0.
-    const exportar = await fetch(`${base}/api/exportar/${projeto.id}`, { method: 'POST' })
-    expect(exportar.status).toBe(202)
-    await aguardar_jobs(inst!, ((await exportar.json()) as RespostaJobs).jobs)
-    const r2 = await fetch(`${base}/api/projetos/${projeto.id}/estado-render`)
-    const corpo2 = (await r2.json()) as {
-      final: { presente: boolean; caminho: string | null; tamanho_bytes: number | null }
-    }
-    expect(corpo2.final.presente).toBe(true)
-    expect(corpo2.final.caminho).toContain('video_final.mp4')
-    expect(corpo2.final.tamanho_bytes).toBeGreaterThan(0)
   })
 
   it('GET /api/projetos/:id/estado-render: projeto inexistente → 404', async () => {
@@ -286,18 +251,15 @@ describe('F2 T-4 — rotas render/export/LoRAs (E2E)', () => {
     expect(res.status).toBe(404)
   })
 
-  it('POST /api/exportar/:id sem clipe: 422 com as cenas faltantes e sem job novo', async () => {
+  it('POST /api/exportar/:id sem linha do tempo: 422 e sem job novo', async () => {
     const projeto = await criar_projeto('Exportar vazio')
     const antes = listar_jobs(inst!.banco).filter((j) => j.nome === 'exportar').length
 
     const res = await fetch(`${base}/api/exportar/${projeto.id}`, { method: 'POST' })
     expect(res.status).toBe(422)
     const corpo = (await res.json()) as { erro: string; sugestao: string; problemas: Array<{ campo: string; mensagem: string }> }
-    expect(corpo.erro).toContain('cena_1')
-    expect(corpo.problemas).toEqual([
-      { campo: 'cena_1', mensagem: 'sem video.mp4' },
-      { campo: 'cena_2', mensagem: 'sem video.mp4' },
-    ])
+    expect(corpo.erro).toContain('linha do tempo')
+    expect(corpo.problemas).toEqual([{ campo: 'linha_do_tempo', mensagem: 'ainda não foi montada' }])
     expect(corpo.sugestao).toBeTruthy()
 
     const depois = listar_jobs(inst!.banco).filter((j) => j.nome === 'exportar').length

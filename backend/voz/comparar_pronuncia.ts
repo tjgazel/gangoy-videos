@@ -87,7 +87,7 @@ function sem_acentos(texto: string): string {
 }
 
 /** Palavras normalizadas de um token original (pode ser nenhuma). */
-function normalizar_token(token: string): string[] {
+export function normalizar_token(token: string): string[] {
   let t = sem_acentos(token.toLowerCase()).replace(/^[^a-z0-9]+|[^a-z0-9ºª]+$/g, '')
   if (!t) return []
   if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '')

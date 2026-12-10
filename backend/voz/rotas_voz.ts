@@ -3,7 +3,7 @@
 // `{ jobs: [{ id, referencia }] }`. A falha do motor aparece no job (status "erro"), não na
 // resposta. Tudo (batch) e cena avulsa (interativo) usam a referência `voz:<id>:cena_<ordem>`.
 import type { DatabaseSync } from 'node:sqlite'
-import { mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { Express } from 'express'
@@ -20,6 +20,7 @@ import type { ProvedorVoxcpm } from './provedor_voxcpm'
 import { catalogo_vozes } from './provedores_voz'
 import { separar_provedor } from './voz'
 import { ErroOperacional } from '../nucleo/erros'
+import { pasta_cena } from '../nucleo/caminhos'
 
 export interface ContextoRotasVoz {
   banco: DatabaseSync
@@ -185,6 +186,37 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
       return
     }
     res.status(202).json({ jobs: [enfileirar_cena(projeto.id, ordem, 'interativo', resolver_workspace())] })
+  })
+
+  // narracao-primeiro · 3.4 · Transcrição das falas já sintetizadas: um job `transcrever_palavras`
+  // (CPU) por cena com fala, com áudio e sem palavras (ou com palavras de outra assinatura de voz).
+  app.post('/api/voz/:id/palavras', (req, res) => {
+    const projeto = obter_projeto(banco, req.params.id)
+    if (!projeto) {
+      res.status(404).json({ erro: 'Projeto não encontrado.' })
+      return
+    }
+    const workspace = resolver_workspace()
+    const gravadas = new Map(
+      (banco.prepare('SELECT ordem, assinatura_voz, voz_palavras, voz_palavras_assinatura FROM cenas WHERE projeto_id = ?')
+        .all(projeto.id) as { ordem: number; assinatura_voz: string | null; voz_palavras: string | null; voz_palavras_assinatura: string | null }[])
+        .map((l) => [l.ordem, l]),
+    )
+    const pendentes = listar_cenas(banco, projeto.id).filter((c) => {
+      if (!audio_exigido(c)) return false
+      if (!existsSync(path.join(pasta_cena(workspace, projeto.alias, c.ordem), 'audio.wav'))) return false
+      const l = gravadas.get(c.ordem)
+      return !l?.voz_palavras || l.voz_palavras_assinatura !== l.assinatura_voz
+    })
+    const jobs = pendentes.map((c) => {
+      const referencia = `palavras:${projeto.id}:cena_${c.ordem}`
+      const job = executor.enfileirar({
+        nome: 'transcrever_palavras', prioridade: 'batch', projeto_id: projeto.id, referencia,
+        parametros: { projeto_id: projeto.id, ordem: c.ordem, workspace },
+      })
+      return { id: job.id, referencia }
+    })
+    res.status(202).json({ jobs })
   })
 
   // Estado de síntese por cena (spec voz-tts): status do ÚLTIMO job `sintetizar_voz` da cena

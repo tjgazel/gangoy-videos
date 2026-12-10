@@ -3,7 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { audio_exigido, estado_final, validar_montagem } from '../../../backend/montagem/montagem'
+import { audio_exigido, estado_final, validar_arquivos_linha } from '../../../backend/montagem/montagem'
+import { linha_exemplo } from '../../apoio/exportar_fakes'
 
 let workspace: string
 const alias = 'meu-video'
@@ -38,26 +39,17 @@ describe('montagem — regras puras', () => {
     expect(audio_exigido({ texto_fala: 'Olá', descricao: '' })).toBe(true)
   })
 
-  it('validar_montagem_lista_faltas: lista cena_N com sem video.mp4 / sem audio.wav', () => {
-    // cena 1 completa, cena 2 sem vídeo (sem fala), cena 3 com vídeo e fala sem áudio, cena 4 muda e ok.
-    criar(1, 'video.mp4')
+  it('validar_arquivos_linha: lista cena_N com o arquivo citado que falta, sem repetir', () => {
+    criar(1, 'imagem.png')
     criar(1, 'audio.wav')
-    criar(3, 'video.mp4')
-    criar(4, 'video.mp4')
-    const cenas = [
-      { ordem: 1, texto_fala: 'a', descricao: 'd' },
-      { ordem: 2, texto_fala: '', descricao: 'd' },
-      { ordem: 3, texto_fala: null, descricao: 'fala da cena 3' },
-      { ordem: 4, texto_fala: ' ', descricao: 'd' },
-    ]
-    expect(validar_montagem(workspace, alias, cenas)).toEqual([
-      { campo: 'cena_2', mensagem: 'sem video.mp4' },
-      { campo: 'cena_3', mensagem: 'sem audio.wav' },
-    ])
+    criar(2, 'audio.wav')
+    rmSync(path.join(pasta(), 'cena_2', 'imagem.png'), { force: true })
+    expect(validar_arquivos_linha(pasta(), linha_exemplo())).toEqual([{ campo: 'cena_2', mensagem: 'sem imagem.png' }])
   })
 
-  it('validar_montagem_lista_faltas: tudo presente devolve lista vazia', () => {
-    expect(validar_montagem(workspace, alias, [{ ordem: 1, texto_fala: 'a', descricao: 'd' }])).toEqual([])
+  it('validar_arquivos_linha: tudo presente devolve lista vazia', () => {
+    criar(2, 'imagem.png')
+    expect(validar_arquivos_linha(pasta(), linha_exemplo())).toEqual([])
   })
 
   it('estado_final_desatualizado: compara o mtime do final com video.mp4 e audio.wav das cenas', () => {
@@ -76,5 +68,25 @@ describe('montagem — regras puras', () => {
 
     utimesSync(final, 4000, 4000) // mais novo que todos
     expect(estado_final(pasta(), cenas)).toMatchObject({ presente: true, desatualizado: false, tamanho_bytes: 5 })
+  })
+
+  it('estado_final com a linha do tempo, final sem marca (antigo): desatualizado só se a linha foi gravada depois do final', () => {
+    const final = path.join(pasta(), 'video_final.mp4')
+    utimesSync(final, 4000, 4000)
+    const cenas = [{ ordem: 1 }, { ordem: 2 }]
+    const linha = (atualizada_ms: number, desatualizada = false) => ({ marca: 'm1', atualizada_ms, desatualizada })
+    expect(estado_final(pasta(), cenas, 'video_final.mp4', linha(3_000_000))).toMatchObject({ desatualizado: false }) // linha mais velha
+    expect(estado_final(pasta(), cenas, 'video_final.mp4', linha(5_000_000))).toMatchObject({ desatualizado: true }) // linha mais nova
+    expect(estado_final(pasta(), cenas, 'video_final.mp4', linha(3_000_000, true))).toMatchObject({ desatualizado: true }) // linha desatualizada
+    expect(estado_final(pasta(), cenas, 'video_final.mp4', null)).toMatchObject({ desatualizado: false }) // sem linha
+  })
+
+  it('estado_final com a marca no json: compara a marca, não o tempo', () => {
+    const final = path.join(pasta(), 'video_final.mp4')
+    utimesSync(final, 4000, 4000)
+    writeFileSync(path.join(pasta(), 'video_final.json'), JSON.stringify({ linha_marca: 'm1' }))
+    const cenas = [{ ordem: 1 }]
+    expect(estado_final(pasta(), cenas, 'video_final.mp4', { marca: 'm1', atualizada_ms: 9_000_000, desatualizada: false })).toMatchObject({ desatualizado: false })
+    expect(estado_final(pasta(), cenas, 'video_final.mp4', { marca: 'm2', atualizada_ms: 1, desatualizada: false })).toMatchObject({ desatualizado: true })
   })
 })

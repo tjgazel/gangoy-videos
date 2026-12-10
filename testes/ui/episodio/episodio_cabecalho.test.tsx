@@ -100,11 +100,11 @@ describe('cabecalho_episodio', () => {
     expect(useFilaStore.getState().jobs.map((j) => j.id)).toEqual(['j1'])
   })
 
-  it('Assistir episódio abre o player', async () => {
-    await montar_cab(episodio(1))
+  it('Assistir episódio chama on_assistir (o player fica no Estúdio)', async () => {
+    const on_assistir = vi.fn()
+    await montar_cab(episodio(1), { on_assistir })
     await userEvent.setup().click(screen.getByTestId('assistir-episodio'))
-    expect(await screen.findByTestId('player-episodio')).toBeInTheDocument()
-    expect(api.obter_previa_episodio).toHaveBeenCalledWith('p1', 1)
+    expect(on_assistir).toHaveBeenCalledTimes(1)
   })
 
   it('Anterior não concluído: Gerar este episódio desabilitado com o motivo', async () => {

@@ -1,7 +1,10 @@
 // episodio-editavel · 3.1 · Legendas pelo tempo real das cenas (design D6).
+// narracao-primeiro · 6.4 · `legendas_da_trilha` converte os blocos da trilha `legenda` da linha do tempo (export .srt/.vtt).
 // Funções puras, sem I/O. `montar_legendas` quebra a fala em blocos de até 2 linhas de 42 caracteres
 // (por frase, depois por palavra) e divide o tempo disponível pelo número de caracteres de cada bloco.
 // `para_srt` e `para_vtt` só formatam o resultado.
+
+import type { ItemLegenda } from '../../compartilhado/contratos/linha_do_tempo'
 
 export interface CenaLegenda { inicio_s: number; duracao_audio_s: number; duracao_clipe_s: number; texto: string | null }
 export interface Legenda { inicio_s: number; fim_s: number; linhas: string[] }
@@ -116,4 +119,16 @@ export function para_vtt(legendas: Legenda[]): string {
     .map((l) => `${formatar_tempo(l.inicio_s, '.')} --> ${formatar_tempo(l.fim_s, '.')}\n${l.linhas.join('\n')}\n`)
     .join('\n')
   return `WEBVTT\n\n${corpo}`
+}
+
+// Cada bloco da trilha vira uma legenda: do início da primeira palavra ao fim da última.
+export function legendas_da_trilha(itens: ItemLegenda[]): Legenda[] {
+  return itens.map((item) => {
+    const palavras = item.palavras.map((p) => p.texto)
+    return {
+      inicio_s: item.palavras[0].inicio_s,
+      fim_s: item.palavras[item.palavras.length - 1].fim_s,
+      linhas: linhas_do_bloco(palavras) ?? [palavras.join(' ')],
+    }
+  })
 }

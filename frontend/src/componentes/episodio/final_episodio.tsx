@@ -10,18 +10,19 @@ import { ProgressoJob } from '@/componentes/comum/progresso_job'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { use_final_episodio } from './use_final_episodio'
-import { MontagemTimeline } from './montagem_timeline'
 
 export interface FinalEpisodioProps {
   projeto_id: string
   episodio: EpisodioApi
   multi: boolean
   on_exportado?: () => void
+  /** Remonta a linha do tempo (oferecido quando a exportação é recusada por ela estar desatualizada). */
+  on_remontar?: () => void
 }
 
 export function FinalEpisodio(props: FinalEpisodioProps) {
   const f = use_final_episodio(props)
-  const { erro, erro_abrir, cenas, job, arquivos } = f
+  const { erro, erro_abrir, job, arquivos } = f
 
   return (
     <section data-testid="final-episodio">
@@ -37,16 +38,24 @@ export function FinalEpisodio(props: FinalEpisodioProps) {
             </ul>
           )}
           {erro.sugestao && <p className="mt-1 text-sm">{erro.sugestao}</p>}
+          {erro.desatualizada && props.on_remontar && (
+            <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={props.on_remontar}>
+              Remontar linha do tempo
+            </Button>
+          )}
           <Button type="button" variant="ghost" size="icon-xs" className="mt-1" aria-label="Fechar alerta" onClick={f.limpar_erro}>
             <X />
           </Button>
         </AlertaErro>
       )}
 
-      {cenas.length > 0 && <MontagemTimeline className="mb-3" cenas={cenas} />}
-
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <span className="text-sm text-muted-foreground">{Math.round(f.duracao_s)} s</span>
+        {f.lufs != null && (
+          <span className="text-sm text-muted-foreground" data-testid="final-lufs">
+            {f.lufs.toFixed(1).replace('.', ',')} LUFS
+          </span>
+        )}
         <span className="grow" />
         <span title={f.motivo_sem_voz}>
           <Button size="sm" disabled={f.exportando || !!f.motivo_sem_voz} data-testid="btn-exportar-episodio" onClick={() => void f.exportar()}>

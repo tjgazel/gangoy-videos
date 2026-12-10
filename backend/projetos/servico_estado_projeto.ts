@@ -11,7 +11,8 @@ import { pendencias_voz } from '../voz/voz'
 import { listar_cenas } from '../roteiro/enredo'
 import { ORDEM_ETAPAS, type Etapa, type IdEtapa, type Pipeline } from '../../compartilhado/contratos/pipeline'
 import { pasta_cena, pasta_projeto } from '../nucleo/caminhos'
-import { agrupar_episodios, arquivo_final, audio_exigido, estado_final } from '../montagem/montagem'
+import { episodio_com_linha_desatualizada } from '../linha_do_tempo/linhas_do_tempo'
+import { agrupar_episodios, audio_exigido, estado_final_episodio } from '../montagem/montagem'
 import { primeiro_checkpoint_instalado, type OpcoesCatalogo } from '../modelos/catalogo_modelos'
 import { assinatura_imagem_atual, assinatura_video_atual, assinatura_voz_atual } from '../midia/assinatura_cena'
 
@@ -206,7 +207,7 @@ export function calcular_pipeline(banco: DatabaseSync, projeto_id: string, works
   const { por_episodio, multi } = agrupar_episodios(banco, projeto.id, projeto.num_cenas)
   const pasta_final = pasta_projeto(workspace, projeto.alias)
   const finais = [...por_episodio].map(([n, ordens]) =>
-    estado_final(pasta_final, ordens.map((ordem) => ({ ordem })), arquivo_final(n, multi)),
+    estado_final_episodio(banco, pasta_final, projeto.id, n, ordens, multi, episodio_com_linha_desatualizada(banco, workspace, projeto, n, ordens)),
   )
 
   const roteiro_pronta = projeto.enredo !== null && cenas_banco > 0

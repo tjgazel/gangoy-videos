@@ -29,6 +29,11 @@ describe('electron-builder.yml', () => {
     expect(nsis).toMatch(/^\s+allowToChangeInstallationDirectory:\s*false\s*$/m)
   })
 
+  it('não põe o bundle do Remotion no asar (ele vai por extraResources)', () => {
+    expect(bloco(yaml, 'files')).toMatch(/!out\/video-bundle\/\*\*/)
+    expect(bloco(yaml, 'extraResources')).toMatch(/out\/video-bundle/)
+  })
+
   it('leva as migrations em extraResources', () => {
     expect(bloco(yaml, 'extraResources')).toMatch(/banco\/migrations/)
   })
@@ -52,8 +57,8 @@ describe('electron-builder.yml', () => {
     expect(nsh).toMatch(/StrCmp \$R1 "dados" gangoy_remover_proximo/)
   })
 
-  it('o package.json tem o script dist', () => {
+  it('o package.json tem o script dist (build completo, com o video-bundle, antes do instalador)', () => {
     const pkg = JSON.parse(ler('package.json')) as { scripts: Record<string, string> }
-    expect(pkg.scripts.dist).toMatch(/electron-vite build && electron-builder --win nsis/)
+    expect(pkg.scripts.dist).toMatch(/npm run build && electron-builder --win nsis/)
   })
 })

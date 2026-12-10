@@ -4,12 +4,19 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "jsx": "react-jsx",
-    "jsxImportSource": "react"
+    "jsxImportSource": "react",
+    "paths": {
+      "@compartilhado/*": ["./compartilhado/*"],
+      "@video/*": ["./video/*"],
+      "@/*": ["./frontend/src/*"]
+    }
   },
   "include": [
     "compartilhado/**/*.ts",
     "frontend/src/**/*.ts",
     "frontend/src/**/*.tsx",
+    "video/**/*.ts",
+    "video/**/*.tsx",
     "testes/ui/**/*.ts",
     "testes/ui/**/*.tsx"
   ]

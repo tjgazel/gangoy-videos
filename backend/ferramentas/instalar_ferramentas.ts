@@ -59,10 +59,15 @@ export type AoProgresso = (fase: Fase, detalhe: DetalheFase) => void
 export const URL_FFMPEG = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
 export const URL_PYTHON_EMBED = 'https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip'
 export const URL_COMFYUI = 'https://github.com/comfyanonymous/ComfyUI/archive/refs/heads/master.zip'
+// narracao-primeiro 6.1 · Chrome Headless Shell usado pelo render do Remotion. A versão acompanha
+// o `TESTED_VERSION` do @remotion/renderer instalado (node_modules/@remotion/renderer/dist/browser/
+// get-chrome-download-url.js): ao atualizar o Remotion, atualize aqui também.
+export const VERSAO_NAVEGADOR_RENDER = '158.0.8127.2'
+export const URL_NAVEGADOR_RENDER = `https://storage.googleapis.com/chrome-for-testing-public/${VERSAO_NAVEGADOR_RENDER}/win64/chrome-headless-shell-win64.zip`
 // get-pip.py, usado pelo habilitar_pip real (D-12).
 const URL_GET_PIP = 'https://bootstrap.pypa.io/get-pip.py'
 
-function pasta_ferramenta(raiz: string, nome: 'ffmpeg' | 'python' | 'comfyui'): string {
+function pasta_ferramenta(raiz: string, nome: 'ffmpeg' | 'python' | 'comfyui' | 'chrome-headless-shell'): string {
   return path.join(raiz, 'ferramentas', nome)
 }
 
@@ -134,6 +139,38 @@ export async function instalar_ffmpeg(
     return { ok: true }
   } catch (erro: unknown) {
     return { ok: false, erro: mensagem_erro(erro, 'ffmpeg') }
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
+}
+
+// Navegador do render (narracao-primeiro 6.1): zip do Chrome Headless Shell → extração numa pasta
+// temporária → subpasta `chrome-headless-shell-win64/` normalizada para o topo de
+// ferramentas/chrome-headless-shell/. Só troca o conteúdo se tudo deu certo (como o ffmpeg).
+export async function instalar_navegador_render(
+  deps: DepsInstalarFerramentas,
+  raiz: string = config_padrao().raiz_app,
+  aoProgresso?: AoProgresso,
+): Promise<ResultadoInstalacao> {
+  const destino = pasta_ferramenta(raiz, 'chrome-headless-shell')
+  const tmp = path.join(destino, PASTA_ATUALIZACAO)
+  try {
+    await mkdir(destino, { recursive: true })
+    await rm(tmp, { recursive: true, force: true })
+    await mkdir(tmp, { recursive: true })
+    const zip = path.join(tmp, 'chrome-headless-shell-win64.zip')
+    await deps.baixar(URL_NAVEGADOR_RENDER, zip, (bytes, total) => aoProgresso?.('baixando', { bytes, total }), { timeout_ms: 60 * 60_000 })
+    aoProgresso?.('extraindo', {})
+    await deps.extrair(zip, tmp)
+    await rm(zip, { force: true })
+    await desaninhar(tmp, 'chrome-headless-shell.exe', 'navegador do render')
+    for (const item of await readdir(destino)) {
+      if (item !== PASTA_ATUALIZACAO) await rm(path.join(destino, item), { recursive: true, force: true })
+    }
+    for (const item of await readdir(tmp)) await rename(path.join(tmp, item), path.join(destino, item))
+    return { ok: true }
+  } catch (erro: unknown) {
+    return { ok: false, erro: mensagem_erro(erro, 'navegador do render') }
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { assinaturas_atuais } from '../../../backend/linha_do_tempo/linhas_do_tempo'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
@@ -46,6 +47,14 @@ function arquivo(projeto: Projeto, ...partes: string[]): string {
 // Define o mtime (em segundos desde a época) de um arquivo já criado.
 function com_mtime(caminho: string, segundos: number): void {
   utimesSync(caminho, segundos, segundos)
+}
+
+// Critério do final desatualizado (montagem.ts): linha do tempo do episódio gravada depois do final.
+// As assinaturas gravadas são as do estado de agora (linha em dia com as cenas).
+function linha_gravada(projeto: Projeto, episodio: number, atualizada_em: number): void {
+  const ordens = Array.from({ length: projeto.num_cenas }, (_, i) => i + 1)
+  const assinaturas = JSON.stringify(assinaturas_atuais(banco, workspace, projeto, ordens).assinaturas)
+  banco.prepare(`INSERT INTO linhas_do_tempo (projeto_id, episodio, versao, conteudo, ajustes, assinaturas, criada_em, atualizada_em) VALUES (?, ?, 1, '{}', '{}', ?, ?, ?) ON CONFLICT (projeto_id, episodio) DO UPDATE SET atualizada_em = excluded.atualizada_em, assinaturas = excluded.assinaturas`).run(projeto.id, episodio, assinaturas, atualizada_em, atualizada_em)
 }
 
 beforeAll(() => {
@@ -267,7 +276,7 @@ describe('calcular_pipeline', () => {
     expect(esquema_pipeline.parse({ etapas })).toBeTruthy()
   })
 
-  it('montagem_desatualizada: um áudio refeito depois do final → pendente com motivo', () => {
+  it('montagem_desatualizada: a linha do tempo remontada depois do final → pendente com motivo', () => {
     const p = novo_projeto(2)
     com_roteiro(p)
     for (const n of [1, 2]) {
@@ -275,7 +284,7 @@ describe('calcular_pipeline', () => {
       com_mtime(arquivo(p, `cena_${n}`, 'video.mp4'), 1000)
     }
     com_mtime(arquivo(p, 'video_final.mp4'), 2000)
-    com_mtime(arquivo(p, 'cena_2', 'audio.wav'), 3000)
+    linha_gravada(p, 1, 3_000_000) // linha do tempo remontada depois do final
     const montagem = por_id(calcular_pipeline(banco, p.id, workspace).etapas, 'montagem')
     expect(montagem).toMatchObject({
       estado: 'pendente',
@@ -283,6 +292,33 @@ describe('calcular_pipeline', () => {
       total: 1,
       motivo: 'desatualizado — exporte de novo',
     })
+  })
+
+  it('montagem_voz_regerada: final exportado com a linha atual; a voz de uma cena regerada sem remontar → desatualizado', () => {
+    const p = novo_projeto(2)
+    com_roteiro(p)
+    for (const n of [1, 2]) {
+      com_mtime(arquivo(p, `cena_${n}`, 'audio.wav'), 1000)
+      com_mtime(arquivo(p, `cena_${n}`, 'video.mp4'), 1000)
+    }
+    com_mtime(arquivo(p, 'video_final.mp4'), 2000)
+    linha_gravada(p, 1, 1_500_000) // linha em dia, gravada antes do final
+    expect(por_id(calcular_pipeline(banco, p.id, workspace).etapas, 'montagem')).toMatchObject({ estado: 'pronta' })
+    com_mtime(arquivo(p, 'cena_1', 'audio.wav'), 1500) // voz regerada, sem remontar
+    expect(por_id(calcular_pipeline(banco, p.id, workspace).etapas, 'montagem')).toMatchObject({ estado: 'pendente', motivo: 'desatualizado — exporte de novo' })
+  })
+
+  it('montagem_marca_da_linha: final com a marca de outra linha fica desatualizado mesmo com a linha mais velha que o MP4', () => {
+    const p = novo_projeto(2)
+    com_roteiro(p)
+    for (const n of [1, 2]) {
+      com_mtime(arquivo(p, `cena_${n}`, 'audio.wav'), 1000)
+      com_mtime(arquivo(p, `cena_${n}`, 'video.mp4'), 1000)
+    }
+    com_mtime(arquivo(p, 'video_final.mp4'), 2000)
+    linha_gravada(p, 1, 1_500_000) // remontada antes do MP4 terminar (export enfileirado com a linha anterior)
+    writeFileSync(path.join(workspace, 'projetos', p.alias, 'video_final.json'), JSON.stringify({ linha_marca: 'marca-da-linha-anterior' }))
+    expect(por_id(calcular_pipeline(banco, p.id, workspace).etapas, 'montagem')).toMatchObject({ estado: 'pendente', motivo: 'desatualizado — exporte de novo' })
   })
 
   describe('Contagem por episódio', () => {
@@ -316,7 +352,7 @@ describe('calcular_pipeline', () => {
     it('final de um episódio desatualizado → pendente com motivo', () => {
       const p = projeto_3_episodios()
       for (const n of [1, 2, 3]) com_mtime(arquivo(p, `video_final_ep${n}.mp4`), 2000)
-      com_mtime(arquivo(p, 'cena_2', 'audio.wav'), 3000)
+      linha_gravada(p, 2, 3_000_000)
       const montagem = por_id(calcular_pipeline(banco, p.id, workspace).etapas, 'montagem')
       expect(montagem).toMatchObject({ estado: 'pendente', feitas: 2, total: 3, motivo: 'desatualizado — exporte de novo' })
     })

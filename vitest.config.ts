@@ -6,6 +6,7 @@ import { defineConfig } from 'vitest/config'
 // '@' → frontend/src (mesmo alias do renderer no electron.vite.config.ts e do kit shadcn).
 const alias = {
   '@compartilhado': path.resolve(__dirname, 'compartilhado'),
+  '@video': path.resolve(__dirname, 'video'),
   '@': path.resolve(__dirname, 'frontend/src'),
 }
 

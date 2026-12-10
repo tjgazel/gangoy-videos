@@ -29,6 +29,14 @@ export type ResultadoSegmentos =
   | { estado: 'ausente' }
   | { estado: 'erro'; mensagem: string }
 
+// narracao-primeiro · 3.1 · D2 · Palavra ouvida, com tempos em segundos.
+export interface PalavraFala { inicio: number; fim: number; texto: string }
+
+export type ResultadoPalavras =
+  | { estado: 'ok'; texto: string; palavras: PalavraFala[] }
+  | { estado: 'ausente' }
+  | { estado: 'erro'; mensagem: string }
+
 export interface DepsTranscritor {
   spawn?: FuncaoSpawn
   python: string
@@ -44,6 +52,8 @@ export interface DepsTranscritor {
 export interface Transcritor {
   transcrever(wav: string, signal?: AbortSignal): Promise<ResultadoTranscricao>
   transcrever_segmentos(arquivo: string, duracao_s: number, signal?: AbortSignal): Promise<ResultadoSegmentos>
+  // narracao-primeiro · 3.1 · `--palavras --idioma <cod>`: {texto, palavras} com tempo por palavra.
+  transcrever_palavras(wav: string, idioma: string, signal?: AbortSignal): Promise<ResultadoPalavras>
 }
 
 const ERRO_PADRAO = 'O transcritor falhou ao ler o áudio.'
@@ -79,6 +89,24 @@ function validar_segmentos(corpo: unknown): ResultadoSegmentos | null {
     segmentos.push({ inicio, fim, texto })
   }
   return { estado: 'ok', texto: c.texto, idioma: c.idioma, segmentos }
+}
+
+// Palavras com tempos finitos, fim ≥ início e início não decrescente; senão null (vira erro).
+function validar_palavras(corpo: unknown): ResultadoPalavras | null {
+  if (!corpo || typeof corpo !== 'object') return null
+  const c = corpo as { texto?: unknown; palavras?: unknown }
+  if (typeof c.texto !== 'string' || !Array.isArray(c.palavras)) return null
+  const palavras: PalavraFala[] = []
+  let anterior = 0
+  for (const p of c.palavras as unknown[]) {
+    if (!p || typeof p !== 'object') return null
+    const { inicio, fim, texto } = p as { inicio?: unknown; fim?: unknown; texto?: unknown }
+    if (typeof inicio !== 'number' || typeof fim !== 'number' || typeof texto !== 'string') return null
+    if (!Number.isFinite(inicio) || !Number.isFinite(fim) || inicio < 0 || fim < inicio || inicio < anterior) return null
+    anterior = inicio
+    palavras.push({ inicio, fim, texto })
+  }
+  return { estado: 'ok', texto: c.texto, palavras }
 }
 
 export function criar_transcritor(deps: DepsTranscritor): Transcritor {
@@ -167,5 +195,14 @@ export function criar_transcritor(deps: DepsTranscritor): Transcritor {
     )
   }
 
-  return { transcrever, transcrever_segmentos }
+  function transcrever_palavras(wav: string, idioma: string, signal?: AbortSignal): Promise<ResultadoPalavras> {
+    return executar<ResultadoPalavras>(
+      [deps.script, '--palavras', '--idioma', idioma, deps.modelo, wav, deps.ffmpeg],
+      limite,
+      validar_palavras,
+      signal,
+    )
+  }
+
+  return { transcrever, transcrever_segmentos, transcrever_palavras }
 }

@@ -108,6 +108,31 @@ describe('episodio-editavel 1.6 — prévia do episódio', () => {
     expect(para_srt(esperado)).toContain('00:00:00,000 -->')
   })
 
+  it('Legenda pelo tempo das palavras (narracao-primeiro 4.6)', async () => {
+    const p = await criar_projeto(['fala curta', 'A guerra começou em agosto.'])
+    gravar(p.alias, 2, 'audio.wav', wav(3))
+    const palavras = [
+      { texto: 'A', inicio: 0.1, fim: 0.3 },
+      { texto: 'guerra', inicio: 0.4, fim: 0.9 },
+      { texto: 'começou', inicio: 1.0, fim: 1.5 },
+      { texto: 'em', inicio: 1.6, fim: 1.8 },
+      { texto: 'agosto.', inicio: 2.0, fim: 2.6 },
+    ]
+    inst.banco
+      .prepare("UPDATE cenas SET assinatura_voz = 'v2', voz_palavras = ?, voz_palavras_assinatura = 'v2' WHERE projeto_id = ? AND ordem = 2")
+      .run(JSON.stringify(palavras), p.id)
+    const { cenas } = (await (await previa(p.id)).json()) as Previa
+    expect(cenas[1].legendas).toEqual([
+      { inicio: 0.1, fim: 1.8, texto: 'A guerra começou em' },
+      { inicio: 2.0, fim: 2.6, texto: 'agosto.' },
+    ])
+    // palavras de outra assinatura de voz (desatualizadas) caem na regra antiga
+    inst.banco.prepare("UPDATE cenas SET voz_palavras_assinatura = 'velha' WHERE projeto_id = ? AND ordem = 2").run(p.id)
+    const antiga = (await (await previa(p.id)).json()) as Previa
+    expect(antiga.cenas[1].legendas).toHaveLength(1)
+    expect(antiga.cenas[1].legendas[0].fim).toBeCloseTo(3, 6)
+  })
+
   it('URLs presentes quando os arquivos existem', async () => {
     const p = await criar_projeto(['fala'])
     for (const a of ['video.mp4', 'imagem.png']) gravar(p.alias, 1, a)

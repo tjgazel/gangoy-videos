@@ -144,7 +144,7 @@ function com_token(options?: RequestInit): RequestInit | undefined {
   return { ...options, headers: { ...(options?.headers as Record<string, string> | undefined), 'X-Gangoy-Token': token } };
 }
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
+export async function request<T>(url: string, options?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${url}`, com_token(options));

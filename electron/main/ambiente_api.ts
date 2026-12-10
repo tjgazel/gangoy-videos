@@ -33,12 +33,15 @@ export function montar_ambiente_api(e: EntradaAmbienteApi): AmbienteApi {
   const env: Ambiente = { ...e.env }
   delete env.GANGOY_DIR_MIGRATIONS
   delete env.GANGOY_WORKSPACE_PADRAO
+  delete env.GANGOY_DIR_VIDEO_BUNDLE
   env.GANGOY_TOKEN = e.token
   env.GANGOY_RAIZ_APP = raiz
   env.GANGOY_ORIGENS = ORIGEM_APP
   if (e.empacotado) {
     env.GANGOY_DIR_MIGRATIONS = path.join(e.dir_recursos, 'banco', 'migrations')
     env.GANGOY_WORKSPACE_PADRAO = path.join(e.dir_documentos, 'GangoyVideosWorkspace')
+    // Bundle do Remotion pronto (extraResources); em dev a API chama bundle() uma vez (D5).
+    env.GANGOY_DIR_VIDEO_BUNDLE = path.join(e.dir_recursos, 'video-bundle')
   }
   return { env, cwd: raiz }
 }

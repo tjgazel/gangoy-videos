@@ -6,7 +6,7 @@ import { url_midia, type Cena, type EstadoRender, type EstadoVoz, type PreviaCen
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import type { JobsDaCena } from '@/stores/projeto_atual'
-import { CardCenaEdicao } from '../card_cena_edicao'
+import { CardCenaEdicao, type CardCenaEdicaoProps } from '../card_cena_edicao'
 import type { EstadoMidias, TipoGeracao } from '../cena/estado_cena'
 import type { CamposCena } from '../cena/use_campos_cena'
 import { audio_exigido, erro_e_progresso_da_cena } from './estado_episodio'
@@ -38,6 +38,32 @@ function voz_usada(falante: string | null | undefined, uso: UsoVoz[], vozes: Voz
   return voz_id ? (vozes.find((v) => v.id === voz_id)?.nome ?? voz_id) : null
 }
 
+// Props do card de uma cena a partir dos dados da tela (a grade e o inspector do Estúdio usam a mesma montagem).
+export function props_do_card(p: GradeCenasProps, c: Cena): CardCenaEdicaoProps {
+  const r = p.render?.cenas.find((x) => x.ordem === c.ordem) ?? null
+  const selo = erro_e_progresso_da_cena(p.jobs_cena[c.ordem])
+  return {
+    cena: c,
+    falantes: p.falantes,
+    // Mesma URL das etapas (url_midia + versão por mtime); sem imagem, sem URL.
+    imagem_url: r?.imagem ? url_midia(p.projeto_id, `cena_${c.ordem}/imagem.png`, r.imagem_atualizada_em) : null,
+    estado: p.estados[c.ordem],
+    salvando: p.salvando === c.ordem,
+    estado_render_cena: r,
+    estado_voz_cena: p.voz?.cenas.find((x) => x.ordem === c.ordem) ?? null,
+    voz_usada: voz_usada(c.falante, p.uso, p.vozes),
+    audio_exigido: audio_exigido(c.texto_fala, c.descricao),
+    previa: p.previas.find((x) => x.ordem === c.ordem) ?? null,
+    erro: selo.erro,
+    progresso: selo.progresso,
+    duracao_min: p.faixa.min,
+    duracao_max: p.faixa.max,
+    on_salvar: (campos) => p.on_salvar(c.ordem, campos),
+    on_gerar: (tipo) => p.on_gerar(c.ordem, tipo),
+    on_pedir_ia: () => p.on_pedir_ia(c.ordem),
+  }
+}
+
 export function GradeCenas(p: GradeCenasProps) {
   const [so_revisar, setSoRevisar] = useState(false)
   const a_revisar = p.cenas.filter((c) => c.pronuncia_estado === 'revisar')
@@ -53,33 +79,9 @@ export function GradeCenas(p: GradeCenasProps) {
       )}
       {p.cenas.length > 0 && (
         <div className="my-4 grid grid-cols-[repeat(auto-fill,minmax(440px,1fr))] gap-4" data-testid="grade-cenas">
-          {visiveis.map((c) => {
-            const r = p.render?.cenas.find((x) => x.ordem === c.ordem) ?? null
-            const selo = erro_e_progresso_da_cena(p.jobs_cena[c.ordem])
-            return (
-              <CardCenaEdicao
-                key={c.ordem}
-                cena={c}
-                falantes={p.falantes}
-                // Mesma URL das etapas (url_midia + versão por mtime); sem imagem, sem URL.
-                imagem_url={r?.imagem ? url_midia(p.projeto_id, `cena_${c.ordem}/imagem.png`, r.imagem_atualizada_em) : null}
-                estado={p.estados[c.ordem]}
-                salvando={p.salvando === c.ordem}
-                estado_render_cena={r}
-                estado_voz_cena={p.voz?.cenas.find((x) => x.ordem === c.ordem) ?? null}
-                voz_usada={voz_usada(c.falante, p.uso, p.vozes)}
-                audio_exigido={audio_exigido(c.texto_fala, c.descricao)}
-                previa={p.previas.find((x) => x.ordem === c.ordem) ?? null}
-                erro={selo.erro}
-                progresso={selo.progresso}
-                duracao_min={p.faixa.min}
-                duracao_max={p.faixa.max}
-                on_salvar={(campos) => p.on_salvar(c.ordem, campos)}
-                on_gerar={(tipo) => p.on_gerar(c.ordem, tipo)}
-                on_pedir_ia={() => p.on_pedir_ia(c.ordem)}
-              />
-            )
-          })}
+          {visiveis.map((c) => (
+            <CardCenaEdicao key={c.ordem} {...props_do_card(p, c)} />
+          ))}
         </div>
       )}
     </>

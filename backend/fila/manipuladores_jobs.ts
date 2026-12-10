@@ -21,6 +21,7 @@ import { personagens_sem_voz } from '../voz/pendencias_voz'
 import { obter_projeto } from '../projetos/projetos'
 import type { ExecutorJobs } from './executor_jobs'
 import { criar_manipulador_sintetizar_voz } from '../voz/job_sintetizar_voz'
+import { criar_manipulador_transcrever_palavras } from '../voz/job_transcrever_palavras'
 import type { Transcritor } from '../voz/transcritor'
 import type { FuncaoSintetizar } from '../voz/servico_tts'
 import { criar_manipulador_exportar, type FuncaoFfmpeg } from '../montagem/job_exportar'
@@ -30,7 +31,7 @@ import { criar_manipulador_estudar_video, deps_estudar_video_padrao, type DepsEs
 import { criar_referencias } from '../referencias/referencias'
 import { criar_ao_concluir_estudo, criar_manipulador_resumir_canal, deps_resumir_canal_padrao } from '../referencias/job_resumir_canal'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'exportar' | 'estudar_video' | 'resumir_canal'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -97,6 +98,8 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       gpu_comfyui: deps.gpu_comfyui ?? '0',
     }),
     sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, sintetizar_voz: deps.funcao_sintetizar, transcritor: deps.transcritor }),
+    // narracao-primeiro · 3.4 · Palavras de áudios já sintetizados (CPU, sem nova síntese).
+    transcrever_palavras: criar_manipulador_transcrever_palavras({ banco: deps.banco, transcritor: deps.transcritor }),
     exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
     estudar_video: criar_manipulador_estudar_video({
       ...deps_estudar_video_padrao({ banco: deps.banco, url_ollama: deps.url_ollama, chat, transcritor: deps.transcritor }),

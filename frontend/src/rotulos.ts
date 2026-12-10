@@ -51,6 +51,7 @@ const ROTULOS_JOB: Record<string, string> = {
   traduzir_campo: 'Traduzindo o prompt',
   traduzir_prompts: 'Completando as traduções',
   sintetizar_voz: 'Sintetizando voz',
+  transcrever_palavras: 'Transcrever falas',
   render_imagem: 'Gerando imagem',
   render_video: 'Gerando vídeo',
   render_movimento: 'Gerando movimento',

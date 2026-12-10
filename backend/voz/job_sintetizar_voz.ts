@@ -23,7 +23,8 @@ import { erro_de_permissao } from '../nucleo/permissoes'
 import { audio_exigido } from '../montagem/montagem'
 import { assinatura_voz, texto_falado } from '../midia/assinatura_cena'
 import { LIMITE_PRONUNCIA, comparar_pronuncia, type TrechoDivergente } from './comparar_pronuncia'
-import type { ResultadoTranscricao, Transcritor } from './transcritor'
+import type { PalavraFala, Transcritor } from './transcritor'
+import { colunas_palavras, idioma_do_projeto } from './palavras_cena'
 
 // executor-jobs · D-5 · Dependências do manipulador (o workspace vai nos parâmetros do job,
 // porque o usuário pode trocá-lo entre enfileirar e executar).
@@ -134,13 +135,19 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
           new ErroOperacional(resultado.erro ?? ERRO_PADRAO, resultado.sugestao ?? SUGESTAO_PADRAO)
       }
     }
-    const transcrever = (wav: string): Promise<ResultadoTranscricao> =>
-      deps.transcritor ? deps.transcritor.transcrever(wav, signal) : Promise.resolve({ estado: 'ausente' })
+    // narracao-primeiro · D2 · Uma única transcrição com tempo por palavra: o texto alimenta a
+    // checagem de pronúncia e as palavras são alinhadas e gravadas.
+    const idioma = idioma_do_projeto(banco, projeto.canal_id)
+    const transcrever = (wav: string) =>
+      deps.transcritor
+        ? deps.transcritor.transcrever_palavras(wav, idioma, signal)
+        : Promise.resolve({ estado: 'ausente' as const })
 
     // D1: a primeira tentativa grava audio.tmp.wav e o Node renomeia para audio.wav; falha ou
     // abort apagam o .tmp e preservam o audio.wav anterior. vozes-gratis 3.3 · D5: as novas
     // tentativas vão para audio.tentativa<n>.tmp.wav; a de maior semelhança substitui o .tmp.
     let pronuncia: Pronuncia = { estado: 'nao_verificada', semelhanca: null, trecho: null }
+    let ouvidas = null as PalavraFala[] | null // palavras ouvidas da tentativa gravada
     await gravar_atomico(saida, async (caminho_tmp) => {
       const maximo = TENTATIVAS_LOCAIS
       let melhor: { semelhanca: number; trecho: TrechoDivergente | null } | null = null
@@ -163,6 +170,7 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
           if (!melhor || comparacao.semelhanca > melhor.semelhanca) {
             if (n > 0) renameSync(destino, caminho_tmp)
             melhor = comparacao
+            ouvidas = ouvido.palavras
           }
           if (comparacao.semelhanca >= LIMITE_PRONUNCIA) break
         } finally {
@@ -180,12 +188,16 @@ export function criar_manipulador_sintetizar_voz(deps: DepsManipuladorVoz): Mani
     reportar(90, 'Gravando áudio')
     // episodio-editavel 1.3: grava a assinatura das entradas exatas (texto e voz) só no sucesso.
     if (signal.aborted) return
+    const assinatura = assinatura_voz(texto, voz)
+    const palavras = colunas_palavras(texto, ouvidas, assinatura)
     banco
       .prepare(`UPDATE cenas SET assinatura_voz = ?, voz_audio = ?, pronuncia_estado = ?, pronuncia_semelhanca = ?,
-        pronuncia_trecho = ?, pronuncia_em = ? WHERE projeto_id = ? AND ordem = ?`)
+        pronuncia_trecho = ?, pronuncia_em = ?, voz_palavras = ?, voz_palavras_assinatura = ?
+        WHERE projeto_id = ? AND ordem = ?`)
       .run(
-        assinatura_voz(texto, voz), voz, pronuncia.estado, pronuncia.semelhanca,
-        pronuncia.trecho ? JSON.stringify(pronuncia.trecho) : null, (deps.agora ?? Date.now)(), projeto_id, ordem,
+        assinatura, voz, pronuncia.estado, pronuncia.semelhanca,
+        pronuncia.trecho ? JSON.stringify(pronuncia.trecho) : null, (deps.agora ?? Date.now)(),
+        palavras.voz_palavras, palavras.voz_palavras_assinatura, projeto_id, ordem,
       )
   }
 }

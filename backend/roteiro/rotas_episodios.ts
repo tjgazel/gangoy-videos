@@ -9,7 +9,8 @@ import type { ExecutorJobs } from '../fila/executor_jobs'
 import { validar_plano_edicao } from './esquema_plano_edicao'
 import { ErroOperacional } from '../nucleo/erros'
 import { obter_projeto } from '../projetos/projetos'
-import { agrupar_episodios, arquivo_final, audio_exigido, criar_sonda_com_cache, estado_final } from '../montagem/montagem'
+import { episodio_com_linha_desatualizada } from '../linha_do_tempo/linhas_do_tempo'
+import { agrupar_episodios, audio_exigido, criar_sonda_com_cache, estado_final_episodio } from '../montagem/montagem'
 import { pasta_cena, pasta_projeto } from '../nucleo/caminhos'
 import { listar_cenas } from './enredo'
 import { montar_legendas, type CenaLegenda } from '../montagem/legenda'
@@ -17,6 +18,8 @@ import { texto_falado } from '../midia/assinatura_cena'
 import { duracao_wav_s } from '../midia/duracao_clipe'
 import type { FuncaoSondar } from '../nucleo/executar_ffmpeg'
 import { enfileirar_episodio } from './job_enredo'
+import { montar_legenda_palavras, type PalavraFala } from '../linha_do_tempo/legenda_palavras'
+import { ler_palavras_cena } from '../voz/palavras_cena'
 
 export interface ContextoRotasEpisodios {
   banco: DatabaseSync
@@ -125,8 +128,7 @@ function listar_episodios(banco: DatabaseSync, projeto_id: string, workspace: st
       motivo = job.mensagem || 'A geração do episódio falhou.'
     } else estado = cenas > 0 ? 'pronto' : 'pendente'
     const paginas = formatar_paginas(pagina_inicio, pagina_fim, rotulos)
-    const ordens = (por_episodio.get(numero) ?? []).map((ordem) => ({ ordem }))
-    const est = estado_final(pasta, ordens, arquivo_final(numero, multi))
+    const est = estado_final_episodio(banco, pasta, projeto_id, numero, por_episodio.get(numero) ?? [], multi, projeto ? episodio_com_linha_desatualizada(banco, workspace, projeto, numero, por_episodio.get(numero) ?? []) : false)
     return {
       numero, titulo, resumo, cenas, duracao_s, estado, ...(motivo ? { motivo } : {}), paginas, frases_faltando,
       termos_sem_fonte: termos_sem_fonte ?? 0,
@@ -141,6 +143,14 @@ function listar_episodios(banco: DatabaseSync, projeto_id: string, workspace: st
 function plano_aprovado(banco: DatabaseSync, projeto_id: string): boolean {
   const l = banco.prepare('SELECT plano_aprovado_em FROM projetos WHERE id = ?').get(projeto_id) as { plano_aprovado_em: number | null } | undefined
   return l?.plano_aprovado_em !== null && l?.plano_aprovado_em !== undefined
+}
+
+// Palavras da fala gravadas na cena, só se forem da voz atual (assinatura igual); senão null.
+function palavras_da_cena(banco: DatabaseSync, projeto_id: string, ordem: number): PalavraFala[] | null {
+  const l = banco
+    .prepare('SELECT assinatura_voz, voz_palavras, voz_palavras_assinatura FROM cenas WHERE projeto_id = ? AND ordem = ?')
+    .get(projeto_id, ordem) as { assinatura_voz: string | null; voz_palavras: string | null; voz_palavras_assinatura: string | null } | undefined
+  return ler_palavras_cena(l?.voz_palavras ?? null, l?.voz_palavras_assinatura ?? null, l?.assinatura_voz ?? null)
 }
 
 export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisodios): void {
@@ -174,7 +184,16 @@ export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisod
       const duracao_s = (await sondado('completo.mp4')) ?? (await sondado('video.mp4')) ?? cena?.duracao_s ?? 0
       const wav = path.join(dir, 'audio.wav')
       let legendas: Array<{ inicio: number; fim: number; texto: string }> = []
-      if (cena && audio_exigido(cena) && existsSync(wav)) {
+      // narracao-primeiro · 4.6 · Com palavras da voz atual, as legendas são os blocos por palavra da linha
+      // do tempo (tempos relativos à cena); sem elas, vale a regra antiga pelo tamanho do texto.
+      const palavras = cena ? palavras_da_cena(banco, projeto.id, ordem) : null
+      if (cena && palavras) {
+        legendas = montar_legenda_palavras([{ cena_id: cena.id, inicio_s: 0, palavras }], 4).map((b) => ({
+          inicio: b.inicio_s,
+          fim: b.fim_s,
+          texto: b.palavras.map((w) => w.texto).join(' '),
+        }))
+      } else if (cena && audio_exigido(cena) && existsSync(wav)) {
         const duracao_audio_s = duracao_wav_s(readFileSync(wav).subarray(0, 64 * 1024))
         if (duracao_audio_s !== null) {
           const item: CenaLegenda = { inicio_s: 0, duracao_audio_s, duracao_clipe_s: duracao_s, texto: texto_falado(cena) }

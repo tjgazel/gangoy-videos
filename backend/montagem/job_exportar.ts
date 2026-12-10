@@ -1,86 +1,68 @@
-// F2 · T-3 · Job exportar (spec: export-video): junta os video.mp4 das cenas,
-// na ordem, com o concat demuxer do ffmpeg e grava video_final.mp4 em
-// projetos/<alias>/. Pré-condição (voz-e-montagem-na-tela · D6): todas as cenas têm
-// video.mp4 e, quando há fala, audio.wav — a rota recusa com 422 antes de enfileirar e o
-// job revalida ao iniciar (D-5: ffmpeg via execFile do Node, binário
-// detectado pelo painel Ferramentas F0).
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// narracao-primeiro · 6.4 · D5 · Job exportar (spec: export-video): renderiza a linha do tempo do episódio com o
+// Remotion, normaliza o volume (-14 LUFS) e grava `video_final[_ep<n>].mp4` em projetos/<alias>/, com `.srt`, `.vtt`,
+// `.m4a` e `.json` (metadados, com `lufs`) ao lado. A linha vai nos parâmetros do job (a rota a leu e validou);
+// o job revalida os arquivos citados ao iniciar. Sem concat e sem faixa de legenda no MP4 (a legenda é queimada).
+// ffmpeg via `ExecutarFfmpeg` (binário detectado pelo painel Ferramentas); o render roda sem GPU (D5).
+import { existsSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ManipuladorJob } from '../fila/ciclo_job'
+import { esquema_linha_do_tempo, type LinhaDoTempo } from '../../compartilhado/contratos/linha_do_tempo'
 import { probes_reais } from '../ferramentas/ferramentas'
-import { pasta_cena, pasta_projeto } from '../nucleo/caminhos'
+import { pasta_projeto } from '../nucleo/caminhos'
 import { ErroOperacional } from '../nucleo/erros'
-import { caminho_ffprobe, criar_executar_ffmpeg, sondar_duracao, type FuncaoSondar } from '../nucleo/executar_ffmpeg'
-import { caminho_tmp, gravar_atomico } from '../nucleo/gravacao_atomica'
-import { texto_falado } from '../midia/assinatura_cena'
-import { duracao_wav_s } from '../midia/duracao_clipe'
-import { montar_legendas, para_srt, para_vtt, type CenaLegenda, type Legenda } from './legenda'
+import { caminho_ffprobe, criar_executar_ffmpeg, sondar_duracao, type ExecutarFfmpeg, type FuncaoSondar } from '../nucleo/executar_ffmpeg'
+import { caminho_tmp } from '../nucleo/gravacao_atomica'
 import { converter_erro_permissao } from '../nucleo/permissoes'
-import { arquivo_final, audio_exigido, cenas_do_job, mensagem_problemas, validar_montagem, type CenaMontagem } from './montagem'
+import { legendas_da_trilha, para_srt, para_vtt } from './legenda'
+import { arquivo_final, marca_linha, mensagem_problemas, validar_arquivos_linha } from './montagem'
+import { normalizar_volume } from './normalizar_volume'
+import { renderizar_episodio, type OpcoesRenderizar } from './renderizador_remotion'
 
-// Função injetável: (binário, args, diretório de trabalho) — testes trocam por
-// un fake (padrão da F1: job_enredo injeta o chat do Ollama). executor-jobs · D-9: o `signal`
-// (opcional) cancela o processo do ffmpeg.
-export type FuncaoFfmpeg = (binario: string, args: string[], diretorio: string, signal?: AbortSignal) => Promise<void>
+// Mesmo tipo do executor de ffmpeg do backend (testes injetam um fake que também imprime o loudnorm no stderr).
+export type FuncaoFfmpeg = ExecutarFfmpeg
+export type FuncaoRenderizar = (opcoes: OpcoesRenderizar) => Promise<{ quadros: number }>
 
 export interface DadosExportar {
   alias: string
-  num_cenas: number
   workspace: string
-  // D6: cenas com o texto falado, para saber quais exigem audio.wav (a rota preenche).
-  cenas?: CenaMontagem[]
-  // episodios-e-documento · D8: ordens globais das cenas do episódio (ausente: 1..num_cenas).
+  // Linha do tempo do episódio, como estava ao pedir a exportação.
+  linha_do_tempo: LinhaDoTempo
   episodio?: number
-  ordens?: number[]
   // Com mais de um episódio no projeto, a saída leva o sufixo `_ep<n>`.
   multi_episodio?: boolean
 }
 
-// D8: nome-base da saída/lista; só `episodio` + `multi` dão `video_final_ep<n>`.
+// Nome-base da saída; só `episodio` + `multi` dão `video_final_ep<n>`.
 // Fonte única do nome: `arquivo_final` (montagem.ts), sem a extensão.
 export function nome_final(episodio?: number, multi?: boolean): string {
   return arquivo_final(episodio ?? 1, episodio !== undefined && multi === true).replace(/\.mp4$/, '')
 }
 
-// ffmpeg real (D-5): execFile sem shell, via executar_ffmpeg. O binário detectável vem do painel
-// Ferramentas (F0 C-5); quem injeta un fake (testes) ignora este argumento.
-// 'ffmpeg' é o marcador do binário padrão: a implementação real o substitui
-// pelo caminho detectado.
-const BINARIO_PADRAO = 'ffmpeg'
+const AJUDA_FFMPEG = {
+  erro: 'ffmpeg não foi encontrado nesta máquina.',
+  sugestao: 'Instale (ex.: winget install Gyan.FFmpeg) ou coloque o binário em ferramentas/ffmpeg/ e verifique no painel Ferramentas.',
+}
 
-export const ffmpeg_padrao: FuncaoFfmpeg = (binario, args, diretorio, signal) =>
-  new Promise((resolve, reject) => {
-    const alvo = binario === BINARIO_PADRAO ? probes_reais().ffmpeg_binario() : binario
-    if (!alvo) {
-      reject(
-        new ErroOperacional(
-          'ffmpeg não foi encontrado nesta máquina.',
-          'Instale (ex.: winget install Gyan.FFmpeg) ou coloque o binário em ferramentas/ffmpeg/ e verifique no painel Ferramentas.',
-        ),
-      )
-      return
-    }
-    // video-ken-burns · D-3: a execução (código de saída, abort com kill da árvore) fica em executar_ffmpeg.
-    criar_executar_ffmpeg(alvo)(args, { cwd: diretorio, signal }).then(resolve, reject)
-  })
+// ffmpeg real: o binário detectado pelo painel Ferramentas é resolvido a cada uso.
+export const ffmpeg_padrao: FuncaoFfmpeg = async (args, opcoes) => {
+  const binario = probes_reais().ffmpeg_binario()
+  if (!binario) throw new ErroOperacional(AJUDA_FFMPEG.erro, AJUDA_FFMPEG.sugestao)
+  await criar_executar_ffmpeg(binario)(args, opcoes)
+}
 
 function ler_dados(parametros: unknown): DadosExportar {
   const dados = parametros as Partial<DadosExportar> | null
-  if (
-    !dados ||
-    typeof dados.alias !== 'string' ||
-    typeof dados.workspace !== 'string' ||
-    typeof dados.num_cenas !== 'number'
-  ) {
-    throw new ErroOperacional(
-      'O job de exportação não trouxe os dados do projeto.',
-      'Acione "Exportar MP4" de novo pela etapa Montagem.',
-    )
+  if (!dados || typeof dados.alias !== 'string' || typeof dados.workspace !== 'string' || !dados.linha_do_tempo) {
+    throw new ErroOperacional('O job de exportação não trouxe a linha do tempo do episódio.', 'Monte a linha do tempo no Estúdio e acione "Exportar" de novo.')
   }
-  return dados as DadosExportar
+  const linha = esquema_linha_do_tempo.safeParse(dados.linha_do_tempo)
+  if (!linha.success) {
+    throw new ErroOperacional('A linha do tempo do job de exportação é inválida.', 'Monte a linha do tempo de novo e acione "Exportar" de novo.')
+  }
+  return { ...(dados as DadosExportar), linha_do_tempo: linha.data }
 }
 
-// D9: sonda padrão, o ffprobe fica ao lado do ffmpeg detectado; sem ele, a duração vira `null`.
+// Sonda padrão: o ffprobe fica ao lado do ffmpeg detectado; sem ele, a duração vira `null`.
 export const sondar_padrao: FuncaoSondar = async (arquivo, signal) => {
   const ffmpeg = probes_reais().ffmpeg_binario()
   if (!ffmpeg) return null
@@ -89,22 +71,22 @@ export const sondar_padrao: FuncaoSondar = async (arquivo, signal) => {
 
 export interface DepsExportar {
   ffmpeg?: FuncaoFfmpeg
-  // D9: sonda de duração injetável (testes trocam por um fake).
+  renderizar?: FuncaoRenderizar
   sondar?: FuncaoSondar
 }
 
-// executor-jobs · D-5/D-9 · Manipulador `exportar` (parâmetros: `DadosExportar`).
-// Progresso por passo `i/(N+1)`, com as etapas "Cena i de N" e "Juntando clipes" (D10); o 100 só
-// vem depois de o final estar no lugar (D1: o ffmpeg grava video_final.tmp.mp4 na pasta do projeto
-// e o Node renomeia só após terminar sem erro, então falha/abort preserva o final anterior). O `signal` vai ao ffmpeg e à sonda.
+// Etapas: Renderizando 0–80 (pelos quadros), Ajustando o volume 80–90, Gravando legendas 90–100. O 100 só vem
+// depois de tudo no lugar; render e normalização gravam em `.tmp` e o Node renomeia, então falha ou
+// cancelamento preserva o final anterior. O `signal` vai ao render, ao ffmpeg e à sonda.
 export function criar_manipulador_exportar(deps: DepsExportar = {}): ManipuladorJob {
-  const ffmpeg = deps.ffmpeg ?? ffmpeg_padrao
+  const executar = deps.ffmpeg ?? ffmpeg_padrao
+  const renderizar: FuncaoRenderizar = deps.renderizar ?? ((o) => renderizar_episodio(o))
   const sondar = deps.sondar ?? sondar_padrao
   return async (apoio) => {
     try {
       await exportar(apoio)
     } catch (erro) {
-      // D4: "Permission denied" do ffmpeg vira o erro de permissão padronizado.
+      // "Permission denied" do ffmpeg vira o erro de permissão padronizado.
       throw converter_erro_permissao(erro)
     }
   }
@@ -112,81 +94,72 @@ export function criar_manipulador_exportar(deps: DepsExportar = {}): Manipulador
   async function exportar({ parametros, signal, reportar }: Parameters<ManipuladorJob>[0]): Promise<void> {
     const dados = ler_dados(parametros)
     const pasta = pasta_projeto(dados.workspace, dados.alias)
+    const linha = dados.linha_do_tempo
 
-    // D6: a pré-condição vale também na hora de rodar (um arquivo pode ter sumido desde que enfileirou).
-    const ordens = dados.ordens ?? Array.from({ length: dados.num_cenas }, (_, i) => i + 1)
-    const cenas_base = cenas_do_job(dados.cenas, dados.num_cenas)
-    const cenas_validar = dados.ordens
-      ? dados.ordens.map((o) => cenas_base.find((c) => c.ordem === o) ?? { ordem: o, texto_fala: '', descricao: '' })
-      : cenas_base
-    const problemas = validar_montagem(dados.workspace, dados.alias, cenas_validar)
+    // A pré-condição vale também na hora de rodar (um arquivo pode ter sumido desde que enfileirou).
+    const problemas = validar_arquivos_linha(pasta, linha)
     if (problemas.length > 0) {
       const { erro, sugestao } = mensagem_problemas(problemas)
       throw new ErroOperacional(erro, sugestao, 422, { problemas })
     }
+    // Sem ffmpeg não adianta renderizar minutos para falhar na normalização.
+    if (!deps.ffmpeg && !probes_reais().ffmpeg_binario()) throw new ErroOperacional(AJUDA_FFMPEG.erro, AJUDA_FFMPEG.sugestao)
 
-    const nome = nome_final(dados.episodio, dados.multi_episodio)
-    const sufixo_lista = nome.slice('video_final'.length)
-    const n_cenas = ordens.length
-    const total = n_cenas + 1
-    // Mux por cena (Tarefa 1.2)
-    for (let i = 1; i <= n_cenas; i++) {
-      reportar((100 * (i - 1)) / total, `Cena ${i} de ${n_cenas}`)
-      const cenaDir = pasta_cena(dados.workspace, dados.alias, ordens[i - 1])
-      const audioFile = path.join(cenaDir, 'audio.wav')
-      const outputClip = path.join(cenaDir, 'completo.mp4')
-      // D1: o ffmpeg grava completo.tmp.mp4 na pasta da cena e o Node renomeia o clipe.
-      await gravar_atomico(outputClip, async (caminho_tmp) => {
-      if (existsSync(audioFile)) {
-        // Com áudio: muxar vídeo + áudio com aac e padding
-        await ffmpeg(
-          BINARIO_PADRAO,
-          ['-y', '-i', path.join(cenaDir, 'video.mp4'), '-i', audioFile, '-c:v', 'copy', '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-af', 'apad', '-shortest', caminho_tmp],
-          pasta,
-          signal,
-        )
-      } else {
-        // Sem áudio: muxar vídeo + anullsrc para manter o layout de áudio
-        await ffmpeg(
-          BINARIO_PADRAO,
-          ['-y', '-i', path.join(cenaDir, 'video.mp4'), '-f', 'lavfi', '-i', 'anullsrc', '-c:v', 'copy', '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-af', 'apad', '-shortest', caminho_tmp],
-          pasta,
-          signal,
-        )
-      }
-      }, signal)
-    }
-
-    // Lista do concat demuxer: uma cena por linha, na ordem (spec: "clipes na
-    // ordem das cenas"). Caminho relativo ao arquivo, sem barras problemáticas.
-    reportar((100 * n_cenas) / total, 'Juntando clipes')
-    const nome_lista = `lista_clipes${sufixo_lista}.txt`
-    const linhas = ordens.map((o) => `file 'cena_${o}/completo.mp4'`)
-    writeFileSync(path.join(pasta, nome_lista), linhas.join('\n') + '\n', 'utf8')
-
-    // episodio-editavel · 3.2: legendas calculadas dos clipes montados; os .srt/.vtt novos ficam
-    // em .tmp e só trocam os anteriores depois de o final estar no lugar.
-    const legendas = await legendas_do_episodio(dados, ordens, cenas_base, sondar, signal)
-    const base = path.join(pasta, nome)
+    const base = path.join(pasta, nome_final(dados.episodio, dados.multi_episodio))
+    // Tudo é gerado em `.tmp` e só renomeado no fim: erro ou cancelamento no meio não deixa um MP4 novo com anexos velhos.
+    const render_tmp = `${base}.render.tmp.mp4`
+    const mp4_tmp = caminho_tmp(`${base}.mp4`)
     const srt_tmp = caminho_tmp(`${base}.srt`)
     const vtt_tmp = caminho_tmp(`${base}.vtt`)
-    if (legendas.length > 0) {
-      writeFileSync(srt_tmp, para_srt(legendas), 'utf8')
-      writeFileSync(vtt_tmp, para_vtt(legendas), 'utf8')
-    }
+    const json_tmp = caminho_tmp(`${base}.json`)
+    const m4a_tmp = caminho_tmp(`${base}.m4a`)
     try {
-      await gravar_atomico(`${base}.mp4`, async (caminho_tmp) => {
-        const entradas = ['-f', 'concat', '-safe', '0', '-i', nome_lista]
-        const args =
-          legendas.length > 0
-            ? [
-                '-y', ...entradas, '-i', srt_tmp,
-                '-map', '0:v', '-map', '0:a', '-map', '1:s',
-                '-c', 'copy', '-c:s', 'mov_text', '-metadata:s:s:0', 'language=por', caminho_tmp,
-              ]
-            : ['-y', ...entradas, '-c', 'copy', caminho_tmp]
-        await ffmpeg(BINARIO_PADRAO, args, pasta, signal)
-      }, signal)
+      reportar(0, 'Renderizando')
+      await renderizar({
+        linha_do_tempo: linha,
+        pasta_projeto: pasta,
+        saida: render_tmp,
+        aoProgresso: (feitos, total) => reportar(total > 0 ? Math.min(80, (80 * feitos) / total) : 0, 'Renderizando'),
+        signal,
+      })
+      if (signal.aborted) throw new Error('exportação cancelada')
+
+      reportar(80, 'Ajustando o volume')
+      rmSync(mp4_tmp, { force: true })
+      const { lufs } = await normalizar_volume(executar, render_tmp, mp4_tmp, { signal })
+      if (signal.aborted) throw new Error('exportação cancelada')
+      if (!existsSync(mp4_tmp)) {
+        throw new ErroOperacional(`A ferramenta terminou, mas ${path.basename(base)}.mp4 não foi criado.`, 'Confira a saída da ferramenta e tente novamente.')
+      }
+      rmSync(render_tmp, { force: true })
+
+      reportar(90, 'Gravando legendas')
+      const trilha = linha.trilhas.find((t) => t.tipo === 'legenda')
+      const legendas = trilha?.tipo === 'legenda' ? legendas_da_trilha(trilha.itens) : []
+      if (legendas.length > 0) {
+        writeFileSync(srt_tmp, para_srt(legendas), 'utf8')
+        writeFileSync(vtt_tmp, para_vtt(legendas), 'utf8')
+      }
+
+      // Metadados ao lado do final; sem ffprobe (ou com erro na sonda), a duração é `null`. `linha_marca` identifica a
+      // linha do tempo usada: se a do episódio mudar depois, o final aparece desatualizado (montagem.ts).
+      let duracao_s: number | null = null
+      try {
+        duracao_s = await sondar(mp4_tmp, signal)
+      } catch {
+        duracao_s = null
+      }
+      writeFileSync(json_tmp, JSON.stringify({ duracao_s, tamanho_bytes: statSync(mp4_tmp).size, criado_em: new Date().toISOString(), lufs, linha_marca: marca_linha(linha) }), 'utf8')
+
+      // Áudio do episódio (já normalizado) ao lado do mp4.
+      rmSync(m4a_tmp, { force: true })
+      await executar(['-y', '-i', mp4_tmp, '-vn', '-c:a', 'copy', m4a_tmp], { signal, cwd: pasta })
+      if (signal.aborted) throw new Error('exportação cancelada')
+      if (!existsSync(m4a_tmp)) {
+        throw new ErroOperacional(`A ferramenta terminou, mas ${path.basename(base)}.m4a não foi criado.`, 'Confira a saída da ferramenta e tente novamente.')
+      }
+
+      // Tudo pronto: troca os arquivos de uma vez (o MP4 por último).
       if (legendas.length > 0) {
         renameSync(srt_tmp, `${base}.srt`)
         renameSync(vtt_tmp, `${base}.vtt`)
@@ -194,72 +167,12 @@ export function criar_manipulador_exportar(deps: DepsExportar = {}): Manipulador
         rmSync(`${base}.srt`, { force: true })
         rmSync(`${base}.vtt`, { force: true })
       }
+      renameSync(json_tmp, `${base}.json`)
+      renameSync(m4a_tmp, `${base}.m4a`)
+      renameSync(mp4_tmp, `${base}.mp4`)
+      reportar(100)
     } finally {
-      rmSync(srt_tmp, { force: true })
-      rmSync(vtt_tmp, { force: true })
-    }
-
-    const final = `${base}.mp4`
-    if (!existsSync(final)) {
-      throw new ErroOperacional(
-        `O ffmpeg terminou, mas ${nome}.mp4 não foi criado.`,
-        'Confira a saída do ffmpeg na tela Render e tente novamente.',
-      )
-    }
-
-    // D9: metadados ao lado do final; sem ffprobe (ou com erro na sonda), a duração é `null`.
-    let duracao_s: number | null = null
-    try {
-      duracao_s = await sondar(final, signal)
-    } catch {
-      duracao_s = null
-    }
-    writeFileSync(
-      path.join(pasta, `${nome}.json`),
-      JSON.stringify({ duracao_s, tamanho_bytes: statSync(final).size, criado_em: new Date().toISOString() }),
-      'utf8',
-    )
-
-    // Áudio do episódio ao lado do mp4 (.tmp + rename, como o resto).
-    await gravar_atomico(`${base}.m4a`, async (caminho_tmp) => {
-      await ffmpeg(BINARIO_PADRAO, ['-y', '-i', final, '-vn', '-c:a', 'copy', caminho_tmp], pasta, signal)
-    }, signal)
-    reportar(100)
-  }
-}
-
-// Início de cada cena = soma das durações dos completo.mp4 anteriores (sonda; se nula, a do
-// video.mp4; por fim a `duracao_s` da cena). Só entram cenas com fala e audio.wav legível.
-async function legendas_do_episodio(
-  dados: DadosExportar,
-  ordens: number[],
-  cenas_base: CenaMontagem[],
-  sondar: FuncaoSondar,
-  signal?: AbortSignal,
-): Promise<Legenda[]> {
-  const tentar = async (arquivo: string): Promise<number | null> => {
-    try {
-      const d = await sondar(arquivo, signal)
-      return d !== null && Number.isFinite(d) && d > 0 ? d : null
-    } catch {
-      return null
+      for (const f of [render_tmp, mp4_tmp, srt_tmp, vtt_tmp, json_tmp, m4a_tmp]) if (existsSync(f)) rmSync(f, { force: true })
     }
   }
-  const itens: CenaLegenda[] = []
-  let inicio_s = 0
-  for (const ordem of ordens) {
-    const dir = pasta_cena(dados.workspace, dados.alias, ordem)
-    const cena = cenas_base.find((c) => c.ordem === ordem)
-    const duracao_clipe_s =
-      (await tentar(path.join(dir, 'completo.mp4'))) ?? (await tentar(path.join(dir, 'video.mp4'))) ?? cena?.duracao_s ?? 0
-    const wav = path.join(dir, 'audio.wav')
-    if (cena && audio_exigido(cena) && existsSync(wav)) {
-      const duracao_audio_s = duracao_wav_s(readFileSync(wav).subarray(0, 64 * 1024))
-      if (duracao_audio_s !== null) {
-        itens.push({ inicio_s, duracao_audio_s, duracao_clipe_s, texto: texto_falado(cena) })
-      }
-    }
-    inicio_s += duracao_clipe_s
-  }
-  return montar_legendas(itens)
 }

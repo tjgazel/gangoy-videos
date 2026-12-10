@@ -11,7 +11,9 @@ import { plugin_meta_token } from './electron/scripts/token_dev.cjs'
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    // @remotion/bundler é devDependency (só o dev usa, para empacotar video/ na hora): fica externo,
+    // senão o build do main tenta empacotar o webpack/lightningcss dele.
+    plugins: [externalizeDepsPlugin({ include: ['@remotion/bundler'] })],
     build: {
       outDir: 'out/main',
       // 'api' é a entrada do utilityProcess (out/main/api.js); o main a forka (D9).
@@ -40,6 +42,8 @@ export default defineConfig({
     resolve: {
       alias: {
         '@compartilhado': path.join(__dirname, 'compartilhado'),
+        // Composição do Remotion (preview com @remotion/player).
+        '@video': path.join(__dirname, 'video'),
         '@': path.join(__dirname, 'frontend/src'),
       },
     },

@@ -7,7 +7,10 @@ import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import { pasta_cena, pasta_projeto } from '../../../backend/nucleo/caminhos'
 import { esquema_montagem } from '../../../compartilhado/contratos/montagem'
+import { marca_linha } from '../../../backend/montagem/montagem'
 import { canal_padrao } from '../../apoio/canal_padrao'
+import { linha_exemplo } from '../../apoio/exportar_fakes'
+import { createHash } from 'node:crypto'
 
 let dir: string
 let workspace: string
@@ -79,6 +82,21 @@ function gravar_final(alias: string, mtime_s: number, meta?: object): void {
   writeFileSync(final, 'mp4-falso')
   utimesSync(final, mtime_s, mtime_s)
   if (meta) writeFileSync(path.join(pasta, 'video_final.json'), JSON.stringify(meta))
+}
+
+// Assinaturas que a linha do tempo guardaria para um projeto de 1 cena só com fala (sem arquivos nem voz).
+function assinaturas_cena_unica(projeto_id: string, fala: string): string {
+  const id = `cena-${projeto_id}-1`
+  return JSON.stringify({ cenas: [id], por_cena: { [id]: { voz: 'sem-voz', palavras: '', texto: createHash('sha256').update(fala).digest('hex').slice(0, 16), audio: '', imagem: '|', video: '|' } } })
+}
+
+function gravar_linha(projeto_id: string, linha: object, assinaturas: string, ms: number): void {
+  inst.banco
+    .prepare(
+      `INSERT INTO linhas_do_tempo (projeto_id, episodio, versao, conteudo, ajustes, assinaturas, criada_em, atualizada_em)
+       VALUES (?, 1, 1, ?, '{}', ?, ?, ?) ON CONFLICT (projeto_id, episodio) DO UPDATE SET conteudo = excluded.conteudo, assinaturas = excluded.assinaturas, atualizada_em = excluded.atualizada_em`,
+    )
+    .run(projeto_id, JSON.stringify(linha), assinaturas, ms, ms)
 }
 
 async function obter(id: string): Promise<{ status: number; corpo: any }> {
@@ -160,6 +178,7 @@ describe('voz-e-montagem-na-tela 4.1 — GET /montagem', () => {
       duracao_s: 4.1,
       tamanho_bytes: 'mp4-falso'.length,
       criado_em: '2026-01-02T03:04:05.000Z',
+      lufs: null,
       desatualizado: false,
       arquivos: { legenda_srt: null, legenda_vtt: null, audio: null },
     })
@@ -167,14 +186,68 @@ describe('voz-e-montagem-na-tela 4.1 — GET /montagem', () => {
     expect(midia.status).toBe(200)
   })
 
-  it('final_desatualizado: áudio refeito depois do final', async () => {
+  it('final_desatualizado: a linha do tempo gravada depois do final desatualiza (final e episódio)', async () => {
     const p = await criar_projeto_com_cenas(1)
-    gravar(p.alias, 1, 'video.mp4', 1000)
-    gravar_final(p.alias, 2000, { duracao_s: 4, tamanho_bytes: 9, criado_em: '2026-01-02T03:04:05.000Z' })
-    gravar(p.alias, 1, 'audio.wav', 3000)
+    gravar_final(p.alias, 2, { duracao_s: 4, tamanho_bytes: 9, criado_em: '2026-01-02T03:04:05.000Z' })
+    const grava = (ms: number) =>
+      inst.banco
+        .prepare(
+          `INSERT INTO linhas_do_tempo (projeto_id, episodio, versao, conteudo, ajustes, assinaturas, criada_em, atualizada_em)
+           VALUES (?, 1, 1, '{}', '{}', ?, ?, ?) ON CONFLICT (projeto_id, episodio) DO UPDATE SET atualizada_em = excluded.atualizada_em`,
+        )
+        .run(p.id, assinaturas_cena_unica(p.id, 'fala 1'), ms, ms)
+    grava(1000) // linha mais velha que o final (mtime 2 s)
+    expect((await obter(p.id)).corpo.final.desatualizado).toBe(false)
+    grava(Date.now()) // ajustada depois
     const { corpo } = await obter(p.id)
     expect(corpo.final.presente).toBe(true)
     expect(corpo.final.desatualizado).toBe(true)
+    expect(corpo.episodios[0].final.desatualizado).toBe(true)
+  })
+
+  it('final com a marca da linha usada: só desatualiza se a linha atual tiver outra marca (export enfileirado e linha remontada depois)', async () => {
+    const p = await criar_projeto_com_cenas(1)
+    const assinaturas = assinaturas_cena_unica(p.id, 'fala 1')
+    const velha = linha_exemplo()
+    const nova = { ...linha_exemplo(), duracao_s: 12 }
+    // O final foi gerado com a linha `velha`; a linha gravada (mais velha que o MP4 em mtime) é a mesma.
+    gravar_final(p.alias, 5_000_000, { duracao_s: 10, tamanho_bytes: 9, criado_em: '2026-01-02T03:04:05.000Z', linha_marca: marca_linha(velha) })
+    gravar_linha(p.id, velha, assinaturas, 1000)
+    expect((await obter(p.id)).corpo.final.desatualizado).toBe(false)
+    // PATCH/remontagem durante o export: a linha gravada muda (mesmo com atualizada_em anterior ao mtime do MP4).
+    gravar_linha(p.id, nova, assinaturas, 2000)
+    const { corpo } = await obter(p.id)
+    expect(corpo.final.desatualizado).toBe(true)
+    expect(corpo.episodios[0].final.desatualizado).toBe(true)
+  })
+
+  it('linha desatualizada (voz ressintetizada sem remontar) também desatualiza o final', async () => {
+    const p = await criar_projeto_com_cenas(1)
+    const linha = linha_exemplo()
+    gravar_final(p.alias, 5_000_000, { duracao_s: 10, tamanho_bytes: 9, criado_em: '2026-01-02T03:04:05.000Z', linha_marca: marca_linha(linha) })
+    gravar_linha(p.id, linha, assinaturas_cena_unica(p.id, 'fala 1'), 1000)
+    expect((await obter(p.id)).corpo.final.desatualizado).toBe(false)
+    inst.banco.prepare('UPDATE cenas SET assinatura_voz = ? WHERE projeto_id = ?').run('voz-nova', p.id) // a voz mudou; a linha não foi remontada
+    const { corpo } = await obter(p.id)
+    expect(corpo.final.desatualizado).toBe(true)
+    expect(corpo.episodios[0].final.desatualizado).toBe(true)
+  })
+
+  it('episodios[].duracao_s é a duração da linha do tempo, não a soma dos vídeos das cenas', async () => {
+    const p = await criar_projeto_com_cenas(2)
+    gravar(p.alias, 1, 'video.mp4')
+    gravar(p.alias, 2, 'video.mp4') // a sonda fake dá 4,2 s a cada vídeo (soma 8,4)
+    expect((await obter(p.id)).corpo.episodios[0].duracao_s).toBeCloseTo(8.4, 5)
+    gravar_linha(p.id, linha_exemplo(), '{}', 1000) // duracao_s da linha: 10
+    expect((await obter(p.id)).corpo.episodios[0].duracao_s).toBe(10)
+  })
+
+  it('lufs: vem de video_final.json; sem o campo, null', async () => {
+    const p = await criar_projeto_com_cenas(1)
+    gravar_final(p.alias, 2000, { duracao_s: 4, tamanho_bytes: 9, criado_em: '2026-01-02T03:04:05.000Z', lufs: -14.1 })
+    expect(esquema_montagem.parse((await obter(p.id)).corpo).final.lufs).toBe(-14.1)
+    gravar_final(p.alias, 2000, { duracao_s: 4 })
+    expect((await obter(p.id)).corpo.final.lufs).toBeNull()
   })
 
   it('final_sem_json: presente com duração e criado_em nulos', async () => {

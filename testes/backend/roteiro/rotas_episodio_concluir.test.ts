@@ -81,6 +81,8 @@ function video_final(n: number, ordem: number, em_dia: boolean): void {
   writeFileSync(final, 'mp4-falso')
   const t = em_dia ? 2000 : 500
   utimesSync(final, t, t)
+  // O critério do final é a linha do tempo do episódio: desatualizado = linha gravada depois do final.
+  if (!em_dia) inst.banco.prepare(`INSERT INTO linhas_do_tempo (projeto_id, episodio, versao, conteudo, ajustes, assinaturas, criada_em, atualizada_em) VALUES (?, ?, 1, '{}', '{}', '{}', ?, ?) ON CONFLICT (projeto_id, episodio) DO UPDATE SET atualizada_em = excluded.atualizada_em`).run(id, n, 1, 1_500_000)
 }
 
 interface ItemEp { numero: number; concluido: boolean; memoria: string | null }

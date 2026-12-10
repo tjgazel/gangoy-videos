@@ -36,6 +36,23 @@ const api = vi.hoisted(() => ({
   url_api_midia: (c: string) => c,
 }))
 vi.mock('@/api', () => api)
+const lt = vi.hoisted(() => ({
+  obter_linha_do_tempo: vi.fn(),
+  montar_linha_do_tempo: vi.fn(),
+  ajustar_linha_do_tempo: vi.fn(),
+  transcrever_falas: vi.fn(),
+}))
+vi.mock('@/api_linha_do_tempo', () => lt)
+// O Remotion não monta no happy-dom sem o ambiente do navegador: o player é falso e só expõe o controle.
+vi.mock('@remotion/player', async () => {
+  const React = await import('react')
+  const controle = { seekTo: vi.fn(), toggle: vi.fn(), play: vi.fn(), pause: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() }
+  const Player = React.forwardRef((_p: object, ref) => {
+    React.useImperativeHandle(ref, () => controle, [])
+    return <div data-testid="player-fake" />
+  })
+  return { Player }
+})
 
 import EditarEpisodio from '@/telas/projeto/editar_episodio'
 import { reiniciar_fila } from '@/stores/fila'
@@ -52,6 +69,8 @@ beforeEach(() => {
   api.uso_vozes.mockResolvedValue([])
   api.completar_traducoes.mockResolvedValue({ jobs: [] })
   api.obter_montagem.mockResolvedValue({ episodios: [], cenas: [], final: { presente: false } })
+  for (const f of Object.values(lt)) f.mockReset()
+  lt.obter_linha_do_tempo.mockResolvedValue(null)
 })
 afterEach(() => {
   // Fumaça: sem console.error e sem atributos vazando como texto.
@@ -111,6 +130,7 @@ const cards = () => screen.queryAllByTestId(/^card-cena-\d+$/)
 describe('editar_episodio', () => {
   it('ordem das seções: cabeçalho, grade de cenas, dados e vídeo final', async () => {
     await montar()
+    await screen.findByTestId('grade-cenas')
     const ids = ['cabecalho-episodio', 'grade-cenas', 'dados-episodio', 'final-episodio']
     const els = ids.map((t) => screen.getByTestId(t))
     for (let i = 0; i < els.length - 1; i++) {
@@ -208,10 +228,50 @@ describe('editar_episodio', () => {
     expect(opcoes[opcoes.length - 1]).toBe('12')
   })
 
-  it('"Assistir episódio" abre o player num diálogo', async () => {
+  it('sem linha do tempo: mostra a grade, as pendências e "Assistir episódio" desabilitado', async () => {
     await montar()
-    await userEvent.setup().click(screen.getByTestId('assistir-episodio'))
-    expect(await screen.findByTestId('player-episodio')).toBeInTheDocument()
+    expect(await screen.findByTestId('pendencias-narracao')).toBeInTheDocument()
+    expect(screen.getByTestId('grade-cenas')).toBeInTheDocument()
+    expect(screen.queryByTestId('estudio-episodio')).not.toBeInTheDocument()
+    expect(screen.getByTestId('assistir-episodio')).toBeDisabled()
+  })
+
+  describe('com linha do tempo montada', () => {
+    const estilo = { fonte: 'Inter', cor_texto: '#fff', cor_destaque: '#f5b700', posicao: 'baixo', max_palavras: 4 }
+    const item = (n: number, ini: number, fim: number) => ({
+      id: `i${n}`, cena_id: `c${n}`, inicio_s: ini, fim_s: fim, visual: { tipo: 'espera', numero: n },
+    })
+    const resposta = (desatualizada = false) => ({
+      linha_do_tempo: {
+        versao: 1, fps: 30, largura: 1920, altura: 1080, duracao_s: 12, estilo_legenda: estilo,
+        trilhas: [{ id: 'c', tipo: 'cenas', itens: [item(1, 0, 4), item(2, 4, 8), item(3, 8, 12)] }],
+      },
+      ajustes: { cortes: [] }, desatualizada, pendencias: [],
+    })
+
+    it('layout do Estúdio: cabeçalho, player, inspector, trilhas, dados e vídeo final, sem a grade', async () => {
+      lt.obter_linha_do_tempo.mockResolvedValue(resposta())
+      await montar()
+      await screen.findByTestId('estudio-episodio')
+      expect(screen.getByTestId('player-fake')).toBeInTheDocument()
+      expect(screen.getByTestId('inspector-cena')).toBeInTheDocument()
+      expect(screen.getAllByTestId(/^bloco-cena-\d+$/)).toHaveLength(3)
+      expect(screen.queryByTestId('grade-cenas')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('pendencias-narracao')).not.toBeInTheDocument()
+      const ids = ['cabecalho-episodio', 'estudio-episodio', 'linha-do-tempo-estudio', 'dados-episodio', 'final-episodio']
+      const els = ids.map((t) => screen.getByTestId(t))
+      for (let i = 0; i < els.length - 1; i++) {
+        expect(els[i].compareDocumentPosition(els[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING, ids[i]).toBeTruthy()
+      }
+    })
+
+    it('clicar na cena 2 abre o inspector dela; desatualizada mostra o aviso', async () => {
+      lt.obter_linha_do_tempo.mockResolvedValue(resposta(true))
+      await montar()
+      expect(await screen.findByTestId('aviso-linha-desatualizada')).toBeInTheDocument()
+      await userEvent.setup().click(screen.getByTestId('bloco-cena-2'))
+      expect(within(screen.getByTestId('inspector-cena')).getByTestId('card-cena-2')).toBeInTheDocument()
+    })
   })
 })
 

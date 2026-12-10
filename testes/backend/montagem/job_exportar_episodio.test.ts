@@ -1,48 +1,39 @@
-// episodios-e-documento · 5.1 · Job exportar por episódio (export-video: Exportação por episódio).
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// narracao-primeiro · 6.6 · Exportação por episódio (export-video: "Exportação por episódio").
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
-import { criar_manipulador_exportar, nome_final, type FuncaoFfmpeg } from '../../../backend/montagem/job_exportar'
+import { criar_manipulador_exportar, nome_final } from '../../../backend/montagem/job_exportar'
 import { rodar_job } from '../../apoio/rodar_job'
+import { ffmpeg_fake, gravar_arquivos_da_linha, linha_exemplo, renderizador_fake, type Registro } from '../../apoio/exportar_fakes'
 
 let dir_app: string
 let workspace: string
 let banco: DatabaseSync
-
-const pasta_projeto = () => path.join(workspace, 'projetos', 'meu-video')
-
-function preparar_cena(ordem: number): void {
-  const pasta = path.join(pasta_projeto(), `cena_${ordem}`)
-  mkdirSync(pasta, { recursive: true })
-  writeFileSync(path.join(pasta, 'video.mp4'), Buffer.from(`FAKE_${ordem}`))
-}
+let registro: Registro
+const pasta = () => path.join(workspace, 'projetos', 'meu-video')
 
 beforeAll(() => {
   dir_app = mkdtempSync(path.join(tmpdir(), 'gangoy-ep-app-'))
   workspace = mkdtempSync(path.join(tmpdir(), 'gangoy-ep-ws-'))
   banco = abrir_banco(path.join(dir_app, 'teste.sqlite'))
 })
-
 afterAll(() => {
   banco.close()
-  try { rmSync(dir_app, { recursive: true, force: true }) } catch { /* já removido */ }
-  try { rmSync(workspace, { recursive: true, force: true }) } catch { /* já removido */ }
+  rmSync(dir_app, { recursive: true, force: true })
+  rmSync(workspace, { recursive: true, force: true })
+})
+beforeEach(() => {
+  rmSync(pasta(), { recursive: true, force: true })
+  registro = { render: [], ffmpeg: [] }
 })
 
-const ffmpeg_fake: FuncaoFfmpeg = async (_b, args) => {
-  writeFileSync(args[args.length - 1], Buffer.from('MP4'))
-}
-
-function exportar(parametros: Record<string, unknown>) {
-  return rodar_job(banco, 'exportar', criar_manipulador_exportar({ ffmpeg: ffmpeg_fake, sondar: async () => 1 }), {
-    alias: 'meu-video',
-    workspace,
-    ...parametros,
+const exportar = (parametros: Record<string, unknown>) =>
+  rodar_job(banco, 'exportar', criar_manipulador_exportar({ renderizar: renderizador_fake(registro), ffmpeg: ffmpeg_fake(registro), sondar: async () => 1 }), {
+    alias: 'meu-video', workspace, ...parametros,
   })
-}
 
 describe('exportar por episódio', () => {
   it('nome_final: sufixo só com episódio e multi', () => {
@@ -51,23 +42,24 @@ describe('exportar por episódio', () => {
     expect(nome_final()).toBe('video_final')
   })
 
-  it('Dois episódios, dois arquivos: ordens [3], episodio 2, multi', async () => {
-    preparar_cena(3)
-    const job = await exportar({ num_cenas: 1, episodio: 2, ordens: [3], multi_episodio: true })
-    expect(job.status).toBe('concluido')
-    expect(existsSync(path.join(pasta_projeto(), 'video_final_ep2.mp4'))).toBe(true)
-    expect(existsSync(path.join(pasta_projeto(), 'video_final_ep2.json'))).toBe(true)
-    expect(existsSync(path.join(pasta_projeto(), 'video_final.mp4'))).toBe(false)
-    const lista = readFileSync(path.join(pasta_projeto(), 'lista_clipes_ep2.txt'), 'utf8')
-    expect(lista).toBe("file 'cena_3/completo.mp4'\n")
+  it('Dois episódios, dois arquivos: só video_final_ep2.* a partir da linha do episódio 2', async () => {
+    const linha_ep2 = linha_exemplo('cena_ep2')
+    gravar_arquivos_da_linha(pasta(), linha_ep2)
+    const job = await exportar({ episodio: 2, multi_episodio: true, linha_do_tempo: linha_ep2 })
+    expect(job.status, String(job.mensagem)).toBe('concluido')
+    expect(registro.render).toHaveLength(1)
+    expect(registro.render[0].linha_do_tempo).toEqual(linha_ep2)
+    for (const ext of ['mp4', 'json', 'srt', 'vtt', 'm4a']) expect(existsSync(path.join(pasta(), `video_final_ep2.${ext}`)), ext).toBe(true)
+    expect(existsSync(path.join(pasta(), 'video_final.mp4'))).toBe(false)
+    expect(existsSync(path.join(pasta(), 'video_final_ep1.mp4'))).toBe(false)
+    for (const args of registro.ffmpeg) expect(args.join(' ')).not.toContain('mov_text')
   })
 
   it('Um episódio só: sem episodio, video_final.mp4', async () => {
-    for (const o of [1, 2]) preparar_cena(o)
-    const job = await exportar({ num_cenas: 2 })
-    expect(job.status).toBe('concluido')
-    expect(existsSync(path.join(pasta_projeto(), 'video_final.mp4'))).toBe(true)
-    expect(existsSync(path.join(pasta_projeto(), 'video_final.json'))).toBe(true)
-    expect(readFileSync(path.join(pasta_projeto(), 'lista_clipes.txt'), 'utf8')).toContain('cena_2')
+    gravar_arquivos_da_linha(pasta(), linha_exemplo())
+    const job = await exportar({ linha_do_tempo: linha_exemplo() })
+    expect(job.status, String(job.mensagem)).toBe('concluido')
+    expect(existsSync(path.join(pasta(), 'video_final.mp4'))).toBe(true)
+    expect(existsSync(path.join(pasta(), 'video_final.json'))).toBe(true)
   })
 })

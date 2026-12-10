@@ -31,6 +31,8 @@ export const esquema_final_montagem = z
     duracao_s: z.number().nullable(),
     tamanho_bytes: z.number().nullable(),
     criado_em: z.string().nullable(),
+    // narracao-primeiro · 6.6 · Loudness integrada medida na exportação (LUFS); null em finais antigos.
+    lufs: z.number().nullable().optional(),
     desatualizado: z.boolean(),
     arquivos: esquema_arquivos_final,
   })
@@ -48,6 +50,7 @@ export const esquema_episodio_montagem = z
         url: z.string(),
         existe: z.boolean(),
         desatualizado: z.boolean(),
+        lufs: z.number().nullable().optional(),
         arquivos: esquema_arquivos_final,
       })
       .strict(),

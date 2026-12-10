@@ -12,11 +12,19 @@ directories:
 # entram sozinhas pelo electron-builder.
 files:
   - out/**
+  # O bundle do Remotion vai por extraResources (abaixo); aqui ele duplicaria o asar.
+  - '!out/video-bundle/**'
   - package.json
+# O compositor do Remotion é binário nativo: fica fora do asar e a API o passa em binariesDirectory.
+asarUnpack:
+  - node_modules/@remotion/compositor-win32-x64-msvc/**
 # Migrations ficam em resources/banco/migrations (GANGOY_DIR_MIGRATIONS no app empacotado).
 extraResources:
   - from: banco/migrations
     to: banco/migrations
+  # Bundle do Remotion gerado no build (electron/scripts/bundle_video.cjs); GANGOY_DIR_VIDEO_BUNDLE.
+  - from: out/video-bundle
+    to: video-bundle
 # Único código-fonte dentro de ferramentas/: vai para <instalação>\ferramentas\tts.
 extraFiles:
   - from: ferramentas/tts
