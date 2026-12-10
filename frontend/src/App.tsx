@@ -5,7 +5,6 @@ import { SidebarInset } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { BarraLateral } from '@/componentes/barra_lateral'
 import { DebugConsole } from '@/componentes/debug_console'
-import { DockJobs } from '@/componentes/dock_jobs'
 import { TopoApp } from '@/componentes/topo_app'
 import PrimeiroUso from '@/telas/primeiro_uso'
 import { useTemaStore } from '@/stores/tema'
@@ -28,8 +27,6 @@ export function App() {
         </main>
         {/* Console de debug só em desenvolvimento (o componente também confere). */}
         {import.meta.env.DEV && <DebugConsole />}
-        {/* Dock de jobs (C-9): fora da rota, permanece em todas; a gaveta da fila abre dele. */}
-        <DockJobs />
         {/* T-7: diálogo de primeiro uso (C-2); só abre quando o workspace não foi definido. */}
         <PrimeiroUso />
       </SidebarInset>

@@ -3,6 +3,7 @@ import { Fragment, useEffect } from 'react'
 import { Link, useMatches, type UIMatch } from 'react-router'
 import { Cpu } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { DockJobs } from '@/componentes/dock_jobs'
 import { useCanaisStore } from '@/stores/canais'
 import { useProjetoAtualStore } from '@/stores/projeto_atual'
 import { useRecursosStore } from '@/stores/recursos'
@@ -83,8 +84,8 @@ export function TopoApp() {
   const vram = gpu ? `${formatar_gb(gpu.vram_total_gb - gpu.vram_livre_gb)}/${formatar_gb(gpu.vram_total_gb)} GB` : null
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b bg-card px-4" data-testid="topo">
-      <nav aria-label="Migalhas" data-testid="migalhas">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b bg-card px-4" data-testid="topo">
+      <nav aria-label="Migalhas" className="min-w-0 shrink" data-testid="migalhas">
         <ol className="flex flex-wrap items-center gap-2 text-sm">
           {migalhas.map((m, i) => (
             <Fragment key={`${i}-${m.titulo}`}>
@@ -106,10 +107,13 @@ export function TopoApp() {
           ))}
         </ol>
       </nav>
-      <Badge variant={vram ? 'secondary' : 'outline'} data-testid="chip-gpu">
-        <Cpu />
-        {gpu ? `${gpu.nome} · ${vram}` : 'GPU indisponível'}
-      </Badge>
+      <div className="flex min-w-0 items-center gap-3">
+        <DockJobs />
+        <Badge variant={vram ? 'secondary' : 'outline'} data-testid="chip-gpu">
+          <Cpu />
+          {gpu ? `${gpu.nome} · ${vram}` : 'GPU indisponível'}
+        </Badge>
+      </div>
     </header>
   )
 }

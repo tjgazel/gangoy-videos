@@ -64,8 +64,8 @@ O shell SHALL ter uma barra superior de 48 px com o breadcrumb da rota atual e u
 - **WHEN** o store de recursos tem uma GPU "RTX 4070" com 9,5 de 12 GB livres
 - **THEN** o chip mostra "RTX 4070" e "9,5/12 GB"
 
-### Requirement: Dock de jobs no rodapé
-O shell SHALL ter um dock de jobs no rodapé, integrado ao layout (sem sobrepor o conteúdo), que mostra o job ativo com um rótulo amigável em pt-BR e o resumo da fila, e abre o painel da fila.
+### Requirement: Dock de jobs no topo
+O shell SHALL ter um dock de jobs no cabeçalho do topo, ao lado do indicador de GPU, e o cabeçalho SHALL ficar fixo (sticky) no topo da área de conteúdo, com fundo sólido e borda inferior, sem sobrepor o conteúdo. O dock mostra o job ativo com um rótulo amigável em pt-BR e o resumo da fila, e abre o painel da fila.
 
 #### Scenario: Job ativo com rótulo amigável (teste automatizado)
 - **WHEN** o store da fila tem um job `sintetizar_voz` executando
@@ -73,7 +73,7 @@ O shell SHALL ter um dock de jobs no rodapé, integrado ao layout (sem sobrepor 
 
 #### Scenario: Dock não cobre o conteúdo (verificação na tela)
 - **WHEN** o usuário rola até o fim de uma lista longa de cenas
-- **THEN** a última cena fica visível acima do dock
+- **THEN** a última cena fica visível e o cabeçalho com o dock permanece fixo no topo, sem cobrir o conteúdo
 
 ### Requirement: Abrir pasta restrita ao workspace
 A ponte do Electron SHALL expor `abrir_pasta(caminho)` ao renderer. O processo principal SHALL abrir a pasta no gerenciador de arquivos somente quando o caminho resolvido estiver dentro do workspace configurado; caso contrário SHALL recusar sem abrir nada e devolver erro em pt-BR. Quando o caminho é um arquivo, SHALL abrir a pasta que o contém.

@@ -209,10 +209,28 @@ describe('dock_jobs', () => {
     expect(screen.getByTestId('retomar-job')).toBeInTheDocument()
   })
 
-  it('altura fixa do rodapé comporta o job ativo numa linha compacta', () => {
+  it('dock é renderizado dentro do cabeçalho (topo) e o cabeçalho é sticky', () => {
+    pôr_fila([job()])
+    montar(<TopoApp />)
+    const topo = screen.getByTestId('topo')
+    expect(within(topo).getByTestId('barra-global')).toBeInTheDocument()
+    expect(within(topo).getByTestId('abrir-painel')).toBeInTheDocument()
+    expect(topo.className).toContain('sticky')
+    expect(topo.className).toContain('top-0')
+    expect(topo.tagName).toBe('HEADER')
+  })
+
+  it('sem job ativo mostra só a Fila discreta, sem selo de erro', () => {
+    montar(<DockJobs />)
+    expect(screen.queryByTestId('barra-job-ativo')).toBeNull()
+    expect(screen.queryByTestId('alerta-erros')).toBeNull()
+    expect(screen.getByTestId('abrir-painel')).toHaveTextContent('Fila (0)')
+  })
+
+  it('altura fixa do dock comporta o job ativo numa linha compacta', () => {
     pôr_fila([job({ nome: 'render_video', referencia: 'video:p1:cena_2', progresso: 35, etapa: 'Gerando quadros', gpu: 'cuda' })])
     montar(<DockJobs />)
-    expect(screen.getByTestId('barra-global').className).toContain('h-10')
+    expect(screen.getByTestId('barra-global').tagName).toBe('DIV')
     const ativo = screen.getByTestId('barra-job-ativo')
     expect(ativo.className).toContain('flex')
     expect(within(ativo).getByTestId('progresso-job')).toBeInTheDocument()

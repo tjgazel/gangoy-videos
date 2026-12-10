@@ -1,5 +1,5 @@
-// Dock de jobs no rodapé: job ativo com rótulo amigável e chip de status; o botão "Fila" abre o painel
-// (popover para cima) com a lista e o "retomar"; ao concluir ou falhar, um aviso com ação "Ver fila" aparece acima do dock.
+// Dock de jobs no topo (dentro do cabeçalho, ao lado da GPU): job ativo com rótulo amigável e chip de status; o botão "Fila" abre o painel
+// (popover para baixo) com a lista e o "retomar"; ao concluir ou falhar, um aviso com ação "Ver fila" aparece acima do dock.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { CircleAlert, CircleCheck, Inbox, X } from 'lucide-react'
@@ -77,11 +77,11 @@ export function DockJobs() {
   const resumo = n_pendentes > 0 ? `${n_pendentes} job(s) na fila` : 'Nenhum job na fila'
 
   return (
-    <footer className="relative flex h-10 shrink-0 items-center overflow-hidden border-t bg-card px-3" data-testid="barra-global">
+    <div className="relative flex min-w-0 items-center" data-testid="barra-global">
       {aviso && (
         <div
           className={cn(
-            'fixed right-4 bottom-13 z-50 flex max-w-[min(420px,calc(100vw-2rem))] items-center gap-3 rounded-lg py-2 ps-3 pe-1 text-sm text-background shadow-md',
+            'fixed top-14 right-4 z-50 flex max-w-[min(420px,calc(100vw-2rem))] items-center gap-3 rounded-lg py-2 ps-3 pe-1 text-sm text-background shadow-md',
             aviso.sucesso ? 'bg-sucesso' : 'bg-destructive',
           )}
           data-testid="toast-fila"
@@ -99,10 +99,10 @@ export function DockJobs() {
         </div>
       )}
 
-      <div className="flex w-full items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2">
         {ativo ? (
-          <div className="flex max-w-[520px] grow items-center gap-2" data-testid="barra-job-ativo">
-            <div className="grow">
+          <div className="flex w-72 min-w-0 items-center gap-2" data-testid="barra-job-ativo">
+            <div className="min-w-0 grow">
               <ProgressoJob compacto job={ativo} on_cancelar={cancelar_ativo} />
             </div>
             {ativo.gpu && (
@@ -112,11 +112,10 @@ export function DockJobs() {
             )}
           </div>
         ) : (
-          <span className="text-sm" data-testid="barra-resumo">
+          <span className="sr-only" data-testid="barra-resumo">
             {resumo}
           </span>
         )}
-        <span className="grow" />
         {estado_conexao === 'caiu' && (
           <Badge variant="destructive" data-testid="barra-conexao">
             Desconectado
@@ -140,7 +139,7 @@ export function DockJobs() {
               Fila ({n_pendentes + n_ativos})
             </Button>
           </PopoverTrigger>
-          <PopoverContent side="top" align="end" className="max-h-[65vh] w-[420px] max-w-[calc(100vw-2rem)] overflow-auto" data-testid="painel-fila">
+          <PopoverContent side="bottom" align="end" className="max-h-[65vh] w-[420px] max-w-[calc(100vw-2rem)] overflow-auto" data-testid="painel-fila">
             <div className="mb-2 flex items-center justify-between border-b pb-1">
               <span className="text-sm font-medium">Fila de jobs</span>
               <Button size="icon-xs" variant="ghost" aria-label="Fechar a fila de jobs" data-testid="fechar-painel" onClick={() => set_painel_visivel(false)}>
@@ -151,6 +150,6 @@ export function DockJobs() {
           </PopoverContent>
         </Popover>
       </div>
-    </footer>
+    </div>
   )
 }
