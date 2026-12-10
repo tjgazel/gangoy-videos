@@ -51,7 +51,7 @@ export function KanbanEpisodios({ episodios, cenas, estado_render, estado_voz, j
 
   return (
     <div
-      className="grid grid-cols-1 gap-3 overflow-x-auto sm:grid-cols-[repeat(6,minmax(220px,1fr))]"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-6"
       data-testid="kanban-episodios"
     >
       {COLUNAS_KANBAN.map((col) => (

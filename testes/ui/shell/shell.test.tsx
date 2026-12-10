@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 // Porte de app_shell, shell, topo_app_canal, dock_jobs, gaveta_fila e debug_console (testes/ui) para React (frontend-react 3.4).
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -218,6 +220,13 @@ describe('dock_jobs', () => {
     expect(topo.className).toContain('sticky')
     expect(topo.className).toContain('top-0')
     expect(topo.tagName).toBe('HEADER')
+    // Migalhas numa linha só, cortadas com reticências, sem empurrar a barra e a GPU para fora.
+    expect(within(topo).getByTestId('migalhas').querySelector('ol')!.className).toContain('flex-nowrap')
+  })
+
+  it('a área principal tem min-w-0: conteúdo largo rola dentro dela, sem alargar a janela', () => {
+    const app = readFileSync(path.join(__dirname, '..', '..', '..', 'frontend', 'src', 'App.tsx'), 'utf-8')
+    expect(app).toContain('<SidebarInset className="min-w-0">')
   })
 
   it('sem job ativo mostra só a Fila discreta, sem selo de erro', () => {

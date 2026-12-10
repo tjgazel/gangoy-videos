@@ -20,7 +20,9 @@ export function App() {
 
   return (
     <BarraLateral>
-      <SidebarInset>
+      {/* min-w-0: sem isso o item flex cresce até a largura mínima do conteúdo (ex.: o quadro de 6 colunas)
+          e empurra o cabeçalho e a página para fora da janela; o conteúdo largo rola dentro do <main>. */}
+      <SidebarInset className="min-w-0">
         <TopoApp />
         <main className="min-w-0 flex-1 overflow-auto p-4" data-testid="app-react">
           <Outlet />

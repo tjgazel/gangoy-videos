@@ -86,7 +86,7 @@ export function TopoApp() {
   return (
     <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-4 border-b bg-card px-4" data-testid="topo">
       <nav aria-label="Migalhas" className="min-w-0 shrink" data-testid="migalhas">
-        <ol className="flex flex-wrap items-center gap-2 text-sm">
+        <ol className="flex min-w-0 flex-nowrap items-center gap-2 text-sm">
           {migalhas.map((m, i) => (
             <Fragment key={`${i}-${m.titulo}`}>
               {i > 0 && (
@@ -94,7 +94,7 @@ export function TopoApp() {
                   ›
                 </li>
               )}
-              <li className={cn(!m.para && 'text-muted-foreground')}>
+              <li className={cn('min-w-0 truncate', !m.para && 'text-muted-foreground')} title={m.titulo}>
                 {m.para ? (
                   <Link to={m.para} className="hover:underline">
                     {m.titulo}
@@ -107,11 +107,19 @@ export function TopoApp() {
           ))}
         </ol>
       </nav>
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 shrink-0 items-center gap-3">
         <DockJobs />
-        <Badge variant={vram ? 'secondary' : 'outline'} data-testid="chip-gpu">
+        {/* Em janela estreita o chip mostra só a VRAM; o nome da GPU fica no title. */}
+        <Badge variant={vram ? 'secondary' : 'outline'} data-testid="chip-gpu" title={gpu?.nome}>
           <Cpu />
-          {gpu ? `${gpu.nome} · ${vram}` : 'GPU indisponível'}
+          {gpu ? (
+            <>
+              <span className="hidden 2xl:inline">{gpu.nome} · </span>
+              {vram}
+            </>
+          ) : (
+            'GPU indisponível'
+          )}
         </Badge>
       </div>
     </header>

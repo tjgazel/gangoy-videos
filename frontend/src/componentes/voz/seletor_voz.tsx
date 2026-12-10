@@ -90,10 +90,10 @@ export function SeletorVoz(p: SeletorVozProps) {
   }
 
   return (
-    <div className={cn('grid gap-1.5', p.className)}>
+    <div className={cn('grid min-w-0 gap-1.5', p.className)}>
       {p.dono && <Badge variant="secondary" className="w-fit" data-testid="marcador-dono">Voz de {p.dono.nome}</Badge>}
       {p.label && <Label htmlFor={id}>{p.label}</Label>}
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <Select value={valor_select} onValueChange={trocar} disabled={p.disabled}>
           <SelectTrigger
             id={id} className="min-w-0 flex-1" aria-label={p.label ? undefined : 'Voz'}

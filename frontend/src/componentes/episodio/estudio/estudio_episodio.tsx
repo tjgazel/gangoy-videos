@@ -45,7 +45,7 @@ export function EstudioEpisodio({ projeto_id, lt, cenas, card_de, assistir_sinal
           {lt.erro.sugestao && <p className="mt-1 text-sm">{lt.erro.sugestao}</p>}
         </AlertaErro>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
         <PlayerEstudio projeto_id={projeto_id} linha_do_tempo={linha} versao={lt.versao} p={p} />
         {cena && (
           <div className="max-h-[calc(52vh+3.5rem)] overflow-y-auto">

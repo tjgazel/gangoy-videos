@@ -25,8 +25,11 @@ export function ProgressoJob({ job, compacto, on_cancelar }: Props) {
   return (
     <div data-testid="progresso-job">
       <div className="flex items-center gap-2">
-        <span className="truncate text-sm font-medium">{rotulo}</span>
-        <ChipStatus status={status_chip} />
+        <span className="min-w-0 truncate text-sm font-medium" title={rotulo}>{rotulo}</span>
+        {/* Compacto (topo): em janela estreita o selo some para o rótulo caber; a barra já mostra o andamento. */}
+        <span className={cn('shrink-0', compacto && 'hidden xl:inline-flex')}>
+          <ChipStatus status={status_chip} />
+        </span>
         <span className="grow" />
         {ativo && (
           <span className="text-xs" data-testid="progresso-percentual">

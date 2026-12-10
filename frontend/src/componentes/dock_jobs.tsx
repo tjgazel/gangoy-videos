@@ -101,7 +101,7 @@ export function DockJobs() {
 
       <div className="flex min-w-0 items-center gap-2">
         {ativo ? (
-          <div className="flex w-72 min-w-0 items-center gap-2" data-testid="barra-job-ativo">
+          <div className="flex w-48 min-w-0 items-center gap-2 xl:w-64" data-testid="barra-job-ativo">
             <div className="min-w-0 grow">
               <ProgressoJob compacto job={ativo} on_cancelar={cancelar_ativo} />
             </div>

@@ -17,6 +17,8 @@
 /* Escuro (padrão): fundo quase preto neutro, superfícies em 2 níveis, acento violeta
  * único (#7C5CFF ≈ oklch(0.60 0.22 286)) e texto em 3 níveis (foreground, muted, sutil). */
 :root {
+  /* Barras de rolagem e controles nativos no tema escuro (sem isso saem brancas). */
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.97 0 0);
   --card: oklch(0.185 0 0);
@@ -53,6 +55,7 @@
 
 /* Claro: mesma estrutura, fundo branco, superfícies cinza muito leve, mesmo acento. */
 :root.claro {
+  color-scheme: light;
   --background: oklch(0.99 0 0);
   --foreground: oklch(0.16 0 0);
   --card: oklch(1 0 0);
