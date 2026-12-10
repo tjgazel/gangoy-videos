@@ -14,10 +14,9 @@ const api = vi.hoisted(() => ({
   enviar_documento: vi.fn(),
   analisar_documento: vi.fn(),
   listar_modelos_ollama: vi.fn(),
-  listar_loras: vi.fn(),
   listar_visuais: vi.fn(),
-  instalar_modelo: vi.fn(),
-  instalar_pacote_movimento: vi.fn(),
+  instalar_kit: vi.fn(),
+  listar_kits: vi.fn(),
   ler_canal: vi.fn(),
 }))
 vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
@@ -48,7 +47,7 @@ vi.mock('@/componentes/serie/nova/passo_tecnica', async () => {
   return {
     PassoTecnica: (p: { modo_voz: string; on_change: (v: unknown) => void; on_modo_voz: (v: string) => void; on_valido: (v: boolean) => void }) => {
       React.useEffect(() => {
-        p.on_change({ modelo: 'llama3:8b', resolucao: '1080p', estilo: 'aquarela', max_min_episodio: 5, visual: 'animacao_3d', ...extra.tecnica })
+        p.on_change({ modelo: 'llama3:8b', resolucao: '1080p', max_min_episodio: 5, visual: 'animacao_3d', ...extra.tecnica })
         p.on_valido(true)
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
@@ -145,7 +144,9 @@ describe('novo_projeto (tela)', () => {
 
     expect(api.criar_projeto).toHaveBeenCalledTimes(1)
     const corpo = api.criar_projeto.mock.calls[0][0]
-    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', modelo: 'llama3:8b', resolucao: '1080p', estilo: 'aquarela', visual: 'animacao_3d' })
+    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', modelo: 'llama3:8b', resolucao: '1080p', visual: 'animacao_3d' })
+    expect(corpo).not.toHaveProperty('estilo')
+    expect(corpo).not.toHaveProperty('checkpoint')
     expect(corpo).not.toHaveProperty('num_cenas')
     expect(corpo).not.toHaveProperty('duracao_cena_s')
 
@@ -462,7 +463,7 @@ describe('passo_ideia', () => {
 // ---------------------------------------------------------------- passo Técnica
 
 const TECNICA_BASE: Tecnica = {
-  modelo: '', resolucao: '720p', estilo: null, modo_video: 'ken_burns', modelo_movimento: 'ltx',
+  modelo: '', resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan',
   max_min_episodio: 5, visual: 'desenho_2d',
 }
 
@@ -472,8 +473,8 @@ const VISUAIS = [
   { id: 'realista', nome: 'Realista' },
   { id: 'livro_ilustrado', nome: 'Livro ilustrado' },
 ].map((v) => ({
-  ...v, descricao: `Descrição ${v.nome}`, checkpoint: 'x', lora: null, modo_video: 'ken_burns',
-  modelo_movimento: null, faltando: [], tamanho_faltando: 0,
+  ...v, descricao: `Descrição ${v.nome}`, kits: ['imagem'], estilo_prompt: 'x', modo_video: 'ken_burns',
+  modelo_movimento: null, kits_faltando: [], tamanho_faltando: 0,
 }))
 
 function renderizar_tecnica(inicial: Partial<Tecnica> = {}) {
@@ -506,7 +507,6 @@ async function escolher(user: Usuario, campo: string | RegExp, opcao: string | R
 
 describe('passo_tecnica', () => {
   beforeEach(() => {
-    api.listar_loras.mockResolvedValue(['aquarela', 'noir'])
     api.listar_visuais.mockResolvedValue(VISUAIS)
   })
 
@@ -569,18 +569,34 @@ describe('passo_tecnica', () => {
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['720p', '1080p'])
   })
 
-  it('o estilo tem "Sem estilo" (null) e as LoRAs', async () => {
+  it('sem seletor de estilo (LoRA) nem de checkpoint, mesmo com "Avançado" aberto', async () => {
     api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
-    const { mudancas } = renderizar_tecnica()
+    renderizar_tecnica()
     await abrir_avancado(user)
-    await user.click(await screen.findByRole('combobox', { name: 'Estilo' }))
-    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Sem estilo', 'aquarela', 'noir'])
-    await user.click(screen.getByRole('option', { name: 'aquarela' }))
-    expect(ultimo(mudancas)?.estilo).toBe('aquarela')
+    expect(await screen.findByRole('combobox', { name: 'Modo de vídeo' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Estilo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Checkpoint' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sem estilo/)).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('Sistema › Modelos')
   })
 
-  it('o modo de vídeo tem Ken Burns, LTX-Video (leve) e Wan 2.2 5B (qualidade), com Ken Burns por padrão', async () => {
+  it('no visual personalizado explica que a imagem usa o Z-Image sem texto de estilo', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    renderizar_tecnica({ visual: 'personalizado' })
+    expect(await screen.findByTestId('aviso-personalizado')).toHaveTextContent(
+      'a imagem usa o Z-Image Turbo sem texto de estilo',
+    )
+  })
+
+  it('com um visual pronto não mostra a explicação do personalizado', async () => {
+    api.listar_modelos_ollama.mockResolvedValue([])
+    renderizar_tecnica({ visual: 'realista' })
+    expect(await screen.findByTestId('card-visual-realista')).toBeInTheDocument()
+    expect(screen.queryByTestId('aviso-personalizado')).not.toBeInTheDocument()
+  })
+
+  it('o modo de vídeo tem só Ken Burns e Wan 2.2 14B (sem LTX), com Ken Burns por padrão', async () => {
     api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     renderizar_tecnica()
@@ -589,26 +605,25 @@ describe('passo_tecnica', () => {
     expect(campo).toHaveTextContent('Ken Burns')
     await user.click(campo)
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual([
-      'Ken Burns', 'LTX-Video (leve)', 'Wan 2.2 5B (qualidade)',
+      'Ken Burns', 'Wan 2.2 14B',
     ])
   })
 
-  it('escolher Wan 2.2 5B (qualidade) emite modo_video movimento e modelo_movimento wan', async () => {
+  it('escolher Wan 2.2 14B emite modo_video movimento e modelo_movimento wan', async () => {
     api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await abrir_avancado(user)
-    await escolher(user, 'Modo de vídeo', 'Wan 2.2 5B (qualidade)')
+    await escolher(user, 'Modo de vídeo', 'Wan 2.2 14B')
     expect(ultimo(mudancas)).toMatchObject({ modo_video: 'movimento', modelo_movimento: 'wan' })
   })
 
-  it('escolher LTX-Video (leve) emite movimento/ltx; Ken Burns volta a ken_burns', async () => {
+  it('escolher Wan e depois Ken Burns volta a ken_burns', async () => {
     api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await abrir_avancado(user)
-    await escolher(user, 'Modo de vídeo', 'LTX-Video (leve)')
-    expect(ultimo(mudancas)).toMatchObject({ modo_video: 'movimento', modelo_movimento: 'ltx' })
+    await escolher(user, 'Modo de vídeo', 'Wan 2.2 14B')
     await escolher(user, 'Modo de vídeo', 'Ken Burns')
     expect(ultimo(mudancas)?.modo_video).toBe('ken_burns')
   })
@@ -631,15 +646,13 @@ describe('passo_tecnica', () => {
     expect(ultimo(mudancas)?.visual).toBe('animacao_3d')
   })
 
-  it('mudar o modo de vídeo ou o estilo em "Avançado" grava visual personalizado', async () => {
+  it('mudar o modo de vídeo em "Avançado" grava visual personalizado', async () => {
     api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await abrir_avancado(user)
-    await escolher(user, 'Modo de vídeo', 'Wan 2.2 5B (qualidade)')
+    await escolher(user, 'Modo de vídeo', 'Wan 2.2 14B')
     expect(ultimo(mudancas)).toMatchObject({ visual: 'personalizado', modelo_movimento: 'wan' })
-    await escolher(user, 'Estilo', 'noir')
-    expect(ultimo(mudancas)).toMatchObject({ visual: 'personalizado', estilo: 'noir' })
   })
 
   it('sem nenhum modelo instalado mostra o aviso e valido é false', async () => {
@@ -667,30 +680,57 @@ describe('passo_tecnica', () => {
 
 // ---------------------------------------------------------------- cards de visual
 
-function visual(id: string, nome: string, faltando: { id: string; nome: string; tamanho_bytes: number }[] = []) {
+const GB = 1024 ** 3
+type KitFaltando = { id: string; nome: string; tamanho_bytes: number }
+
+function visual(id: string, nome: string, kits_faltando: KitFaltando[] = []) {
   return {
-    id, nome, descricao: `Descrição ${nome}`, checkpoint: 'x', lora: null, modo_video: 'ken_burns', modelo_movimento: null,
-    faltando, tamanho_faltando: faltando.reduce((s, f) => s + f.tamanho_bytes, 0),
+    id, nome, descricao: `Descrição ${nome}`, kits: ['imagem'], estilo_prompt: 'x', modo_video: 'ken_burns',
+    modelo_movimento: null, kits_faltando, tamanho_faltando: kits_faltando.reduce((s, f) => s + f.tamanho_bytes, 0),
   }
 }
-const lista_visuais = () => [
+const VIDEO_IA: KitFaltando = { id: 'video_ia', nome: 'Vídeo com IA', tamanho_bytes: 29 * GB }
+const lista_visuais = (com_falta = true) => [
   visual('desenho_2d', 'Desenho animado 2D'),
-  visual('animacao_3d', 'Animação 3D'),
-  { ...visual('realista', 'Realista', [{ id: 'realvisxl_v5', nome: 'RealVisXL', tamanho_bytes: 6979321856 }]), checkpoint: 'realvisxl_v5' },
+  {
+    ...visual('animacao_3d', 'Animação 3D', com_falta ? [VIDEO_IA] : []),
+    kits: ['imagem', 'video_ia'], modo_video: 'movimento', modelo_movimento: 'wan',
+  },
+  visual('realista', 'Realista'),
   visual('livro_ilustrado', 'Livro ilustrado'),
 ]
+// Kit `video_ia` com dois arquivos faltando (20 GB + 9 GB) e um já instalado (que não emite progresso).
+const KIT_VIDEO_IA = {
+  id: 'video_ia', nome: 'Vídeo com IA', descricao: 'Wan 2.2', nos: [], tamanho_total: 31 * GB, faltam_bytes: 29 * GB,
+  visuais: ['animacao_3d', 'realista'], estado: 'parcial',
+  arquivos: [
+    { id: 'wan_alto', nome: 'Wan alto', tamanho_bytes: 20 * GB, estado: 'ausente' },
+    { id: 'wan_baixo', nome: 'Wan baixo', tamanho_bytes: 9 * GB, estado: 'ausente' },
+    { id: 'umt5', nome: 'UMT5', tamanho_bytes: 2 * GB, estado: 'instalado' },
+  ],
+}
 
 async function montar_cards(valor: string | null) {
   api.listar_visuais.mockResolvedValue(lista_visuais())
   const on_escolher = vi.fn()
   render(<CardsVisual valor={valor} on_escolher={on_escolher} />)
-  await screen.findByTestId('card-visual-realista')
+  await screen.findByTestId('card-visual-animacao_3d')
   return { on_escolher }
+}
+
+function progresso(p: Record<string, { fase: 'baixando' | 'concluido' | 'erro'; bytes?: number; total?: number; erro?: string }>) {
+  act(() => {
+    useFilaStore.setState({
+      progresso_modelos: Object.fromEntries(Object.entries(p).map(([id, x]) => [id, { id, ...x }])),
+    })
+  })
 }
 
 describe('cards_visual', () => {
   beforeEach(() => {
-    api.instalar_modelo.mockResolvedValue({ estado: 'baixando' })
+    useFilaStore.setState({ progresso_modelos: {} })
+    api.instalar_kit.mockResolvedValue({ id: 'video_ia', estado: 'baixando' })
+    api.listar_kits.mockResolvedValue([KIT_VIDEO_IA])
   })
 
   it('mostra os quatro cards com nome e descrição', async () => {
@@ -722,42 +762,64 @@ describe('cards_visual', () => {
     expect(on_escolher).toHaveBeenCalledWith('livro_ilustrado')
   })
 
-  it('Realista com modelo faltando mostra o tamanho e baixa pelo botão (sem escolher o card)', async () => {
+  it('Animação 3D sem o kit video_ia mostra a falta e baixa o kit pelo botão (sem escolher o card)', async () => {
     const user = userEvent.setup()
     const { on_escolher } = await montar_cards('desenho_2d')
-    expect(document.body.textContent).toContain('Precisa baixar 6,5 GB')
+    const card = screen.getByTestId('card-visual-animacao_3d')
+    expect(card).toHaveTextContent('Precisa baixar 29,0 GB')
+    expect(card).toHaveTextContent('Vídeo com IA')
     await user.click(screen.getByRole('button', { name: 'Baixar agora' }))
-    expect(api.instalar_modelo).toHaveBeenCalledWith('realvisxl_v5')
+    expect(api.instalar_kit).toHaveBeenCalledWith('video_ia')
     // O download segue em segundo plano: a lista só recarrega quando o SSE avisa o fim.
     expect(api.listar_visuais).toHaveBeenCalledTimes(1)
     expect(on_escolher).not.toHaveBeenCalled()
   })
 
-  it('mostra o progresso do SSE e recarrega a lista ao concluir', async () => {
+  it('Baixar agora pelo card: mostra o progresso do kit e some a falta ao terminar', async () => {
     const user = userEvent.setup()
-    await montar_cards('realista')
-    await user.click(within_card('realista', 'Baixar agora'))
-    act(() => {
-      useFilaStore.setState({
-        progresso_modelos: { realvisxl_v5: { id: 'realvisxl_v5', fase: 'baixando', bytes: 3489660928, total: 6979321856 } },
-      })
-    })
-    await waitFor(() => expect(screen.getByTestId('card-visual-realista')).toHaveTextContent('50%'))
+    await montar_cards('animacao_3d')
+    await user.click(within_card('animacao_3d', 'Baixar agora'))
+    await waitFor(() => expect(api.listar_kits).toHaveBeenCalled())
+    // 20 GB do primeiro arquivo baixados de 29 GB que faltam no kit → 69%.
+    progresso({ wan_alto: { fase: 'concluido', bytes: 20 * GB, total: 20 * GB }, wan_baixo: { fase: 'baixando', bytes: 0, total: 9 * GB } })
+    await waitFor(() => expect(screen.getByTestId('card-visual-animacao_3d')).toHaveTextContent('Baixando 69%'))
     expect(api.listar_visuais).toHaveBeenCalledTimes(1)
-    act(() => {
-      useFilaStore.setState({
-        progresso_modelos: { realvisxl_v5: { id: 'realvisxl_v5', fase: 'concluido', bytes: 6979321856, total: 6979321856 } },
-      })
-    })
+    api.listar_visuais.mockResolvedValue(lista_visuais(false))
+    progresso({ wan_alto: { fase: 'concluido', bytes: 20 * GB, total: 20 * GB }, wan_baixo: { fase: 'concluido', bytes: 9 * GB, total: 9 * GB } })
+    await waitFor(() => expect(api.listar_visuais).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByTestId('card-visual-animacao_3d')).not.toHaveTextContent('Precisa baixar'))
+    expect(screen.queryByTestId('progresso-visual-animacao_3d')).not.toBeInTheDocument()
+  })
+
+  it('kit com nó só termina com o concluido do id do kit', async () => {
+    api.listar_kits.mockResolvedValue([{ ...KIT_VIDEO_IA, nos: [{ nome: 'VHS', estado: 'ausente' }] }])
+    const user = userEvent.setup()
+    await montar_cards('animacao_3d')
+    await user.click(within_card('animacao_3d', 'Baixar agora'))
+    await waitFor(() => expect(api.listar_kits).toHaveBeenCalled())
+    const arquivos = { wan_alto: { fase: 'concluido' as const, total: 20 * GB }, wan_baixo: { fase: 'concluido' as const, total: 9 * GB } }
+    progresso(arquivos)
+    await waitFor(() => expect(screen.getByTestId('card-visual-animacao_3d')).toHaveTextContent('Baixando 100%'))
+    expect(api.listar_visuais).toHaveBeenCalledTimes(1)
+    progresso({ ...arquivos, video_ia: { fase: 'concluido' } })
     await waitFor(() => expect(api.listar_visuais).toHaveBeenCalledTimes(2))
   })
 
-  it('falha no download mostra o erro no card', async () => {
-    api.instalar_modelo.mockRejectedValue(new Error('Sem espaço em disco.'))
+  it('falha no pedido mostra o erro no card', async () => {
+    api.instalar_kit.mockRejectedValue(new Error('Sem espaço em disco.'))
     const user = userEvent.setup()
-    await montar_cards('realista')
-    await user.click(within_card('realista', 'Baixar agora'))
+    await montar_cards('animacao_3d')
+    await user.click(within_card('animacao_3d', 'Baixar agora'))
     expect(await screen.findByText('Sem espaço em disco.')).toBeInTheDocument()
+  })
+
+  it('falha no download (SSE) mostra o erro no card', async () => {
+    const user = userEvent.setup()
+    await montar_cards('animacao_3d')
+    await user.click(within_card('animacao_3d', 'Baixar agora'))
+    await waitFor(() => expect(api.listar_kits).toHaveBeenCalled())
+    progresso({ wan_alto: { fase: 'erro', erro: 'Conexão caiu.' } })
+    expect(await screen.findByText('Conexão caiu.')).toBeInTheDocument()
   })
 })
 

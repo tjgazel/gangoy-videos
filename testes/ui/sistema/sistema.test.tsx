@@ -11,12 +11,11 @@ const api = vi.hoisted(() => ({
   obter_workspace: vi.fn(),
   mover_workspace: vi.fn(),
   abrir_workspace: vi.fn(),
-  obter_gpu_comfyui: vi.fn(),
-  definir_gpu_comfyui: vi.fn(),
+  listar_placas: vi.fn(),
+  obter_gpus_comfyui: vi.fn(),
+  definir_gpus_comfyui: vi.fn(),
   obter_gpu_voz: vi.fn(),
   definir_gpu_voz: vi.fn(),
-  obter_resolucao_ltx: vi.fn(),
-  definir_resolucao_ltx: vi.fn(),
   listar_vozes_locais: vi.fn(),
   obter_vozes_padrao: vi.fn(),
   restaurar_vozes_padrao: vi.fn(),
@@ -56,9 +55,9 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset())
   api.obter_ferramentas.mockResolvedValue({ ferramentas: [] })
   api.obter_workspace.mockResolvedValue({ pronto: true, caminho: 'C:\\ws', sugestao: 'C:\\ws' })
-  api.obter_gpu_comfyui.mockResolvedValue({ gpus: [], gpu_comfyui: '0', gpu_comfyui_fixa: false })
-  api.obter_gpu_voz.mockResolvedValue({ gpus: [], gpu_voz: 'auto', gpu_comfyui: '0' })
-  api.obter_resolucao_ltx.mockResolvedValue({ resolucao_ltx: '960x544', opcoes: ['832x480', '960x544', '1216x704'] })
+  api.listar_placas.mockResolvedValue([])
+  api.obter_gpus_comfyui.mockResolvedValue({ gpus_comfyui: ['0'], gpus_comfyui_fixa: false })
+  api.obter_gpu_voz.mockResolvedValue({ gpus: [], gpu_voz: 'auto', gpus_comfyui: ['0'] })
   api.listar_vozes_locais.mockResolvedValue([])
   api.obter_vozes_padrao.mockResolvedValue({ faltam: 0, aviso: null })
   api.listar_modelos_ollama.mockResolvedValue([])
@@ -142,9 +141,41 @@ describe('sistema', () => {
 
     await screen.findByTestId('ferramenta-voxcpm')
     expect(screen.getAllByTestId('seletor-gpu-voz')).toHaveLength(1)
-    expect(screen.getAllByTestId('seletor-gpu-comfyui')).toHaveLength(1)
+    expect(screen.getAllByTestId('placas-comfyui')).toHaveLength(1)
     expect(within(screen.getByTestId('ferramenta-voxcpm')).getByTestId('seletor-gpu-voz')).toBeInTheDocument()
-    expect(within(screen.getByTestId('ferramenta-comfyui')).getByTestId('seletor-gpu-comfyui')).toBeInTheDocument()
+    expect(within(screen.getByTestId('ferramenta-comfyui')).getByTestId('placas-comfyui')).toBeInTheDocument()
+  })
+
+  // kits-e-motores · 4.2 · Placas na tela Sistema (cenário "Desligar uma placa", com a API falsa).
+  it('Desligar uma placa: envia ["0"] e a linha da placa 1 mostra o ComfyUI parado', async () => {
+    const placa = (indice: string, extra = {}) => ({
+      indice, nome: `GPU ${indice}`, vram_total_gb: 24, comfyui: true, porta: 8188 + Number(indice), estado: 'ativo',
+      tempo_medio_ms: { render_imagem: null, render_movimento: null }, ...extra,
+    })
+    api.obter_recursos.mockResolvedValue(perfil)
+    api.obter_ferramentas.mockResolvedValue({ ferramentas: [ferramenta('comfyui')] })
+    api.obter_gpus_comfyui.mockResolvedValue({ gpus_comfyui: ['0', '1'], gpus_comfyui_fixa: false })
+    api.listar_placas.mockResolvedValue([placa('0'), placa('1')])
+    api.definir_gpus_comfyui.mockImplementation(async () => {
+      api.listar_placas.mockResolvedValue([placa('0'), placa('1', { comfyui: false, porta: null, estado: 'parado' })])
+    })
+    render(<Sistema />)
+
+    const linha = await screen.findByTestId('placa-1')
+    expect(linha).toHaveTextContent('ativo')
+    await userEvent.click(within(linha).getByRole('switch'))
+
+    await waitFor(() => expect(api.definir_gpus_comfyui).toHaveBeenCalledWith(['0']))
+    await waitFor(() => expect(screen.getByTestId('placa-1')).toHaveTextContent('parado'))
+    expect(api.listar_placas).toHaveBeenCalledTimes(2)
+  })
+
+  it('a tela Sistema não mostra a seção Modelos', async () => {
+    api.obter_recursos.mockResolvedValue(perfil)
+    render(<Sistema />)
+    await screen.findByText('RTX 4090')
+    expect(screen.queryByTestId('secao-modelos')).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('ComfyUI: modelos e estilos')
   })
 
   it('VoxCPM2 pronto mostra "Criar voz" e "Gerenciar vozes"; ausente, não', async () => {

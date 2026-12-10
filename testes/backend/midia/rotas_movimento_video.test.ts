@@ -9,6 +9,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { CATALOGO_IMAGEM_FAKE, instalar_kit_imagem } from '../../apoio/kit_imagem_fake'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
@@ -24,17 +25,17 @@ const fonte_sem_gpu: FonteRecursos = {
 }
 
 const TAMANHO = 64
-function fake(id: string, tipo: ModeloCatalogo['tipo'], pacote: 'ltx' | 'wan'): ModeloCatalogo {
-  return { id, nome: id, tipo, pacote, arquivo: `${id}.safetensors`, url: 'http://127.0.0.1:1/x', tamanho_bytes: TAMANHO, sha256: 'x' }
+function fake(id: string, tipo: ModeloCatalogo['tipo']): ModeloCatalogo {
+  return { id, nome: id, tipo, arquivo: `${id}.safetensors`, url: 'http://127.0.0.1:1/x', tamanho_bytes: TAMANHO, sha256: 'x' }
 }
-// Catálogo fake com os ids dos pacotes (PACOTES em pacotes_movimento.ts) e tamanhos mínimos.
+// Catálogo fake com os ids do kit `video_ia` (KITS em kits.ts) e tamanhos mínimos.
+const IDS_VIDEO_IA = [
+  'wan22_i2v_high_noise_14b_fp8', 'wan22_i2v_low_noise_14b_fp8', 'wan22_lightx2v_4steps_high_noise',
+  'wan22_lightx2v_4steps_low_noise', 'wan21_vae', 'umt5_xxl_fp8',
+]
 const catalogo: ModeloCatalogo[] = [
-  fake('ltx_distilled_0_9_6', 'checkpoint', 'ltx'),
-  fake('ltx_t5xxl_fp8', 'text_encoder', 'ltx'),
-  fake('wan_ti2v_5b', 'diffusion_model', 'wan'),
-  fake('wan_vae', 'vae', 'wan'),
-  fake('wan_umt5_xxl_fp8', 'text_encoder', 'wan'),
-  { id: 'ckpt_teste', nome: 'Checkpoint', tipo: 'checkpoint', arquivo: 'ckpt_teste.safetensors', url: 'http://127.0.0.1:1/x', tamanho_bytes: TAMANHO, sha256: 'x' },
+  ...IDS_VIDEO_IA.map((id) => fake(id, 'diffusion_model')),
+  ...CATALOGO_IMAGEM_FAKE, // kits-e-motores · 4.5 · kit `imagem` falso
 ]
 
 function criar_comfyui_fake(): Promise<{ server: Server; url: string }> {
@@ -86,7 +87,7 @@ function instalar(...ids: string[]): void {
 async function subir(): Promise<void> {
   comfy = await criar_comfyui_fake()
   raiz = path.join(dir, 'raiz')
-  instalar('ckpt_teste')
+  instalar_kit_imagem(raiz)
   inst = criar_servidor({
     caminho_banco: path.join(dir, 'gangoy.sqlite'),
     porta: 0,
@@ -133,8 +134,8 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-describe('movimento-real-comfyui 4.6 — pesos e enfileiramento', () => {
-  it('wan sem pesos: 422 com o tamanho que falta, nas duas rotas, sem job', async () => {
+describe('kits-e-motores 2.4 — kit video_ia e enfileiramento', () => {
+  it('Pesos ausentes: 422 citando o tamanho que falta e o kit Vídeo por IA, nas duas rotas, sem job', async () => {
     await subir()
     const p = await criar_projeto({ modelo_movimento: 'wan' })
     gravar_imagem(p.alias, 1)
@@ -142,16 +143,16 @@ describe('movimento-real-comfyui 4.6 — pesos e enfileiramento', () => {
       const res = await post(url)
       expect(res.status).toBe(422)
       const corpo = (await res.json()) as { erro: string; sugestao?: string }
-      expect(corpo.erro).toContain('Faltam')
-      expect(corpo.erro).toContain('Wan 2.2 5B')
-      expect(corpo.sugestao).toContain('Instalar pesos')
+      // 6 arquivos fake de 64 bytes, nenhum instalado.
+      expect(corpo.erro).toBe('O kit Vídeo por IA não está instalado: faltam 384 bytes.')
+      expect(corpo.sugestao).toContain('tela Modelos')
     }
     expect(listar_jobs(inst.banco)).toEqual([])
   })
 
-  it('wan com pesos: 202 e job render_movimento', async () => {
+  it('kit video_ia instalado: 202 e job render_movimento', async () => {
     await subir()
-    instalar('wan_ti2v_5b', 'wan_vae', 'wan_umt5_xxl_fp8')
+    instalar(...IDS_VIDEO_IA)
     const p = await criar_projeto({ modelo_movimento: 'wan' })
     gravar_imagem(p.alias, 1)
     const res = await post(`/api/render/${p.id}/cena/1/video`)
@@ -169,7 +170,7 @@ describe('movimento-real-comfyui 4.6 — pesos e enfileiramento', () => {
 describe('movimento-real-comfyui 4.6 — encadeamento', () => {
   it('imagem concluída em projeto movimento encadeia render_movimento', async () => {
     await subir()
-    const p = await criar_projeto({ modelo_movimento: 'ltx' })
+    const p = await criar_projeto({ modelo_movimento: 'wan' })
     const corpo = (await (await post(`/api/render/${p.id}`)).json()) as RespostaJobs
     await aguardar_jobs(inst, corpo.jobs)
     const videos = listar_jobs(inst.banco).filter((j) => j.referencia?.startsWith('video:'))

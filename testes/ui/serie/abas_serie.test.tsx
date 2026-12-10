@@ -12,12 +12,8 @@ const api = vi.hoisted(() => ({
   url_midia: (id: string, caminho: string) => `http://api/api/midia/${id}/${caminho}`,
   atualizar_projeto: vi.fn(),
   gerar_enredo: vi.fn(),
-  listar_modelos: vi.fn(),
   listar_modelos_ollama: vi.fn(),
-  listar_loras: vi.fn(),
   listar_vozes: vi.fn(),
-  listar_pacotes_movimento: vi.fn(),
-  instalar_pacote_movimento: vi.fn(),
   obter_vozes_padrao: vi.fn(async () => ({ faltam: 0, aviso: null })),
 }))
 vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
@@ -124,26 +120,16 @@ describe('aba_videos', () => {
 
 describe('aba_configuracoes', () => {
   const projeto = {
-    id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', modelo: 'llama3', estilo: null, resolucao: '720p',
-    duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-adulto_f1', checkpoint: 'a.safetensors',
-    modo_video: 'ken_burns', modelo_movimento: 'ltx', fallback_ken_burns: false, max_min_episodio: 5,
+    id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', modelo: 'llama3', resolucao: '720p',
+    duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-adulto_f1',
+    modo_video: 'ken_burns', modelo_movimento: 'wan', fallback_ken_burns: false, max_min_episodio: 5,
     modo_documento: 'resumo', nivel_resumo: 'detalhado', documento_nome: 'historia.pdf', documento_caracteres: 100,
     documento_paginas_total: 12, documento_pagina_inicio: 1, documento_pagina_fim: 12, alias: 'p1', enredo: 'x',
     criado_em: 1, atualizado_em: 1,
   }
-  function pacote(id: 'ltx' | 'wan', estado: 'ausente' | 'parcial') {
-    return {
-      id, nome: id === 'ltx' ? 'LTX-Video' : 'Wan 2.2 5B', estado, tamanho_bytes: 10 * GB, faltam_bytes: 5 * GB, vram_min_gb: 6,
-      arquivos: [
-        { id: `${id}_a`, nome: 'A', tamanho_bytes: 5 * GB, estado: 'instalado' },
-        { id: `${id}_b`, nome: 'B', tamanho_bytes: 5 * GB, estado: 'ausente' },
-      ],
-    }
-  }
   let recarregar: ReturnType<typeof vi.fn<() => Promise<void>>>
 
-  async function montar_aba(extra: object = {}, estado_wan: 'ausente' | 'parcial' = 'ausente') {
-    api.listar_pacotes_movimento.mockResolvedValue([pacote('ltx', 'ausente'), pacote('wan', estado_wan)])
+  async function montar_aba(extra: object = {}) {
     recarregar = vi.fn<() => Promise<void>>(async () => {})
     useProjetoAtualStore.setState({ id: 'p1', projeto: { ...projeto, ...extra } as never, recarregar })
     const r = montar(AbaConfiguracoes)
@@ -162,22 +148,26 @@ describe('aba_configuracoes', () => {
   beforeEach(() => {
     api.atualizar_projeto.mockImplementation(async (_id: string, c: object) => ({ ...projeto, ...c }))
     api.gerar_enredo.mockResolvedValue({ jobs: [] })
-    api.listar_modelos.mockResolvedValue([
-      { id: 'a', nome: 'Modelo a', tipo: 'checkpoint', arquivo: 'a.safetensors', tamanho_bytes: 1, url: 'u', estado: 'instalado' },
-    ])
     api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3', tamanho_bytes: 4 * GB }])
-    api.listar_loras.mockResolvedValue(['anime'])
     api.listar_vozes.mockResolvedValue([{ id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', idioma: 'pt-BR', genero: 'f' }])
   })
 
-  it('Avançado recolhido: vê os cards e só vê checkpoint, estilo e modo de vídeo ao abrir', async () => {
+  it('Avançado recolhido: vê os cards e só vê o modo de vídeo ao abrir (sem estilo nem checkpoint)', async () => {
     const user = userEvent.setup()
     const { container } = await montar_aba()
     expect(screen.getByTestId('card-visual-livro_ilustrado')).toBeInTheDocument()
-    for (const t of ['select-checkpoint', 'select-estilo', 'select-modo-video']) expect(screen.queryByTestId(t)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('select-modo-video')).not.toBeInTheDocument()
     await abrir_avancado(user)
-    for (const t of ['select-checkpoint', 'select-estilo', 'select-modo-video']) expect(await screen.findByTestId(t)).toBeInTheDocument()
+    expect(await screen.findByTestId('select-modo-video')).toBeInTheDocument()
+    for (const t of ['select-checkpoint', 'select-estilo']) expect(screen.queryByTestId(t)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Sistema › Modelos/)).not.toBeInTheDocument()
     sem_vazamento(container)
+  })
+
+  it('o cliente da API não tem mais listar_loras nem listar_modelos (imagem só no Z-Image)', async () => {
+    const real = await vi.importActual<Record<string, unknown>>('@/api')
+    expect(real).not.toHaveProperty('listar_loras')
+    expect(real).not.toHaveProperty('listar_modelos')
   })
 
   it('escolher o card Livro ilustrado e salvar manda visual livro_ilustrado', async () => {
@@ -187,19 +177,23 @@ describe('aba_configuracoes', () => {
     await user.click(screen.getByTestId('btn-salvar-config'))
     await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledTimes(1))
     expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ visual: 'livro_ilustrado' }))
+    // kits-e-motores · a imagem sai sempre do Z-Image: o PUT não manda `estilo` nem `checkpoint`.
+    const corpo = api.atualizar_projeto.mock.calls[0][1]
+    expect(corpo).not.toHaveProperty('estilo')
+    expect(corpo).not.toHaveProperty('checkpoint')
   })
 
-  it('Salvar o modo de vídeo grava movimento/ltx e visual personalizado num único atualizar_projeto', async () => {
+  it('Salvar o modo de vídeo grava movimento/wan e visual personalizado num único atualizar_projeto', async () => {
     const user = userEvent.setup()
     await montar_aba()
     await abrir_avancado(user)
-    await escolher(user, 'Modo de vídeo', 'LTX-Video (leve)')
+    await escolher(user, 'Modo de vídeo', 'Wan 2.2 14B')
     expect(api.atualizar_projeto).not.toHaveBeenCalled()
     await user.click(screen.getByTestId('btn-salvar-config'))
     await waitFor(() => expect(recarregar).toHaveBeenCalled())
     expect(api.atualizar_projeto).toHaveBeenCalledTimes(1)
     expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({
-      modo_video: 'movimento', modelo_movimento: 'ltx', visual: 'personalizado', descricao: 'Ideia antiga',
+      modo_video: 'movimento', modelo_movimento: 'wan', visual: 'personalizado', descricao: 'Ideia antiga',
     }))
     expect(api.gerar_enredo).not.toHaveBeenCalled()
   })
@@ -224,19 +218,16 @@ describe('aba_configuracoes', () => {
     expect(api.atualizar_projeto.mock.invocationCallOrder[0]).toBeLessThan(api.gerar_enredo.mock.invocationCallOrder[0])
   })
 
-  it('Três modos e estado dos pesos', async () => {
+  it('Dois modos (sem LTX); com Wan mostra o fallback para Ken Burns', async () => {
     const user = userEvent.setup()
-    await montar_aba({ modo_video: 'movimento', modelo_movimento: 'wan' }, 'parcial')
+    await montar_aba({ modo_video: 'movimento', modelo_movimento: 'wan' })
     await abrir_avancado(user)
     const gatilho = screen.getByRole('combobox', { name: 'Modo de vídeo' })
-    expect(gatilho).toHaveTextContent('Wan 2.2 5B (qualidade)')
+    expect(gatilho).toHaveTextContent('Wan 2.2 14B')
     await user.click(gatilho)
     const opcoes = (await screen.findAllByRole('option')).map((o) => o.textContent)
-    expect(opcoes).toEqual(['Ken Burns', 'LTX-Video (leve)', 'Wan 2.2 5B (qualidade)'])
+    expect(opcoes).toEqual(['Ken Burns', 'Wan 2.2 14B'])
     await user.keyboard('{Escape}')
-    const pacote_wan = await screen.findByTestId('pacote-wan')
-    expect(pacote_wan).toHaveTextContent('parcial')
-    expect(screen.getByTestId('pacote-instalar')).toHaveTextContent('Instalar pesos (5.0 GB)')
     expect(screen.getByTestId('switch-fallback-ken-burns')).toBeInTheDocument()
   })
 
@@ -309,20 +300,5 @@ describe('aba_configuracoes', () => {
     await montar_aba()
     await user.click(screen.getByTestId('btn-salvar-config'))
     expect(await screen.findByTestId('erro-config-aba')).toHaveTextContent('Título inválido')
-  })
-
-  it('estilo e checkpoint: mostra o texto do checkpoint escolhido e grava o novo valor ao salvar', async () => {
-    api.listar_modelos.mockResolvedValue([
-      { id: 'a', nome: 'Modelo a', tipo: 'checkpoint', arquivo: 'a.safetensors', descricao: 'Texto do a', gatilho: '', estado: 'instalado' },
-      { id: 'b', nome: 'Modelo b', tipo: 'checkpoint', arquivo: 'b.safetensors', descricao: 'Texto do b', gatilho: '', estado: 'instalado' },
-    ])
-    const user = userEvent.setup()
-    await montar_aba()
-    await abrir_avancado(user)
-    await waitFor(() => expect(screen.getByTestId('select-checkpoint')).toHaveTextContent('Texto do a'))
-    await escolher(user, 'Checkpoint', 'Modelo b')
-    expect(screen.getByTestId('select-checkpoint')).toHaveTextContent('Texto do b')
-    await user.click(screen.getByTestId('btn-salvar-config'))
-    await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ checkpoint: 'b.safetensors' })))
   })
 })

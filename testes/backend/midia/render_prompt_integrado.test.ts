@@ -1,5 +1,5 @@
-// imagem-real-por-cena · 4.3 · Render integrado: prompt da cena, checkpoint do projeto e
-// negativo chegam ao grafo enviado ao ComfyUI; checkpoint ausente → 422 sem /prompt;
+// imagem-real-por-cena · 4.3 · Render integrado: prompt da cena, Z-Image do catálogo e
+// negativo chegam ao grafo enviado ao ComfyUI; kit `imagem` ausente → 422 sem /prompt;
 // a resposta do render lista só os jobs de imagem (o vídeo é encadeado).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,6 +10,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { CATALOGO_IMAGEM_FAKE, instalar_kit_imagem } from '../../apoio/kit_imagem_fake'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { workflow_em_portugues } from '../../../backend/comfyui/servico_comfyui'
 import { seed_de_hex } from '../../../backend/midia/prompt_cena'
@@ -26,15 +27,8 @@ const fonte_sem_gpu: FonteRecursos = {
 }
 
 const TAMANHO = 64
-const modelo: ModeloCatalogo = {
-  id: 'ckpt_teste',
-  nome: 'Checkpoint de teste',
-  tipo: 'checkpoint',
-  arquivo: 'ckpt_teste.safetensors',
-  url: 'http://127.0.0.1:1/x',
-  tamanho_bytes: TAMANHO,
-  sha256: 'x',
-}
+// kits-e-motores · 4.5 · `modelo` = Z-Image do kit `imagem` falso (os 3 arquivos são instalados).
+const modelo: ModeloCatalogo = CATALOGO_IMAGEM_FAKE[0]
 
 interface ComfyFake {
   server: Server
@@ -92,9 +86,7 @@ let comfy: ComfyFake
 let base: string
 
 function instalar_checkpoint(): void {
-  const pasta = pasta_modelo(modelo, raiz)
-  mkdirSync(pasta, { recursive: true })
-  writeFileSync(path.join(pasta, modelo.arquivo), Buffer.alloc(TAMANHO, 1))
+  instalar_kit_imagem(raiz)
 }
 
 async function subir(): Promise<void> {
@@ -104,7 +96,7 @@ async function subir(): Promise<void> {
     porta: 0,
     fonte_recursos: fonte_sem_gpu,
     url_comfyui: comfy.url,
-    deps_modelos: { raiz, catalogo: [modelo] },
+    deps_modelos: { raiz, catalogo: CATALOGO_IMAGEM_FAKE },
     // video-ken-burns: o vídeo encadeado usa um ffmpeg fake (escreve o arquivo de saída).
     deps_video: {
       ffmpeg_binario: () => 'ffmpeg-falso',
@@ -168,7 +160,7 @@ afterEach(async () => {
 })
 
 describe('imagem-real-por-cena 4.3 — render integrado', () => {
-  it('cena 1: grafo com checkpoint do projeto, ficha e seed de Ana, negativo e esquema válido', async () => {
+  it('cena 1: grafo com o Z-Image do catálogo, ficha e seed de Ana, negativo e esquema válido', async () => {
     instalar_checkpoint()
     await subir()
     const projeto = await criar_projeto_com_ana()
@@ -182,13 +174,13 @@ describe('imagem-real-por-cena 4.3 — render integrado', () => {
     expect(comfy.prompts).toHaveLength(1)
     const grafo = comfy.prompts[0]
     for (const p of comfy.prompts) expect(workflow_em_portugues(p)).toBe(false)
-    expect(grafo['10'].inputs.ckpt_name).toBe(modelo.arquivo)
+    expect(grafo['1'].inputs.unet_name).toBe(modelo.arquivo)
     expect(grafo['6'].inputs.text).toContain('Ana')
     expect(grafo['6'].inputs.text).toContain('red-haired woman in a green jacket')
-    expect(grafo['7'].inputs.text).toContain('blurry')
+    expect(grafo['7'].class_type).toBe('ConditioningZeroOut') // D4: negativo zerado (cfg 1)
     const ana = inst.banco.prepare("SELECT seed FROM personagens WHERE nome = 'Ana'").get() as { seed: string }
     expect(grafo['8'].inputs.seed).toBe(seed_de_hex(ana.seed))
-    expect(grafo['5'].inputs.width).toBe(1344)
+    expect([grafo['5'].inputs.width, grafo['5'].inputs.height]).toEqual([1280, 720])
     expect(validar_grafo_comfyui(grafo)).toEqual([])
   })
 
@@ -212,13 +204,14 @@ describe('imagem-real-por-cena 4.3 — render integrado', () => {
     await aguardar_jobs(inst, videos)
   })
 
-  it('checkpoint não instalado: 422 com sugestão, nenhum /prompt e nenhum job', async () => {
+  it('kit imagem não instalado: 422 com sugestão, nenhum /prompt e nenhum job', async () => {
     await subir() // sem instalar_checkpoint()
     const projeto = await criar_projeto_com_ana()
     const res = await fetch(`${base}/api/render/${projeto.id}/cena/1`, { method: 'POST' })
     expect(res.status).toBe(422)
     const corpo = (await res.json()) as { erro: string; sugestao: string }
-    expect(corpo.sugestao).toContain('Sistema')
+    expect(corpo.erro).toContain('Imagem')
+    expect(corpo.sugestao).toContain('tela Modelos')
     expect(comfy.prompts).toHaveLength(0)
     expect(listar_jobs(inst.banco)).toHaveLength(0)
     const res_tudo = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })

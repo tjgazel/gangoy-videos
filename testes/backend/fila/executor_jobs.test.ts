@@ -10,7 +10,7 @@ import { criar_barramento } from '../../../backend/nucleo/barramento_eventos'
 import { criar_executor } from '../../../backend/fila/executor_jobs'
 import { relogio_real } from '../../../backend/nucleo/relogio'
 import { criar_relogio_falso } from '../../apoio/relogio_falso'
-import { listar_jobs, obter_job, vincular_barramento, type Job } from '../../../backend/fila/fila_jobs'
+import { criar_job, listar_jobs, marcar_executando, obter_job, vincular_barramento, type Job } from '../../../backend/fila/fila_jobs'
 import type { ManipuladorJob } from '../../../backend/fila/ciclo_job'
 import { criar_manipulador_controlado } from '../../apoio/manipulador_controlado'
 
@@ -40,7 +40,7 @@ describe('ExecutorJobs', () => {
     const executor = criar_executor({ banco, relogio: relogio_real, manipuladores: { render_imagem: ctl.manipulador }, gpus: [gpu(10)] })
     const j1 = executor.enfileirar({ nome: 'render_imagem' })
     const j2 = executor.enfileirar({ nome: 'render_imagem' })
-    expect(j1.gpu).toBe('0')
+    expect(j1.gpu).toBe('comfyui')
     await proximo_ciclo()
     expect(ctl.iniciados).toEqual([j1.id])
     expect(obter_job(banco, j2.id)?.status).toBe('pendente')
@@ -145,7 +145,7 @@ describe('ExecutorJobs', () => {
     })
     const img = executor.enfileirar({ nome: 'render_imagem' })
     const voz = executor.enfileirar({ nome: 'sintetizar_voz' })
-    expect(img.gpu).toBe('0')
+    expect(img.gpu).toBe('comfyui')
     expect(voz.gpu).toBe('1')
     await proximo_ciclo()
     expect([...ctl.iniciados].sort()).toEqual([img.id, voz.id].sort())
@@ -232,5 +232,20 @@ describe('ExecutorJobs', () => {
     falhar = false
     const retomado = executor.retomar(ruim.id)
     expect(retomado?.finalizado_em).toBeNull()
+  })
+  // kits-e-motores · 3.4 · D7: o início do job (iniciado_em) entra nas médias por placa.
+  it('grava iniciado_em com o relógio do executor ao iniciar', async () => {
+    const T = 1_700_000_000_000
+    const executor = criar_executor({ banco, relogio: criar_relogio_falso(T), manipuladores: { render_imagem: async () => {} }, gpus: [gpu(10)] })
+    const job = executor.enfileirar({ nome: 'render_imagem' })
+    expect(job.iniciado_em).toBeNull()
+    expect((await executor.aguardar(job.id)).iniciado_em).toBe(T)
+  })
+
+  it('marcar_executando grava iniciado_em no mesmo UPDATE', () => {
+    const job = criar_job(banco, { nome: 'render_imagem' })
+    const marcado: Job | null = marcar_executando(banco, job.id, 1234)
+    expect(marcado?.status).toBe('executando')
+    expect(marcado?.iniciado_em).toBe(1234)
   })
 })

@@ -1,5 +1,5 @@
 // movimento-real-comfyui · 4.3/4.4 · Job `render_movimento` (spec movimento-ia): envia a imagem da
-// cena ao ComfyUI, roda o workflow img2vid nativo do modelo (LTX ou Wan), baixa o clipe `.webm`
+// cena ao ComfyUI, roda o workflow img2vid do Wan 2.2 14B, baixa o clipe `.webm`
 // por /view e o converte em `video.mp4` com o ffmpeg do app, por gravação atômica (D7).
 // Cancelar: o `aguardar` manda POST /interrupt; o `video.mp4` anterior não é tocado.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,16 +9,14 @@ import { ErroOperacional } from '../nucleo/erros'
 import { duracao_clipe } from './duracao_clipe'
 import { criar_executar_ffmpeg, ler_progresso_ffmpeg } from '../nucleo/executar_ffmpeg'
 import { total_frames } from './ken_burns'
-import type { ManipuladorJob } from '../fila/ciclo_job'
+import { url_comfyui_do_job, type ManipuladorJob } from '../fila/ciclo_job'
 import type { Relogio } from '../nucleo/relogio'
 import { gravar_atomico } from '../nucleo/gravacao_atomica'
 import { converter_erro_permissao } from '../nucleo/permissoes'
 import { aguardar, enviar_imagem, enviar_prompt, erro_de_memoria, extrair_arquivo, nos_presentes } from '../comfyui/servico_comfyui'
-import { montar_workflow_movimento, quadros_movimento, resolucao_ltx, type ModeloMovimento } from '../comfyui/workflow_movimento'
+import { montar_workflow_movimento, quadros_movimento, type ModeloMovimento } from '../comfyui/workflow_movimento'
 import { montar_args_conversao, FPS_CONVERSAO } from './conversao_movimento'
-import { PACOTES } from '../modelos/pacotes_movimento'
 import type { Gpu } from '../sistema/perfil_recursos'
-import { normalizar_gpu_comfyui } from '../fila/agendador_gpu'
 import { progresso_estimado } from './job_render_imagem'
 import { gravar_assinatura_video } from './assinatura_cena'
 import { seed_de_hex } from './prompt_cena'
@@ -35,23 +33,32 @@ export type DadosRenderMovimento = ParametrosRenderVideo & {
   modelo: ModeloMovimento
   prompt: string                        // positivo já com o sufixo de movimento (D12)
   negativo: string
-  resolucao_ltx?: string                // '960x544' etc.; só vale no LTX
   fallback_ken_burns: boolean
 }
 
 export interface DepsRenderMovimento extends DepsVideoKenBurns {
-  url_comfyui: string
   relogio: Relogio
-  // D10 · GPUs do perfil de recursos e índice da GPU do ComfyUI (string ou leitura a cada job).
+  // D10 · GPUs do perfil de recursos; a VRAM conferida é a da placa gravada no job (3.6, D8).
   listar_gpus: () => Gpu[]
-  gpu_comfyui: string | (() => string)
 }
 
-// D12 · Tempo esperado de geração por modelo, para o progresso estimado (até 85). Medição real
-// (5.3, RTX 5060 Ti 16 GB, cena de 5 s em 720p): LTX ~20 s, Wan ~790 s.
-export const ESPERADO_MS: Record<ModeloMovimento, number> = { ltx: 90_000, wan: 800_000 }
-// Limite da espera no ComfyUI por modelo; ao estourar, o `aguardar` interrompe o ComfyUI.
-export const LIMITE_MS: Record<ModeloMovimento, number> = { ltx: 300_000, wan: 1_800_000 }
+// D12 · Tempo esperado de geração, para o progresso estimado (até 85). Wan 2.2 14B com LoRAs de
+// 4 passos em 832x480: ~75 s na GPU 0 e ~138 s na GPU 1 (testes-vram.md da kits-e-motores, caso 3).
+export const ESPERADO_MS: Record<ModeloMovimento, number> = { wan: 120_000 }
+// Limite da espera no ComfyUI; ao estourar, o `aguardar` interrompe o ComfyUI.
+export const LIMITE_MS: Record<ModeloMovimento, number> = { wan: 900_000 }
+
+// Requisitos do grafo do motor (D5); os pesos são do kit `video_ia`, checado em rotas_render.
+const MOTORES: Record<ModeloMovimento, { nome: string; vram_min_gb: number; nos_exigidos: readonly string[] }> = {
+  wan: {
+    nome: 'Wan 2.2 14B',
+    vram_min_gb: 12,
+    nos_exigidos: [
+      'UNETLoader', 'LoraLoaderModelOnly', 'ModelSamplingSD3', 'CLIPLoader', 'VAELoader',
+      'CLIPTextEncode', 'LoadImage', 'WanImageToVideo', 'KSamplerAdvanced', 'VAEDecode', 'SaveWEBM',
+    ],
+  },
+}
 
 function ler_dados(parametros: unknown): DadosRenderMovimento {
   const d = parametros as Partial<DadosRenderMovimento> | null
@@ -63,7 +70,8 @@ function ler_dados(parametros: unknown): DadosRenderMovimento {
     typeof d.seed !== 'string' ||
     typeof d.duracao_cena_s !== 'number' ||
     (d.resolucao !== '720p' && d.resolucao !== '1080p') ||
-    (d.modelo !== 'ltx' && d.modelo !== 'wan') ||
+    // `ltx` vem de jobs gravados antes da kits-e-motores: o único motor agora é o Wan 14B.
+    ((d.modelo as string) !== 'ltx' && d.modelo !== 'wan') ||
     typeof d.prompt !== 'string'
   ) {
     throw new ErroOperacional(
@@ -71,7 +79,7 @@ function ler_dados(parametros: unknown): DadosRenderMovimento {
       'Gere o vídeo de novo pela etapa Render.',
     )
   }
-  return { ...d, negativo: d.negativo ?? '', fallback_ken_burns: d.fallback_ken_burns ?? true } as DadosRenderMovimento
+  return { ...d, modelo: 'wan', negativo: d.negativo ?? '', fallback_ken_burns: d.fallback_ken_burns ?? true } as DadosRenderMovimento
 }
 
 function erro_comfyui(mensagem: string, url: string): ErroOperacional {
@@ -83,22 +91,21 @@ function erro_comfyui(mensagem: string, url: string): ErroOperacional {
 
 // D3/D10 · Nós nativos exigidos pelo grafo do modelo; nenhum presente = ComfyUI fora do ar.
 async function conferir_nos(modelo: ModeloMovimento, url: string): Promise<void> {
-  const exigidos = [...PACOTES[modelo].nos_exigidos]
+  const exigidos = [...MOTORES[modelo].nos_exigidos]
   const ausentes = await nos_presentes(exigidos, url)
   if (ausentes.length === 0) return
   if (ausentes.length === exigidos.length) throw erro_comfyui('O ComfyUI não respondeu.', url)
   throw new ErroOperacional(
-    `O ComfyUI não tem os nós de que o ${PACOTES[modelo].nome} precisa: ${ausentes.join(', ')}.`,
+    `O ComfyUI não tem os nós de que o ${MOTORES[modelo].nome} precisa: ${ausentes.join(', ')}.`,
     'Atualize o ComfyUI pelo painel Ferramentas e tente de novo.',
   )
 }
 
-// D10 · VRAM livre da GPU do ComfyUI abaixo do mínimo do modelo? GPU desconhecida = não barra.
-function falta_vram(modelo: ModeloMovimento, deps: DepsRenderMovimento): boolean {
-  const gpus = deps.listar_gpus()
-  const indice = normalizar_gpu_comfyui(typeof deps.gpu_comfyui === 'function' ? deps.gpu_comfyui() : deps.gpu_comfyui, gpus.length)
-  const gpu = gpus[Number(indice)]
-  return gpu !== undefined && gpu.vram_livre_gb < PACOTES[modelo].vram_min_gb
+// D10 · VRAM livre da placa do job abaixo do mínimo do modelo? GPU desconhecida = não barra.
+function falta_vram(modelo: ModeloMovimento, placa: string | null, deps: DepsRenderMovimento): boolean {
+  if (placa === null || !/^\d+$/.test(placa)) return false
+  const gpu = deps.listar_gpus()[Number(placa)]
+  return gpu !== undefined && gpu.vram_livre_gb < MOTORES[modelo].vram_min_gb
 }
 
 // D10 · Sem memória de vídeo: com fallback gera o Ken Burns (mesmos dados, etapa própria); sem
@@ -106,8 +113,8 @@ function falta_vram(modelo: ModeloMovimento, deps: DepsRenderMovimento): boolean
 async function sem_vram(dados: DadosRenderMovimento, apoio: ApoioVideo, deps: DepsRenderMovimento): Promise<number> {
   if (!dados.fallback_ken_burns) {
     throw new ErroOperacional(
-      `Faltou memória de vídeo para o ${PACOTES[dados.modelo].nome}.`,
-      'Use LTX-Video ou Ken Burns, ou espere o Ollama liberar a GPU.',
+      `Faltou memória de vídeo para o ${MOTORES[dados.modelo].nome}.`,
+      'Use Ken Burns ou espere o Ollama liberar a GPU.',
     )
   }
   const etapa = 'Ken Burns (sem VRAM)'
@@ -130,7 +137,8 @@ async function baixar_clipe(url: string, arquivo: { filename: string; subfolder:
 // imagem" 3 → "Na fila do ComfyUI" 5 → "Gerando movimento" ≤ 85 → "Baixando clipe" 88 →
 // "Convertendo" 90–100.
 export function criar_manipulador_render_movimento(deps: DepsRenderMovimento): ManipuladorJob {
-  return async ({ job, parametros, signal, reportar }) => {
+  return async (apoio) => {
+    const { job, parametros, signal, reportar } = apoio
     const dados = ler_dados(parametros)
     // episodio-editavel 1.4: grava `assinatura_video` ao concluir. O fallback Ken Burns (sem VRAM)
     // também conta como vídeo atual do modo `movimento` do projeto (é o melhor que a config rendeu).
@@ -139,7 +147,8 @@ export function criar_manipulador_render_movimento(deps: DepsRenderMovimento): M
         gravar_assinatura_video(deps.banco, job.projeto_id, dados.ordem, { duracao_s, modo_video: 'movimento', modelo_movimento: dados.modelo })
       }
     }
-    const url = deps.url_comfyui
+    // kits-e-motores · 3.6 (D8) · ComfyUI da placa gravada no job.
+    const url = url_comfyui_do_job(apoio)
     const binario = deps.ffmpeg_binario()
     if (!binario) {
       throw new ErroOperacional(
@@ -158,7 +167,7 @@ export function criar_manipulador_render_movimento(deps: DepsRenderMovimento): M
     const wav = path.join(pasta, 'audio.wav')
     const duracao_s = deps.duracao_forcada_s ?? duracao_clipe(existsSync(wav) ? wav : null, dados.duracao_cena_s)
 
-    if (falta_vram(dados.modelo, deps)) {
+    if (falta_vram(dados.modelo, job.gpu, deps)) {
       gravar(await sem_vram(dados, { reportar, signal }, deps))
       return
     }
@@ -173,10 +182,10 @@ export function criar_manipulador_render_movimento(deps: DepsRenderMovimento): M
       throw erro_comfyui('O ComfyUI não aceitou a imagem da cena.', url)
     }
 
-    const { quadros, fator } = quadros_movimento(dados.modelo, duracao_s)
+    const { quadros, fator } = quadros_movimento(duracao_s)
     const workflow = montar_workflow_movimento({
       modelo: dados.modelo, imagem: imagem_comfy, prompt: dados.prompt, negativo: dados.negativo,
-      seed: seed_de_hex(dados.seed), quadros, ...resolucao_ltx(dados.resolucao_ltx ?? null),
+      seed: seed_de_hex(dados.seed), quadros,
     })
 
     reportar(5, 'Na fila do ComfyUI')

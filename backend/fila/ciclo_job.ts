@@ -16,6 +16,9 @@ export interface ApoioJob {
   job: Job
   parametros: unknown
   signal: AbortSignal
+  // kits-e-motores · 3.6 (D8) · URL do ComfyUI da placa gravada no job (`job.gpu`); null quando o
+  // job não está numa placa da lista efetiva (ou o executor não informou a lista).
+  url_comfyui: string | null
   // Progresso 0–99 (arredondado) e etapa legível; sem `etapa`, mantém a anterior.
   reportar(progresso: number, etapa?: string | null): void
 }
@@ -30,6 +33,13 @@ export interface ContextoCicloJob {
 export interface MetaExecucao {
   job_id: string
   signal: AbortSignal
+  // kits-e-motores · 3.5 (D7) · Placa que pegou um job do grupo do ComfyUI: gravada em `gpu` no
+  // mesmo UPDATE que marca 'executando'. Ausente: a coluna `gpu` fica como está.
+  gpu?: string
+  // kits-e-motores · 3.6 (D8) · Resolve a URL do ComfyUI a partir da placa gravada no job (o
+  // executor usa a lista efetiva de placas; `gpu` null = máquina sem GPU detectada). Ausente:
+  // `url_comfyui` do apoio fica null.
+  url_placa?: (gpu: string | null) => string | null
 }
 
 const SUGESTAO_INESPERADO = 'Erro inesperado. Tente novamente.'
@@ -52,7 +62,7 @@ export async function executar_como_job(
   const { banco } = ctx
   try {
     // Síncrono: o executor chama logo após `proximo_pendente`, sem await no meio.
-    const job = iniciar_execucao(banco, meta.job_id)
+    const job = iniciar_execucao(banco, meta.job_id, ctx.relogio.agora(), meta.gpu)
     if (!job) return obter_job(banco, meta.job_id)
 
     let ultimo_progresso = 0
@@ -70,7 +80,8 @@ export async function executar_como_job(
 
     let final: Parameters<typeof finalizar_execucao>[2]
     try {
-      await fn({ job, parametros: ler_parametros(job.parametros), signal: meta.signal, reportar })
+      const url_comfyui = meta.url_placa ? meta.url_placa(job.gpu) : null
+      await fn({ job, parametros: ler_parametros(job.parametros), signal: meta.signal, url_comfyui, reportar })
       final = meta.signal.aborted ? { status: 'interrompido' } : { status: 'concluido' }
     } catch (erro: unknown) {
       if (meta.signal.aborted) final = { status: 'interrompido' }
@@ -88,4 +99,17 @@ export async function executar_como_job(
       return null
     }
   }
+}
+
+// kits-e-motores · 3.6 (D8) · URL da placa do job para os manipuladores do ComfyUI. Placa fora
+// da lista efetiva (a lista mudou com o job em curso) não cai em outra placa: erro pedindo para
+// tentar de novo, já que o job retomado volta ao grupo e pega uma placa ativa.
+export function url_comfyui_do_job(apoio: Pick<ApoioJob, 'job' | 'url_comfyui'>): string {
+  if (apoio.url_comfyui) return apoio.url_comfyui
+  throw new ErroOperacional(
+    apoio.job.gpu !== null
+      ? `A placa ${apoio.job.gpu} não está mais na lista do ComfyUI.`
+      : 'O job não está em nenhuma placa do ComfyUI.',
+    'Tente de novo: o job volta para a fila e pega uma placa ativa.',
+  )
 }

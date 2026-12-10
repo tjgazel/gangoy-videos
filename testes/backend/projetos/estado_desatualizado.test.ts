@@ -19,7 +19,7 @@ import { criar_manipulador_render_video } from '../../../backend/midia/job_video
 import { rodar_job } from '../../apoio/rodar_job'
 import { canal_semente } from '../../apoio/canal_semente'
 
-const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
+// kits-e-motores · 4.5 · pesos da imagem = Z-Image do kit `imagem`, sem LoRA.
 let pasta: string
 let banco: DatabaseSync
 let workspace: string
@@ -40,13 +40,11 @@ function montar() {
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
     modelo: 'm',
-    estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 2,
     modo_voz: 'personagens',
     voz_narrador: 'pf_dora',
-    checkpoint: 'ckpt.safetensors',
   })
   const ana = criar_personagem(banco, projeto.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_ana' })
   const beto = criar_personagem(banco, projeto.id, { nome: 'Beto', descricao_visual: 'alto', voz: 'pm_alex' })
@@ -71,7 +69,7 @@ function gravar(projeto_id: string, ordem: number, coluna: 'assinatura_voz' | 'a
 }
 
 const voz = (p: Projeto) => estado_voz_cenas(banco, p, workspace).map((c) => c.desatualizada)
-const render = (p: Projeto) => estado_render_cenas(p, workspace, banco, {})
+const render = (p: Projeto) => estado_render_cenas(p, workspace, banco)
 
 describe('voz desatualizada', () => {
   it('fala editada desatualiza; sintetizar de novo (gravar a atual) volta a false', () => {
@@ -102,7 +100,7 @@ describe('imagem desatualizada', () => {
     const { projeto, ana } = montar()
     for (const o of [1, 2]) {
       fake(projeto, o, 'imagem.png')
-      gravar(projeto.id, o, 'assinatura_imagem', assinatura_imagem_atual(banco, projeto, o, PESOS))
+      gravar(projeto.id, o, 'assinatura_imagem', assinatura_imagem_atual(banco, projeto, o))
     }
     expect(render(projeto).map((c) => c.imagem_desatualizada)).toEqual([false, false])
 
@@ -120,14 +118,21 @@ describe('imagem desatualizada', () => {
     expect(c1.video_desatualizado).toBe(false)
   })
 
-  it('checkpoint nulo no projeto compara com o primeiro instalado (como o job)', () => {
+  // kits-e-motores · 2.2 · o estilo do visual entra no positivo, que entra na assinatura da imagem.
+  it('Troca de visual invalida a imagem: desenho_2d → realista desatualiza as cenas', () => {
     const { projeto } = montar()
-    banco.prepare('UPDATE projetos SET checkpoint = NULL WHERE id = ?').run(projeto.id)
-    const sem_ckpt = obter_projeto(banco, projeto.id)!
-    fake(sem_ckpt, 1, 'imagem.png')
-    gravar(projeto.id, 1, 'assinatura_imagem', assinatura_imagem_atual(banco, sem_ckpt, 1, { checkpoint: null, lora: null }))
-    // Sem nenhum checkpoint instalado (catálogo vazio), o pesos.checkpoint é nulo: continua atual.
-    expect(estado_render_cenas(sem_ckpt, workspace, banco, { catalogo: [] })[0].imagem_desatualizada).toBe(false)
+    banco.prepare('UPDATE projetos SET visual = ? WHERE id = ?').run('desenho_2d', projeto.id)
+    const desenho = obter_projeto(banco, projeto.id)!
+    for (const o of [1, 2]) {
+      fake(desenho, o, 'imagem.png')
+      gravar(projeto.id, o, 'assinatura_imagem', assinatura_imagem_atual(banco, desenho, o))
+    }
+    expect(render(desenho).map((c) => c.imagem_desatualizada)).toEqual([false, false])
+
+    banco.prepare('UPDATE projetos SET visual = ? WHERE id = ?').run('realista', projeto.id)
+    const realista = obter_projeto(banco, projeto.id)!
+    expect(assinatura_imagem_atual(banco, realista, 1)).not.toBe(assinatura_imagem_atual(banco, desenho, 1))
+    expect(render(realista).map((c) => c.imagem_desatualizada)).toEqual([true, true])
   })
 })
 

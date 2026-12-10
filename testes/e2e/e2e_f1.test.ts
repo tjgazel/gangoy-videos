@@ -331,10 +331,8 @@ describe('F1 E2E — fluxo completo (C-1…C-8)', () => {
   })
 
   // DT-9: GET /api/modelos sempre 200
-  it('e2e-16 · get_modelos_200 (DT-9)', async () => {
-    const res = await fetch(`${base}/api/modelos`)
-    expect(res.status, `GET /api/modelos → ${res.status}`).toBe(200)
-    const corpo = (await res.json()) as { modelos: unknown[] }
-    expect(Array.isArray(corpo.modelos)).toBe(true)
+  it('e2e-16 · modelos do Ollama em GET /api/ollama/modelos', async () => {
+    const res = await fetch(`${base}/api/ollama/modelos`)
+    expect([200, 503]).toContain(res.status)
   })
 })

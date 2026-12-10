@@ -1,4 +1,5 @@
-// movimento-real-comfyui · 2.1 (D11) · Tipos do catálogo, pasta por tipo e os 5 arquivos de movimento.
+// movimento-real-comfyui · 2.1 (D11) · Tipos do catálogo e pasta por tipo.
+// kits-e-motores · 1.1 (D2) · Arquivos dos 4 kits e tipo `mmaudio`.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -8,7 +9,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   CATALOGO,
-  arquivos_checkpoint,
   instalar_modelo,
   pasta_modelo,
   type ModeloCatalogo,
@@ -57,6 +57,7 @@ describe('catálogo com tipos', () => {
     expect(pasta_modelo(item('text_encoder'), raiz)).toBe(path.join(base, 'text_encoders'))
     expect(pasta_modelo(item('vae'), raiz)).toBe(path.join(base, 'vae'))
     expect(pasta_modelo(item('lora', { gatilho: 'x' }), raiz)).toBe(path.join(base, 'loras'))
+    expect(pasta_modelo(item('mmaudio'), raiz)).toBe(path.join(base, 'mmaudio'))
   })
 
   it('instala um text_encoder em models/text_encoders', async () => {
@@ -66,12 +67,6 @@ describe('catálogo com tipos', () => {
     expect(existsSync(path.join(raiz, 'ferramentas', 'comfyui', 'models', 'text_encoders', m.arquivo))).toBe(true)
   })
 
-  it('arquivos_checkpoint ignora o checkpoint do pacote ltx', () => {
-    const imagem = item('checkpoint', { id: 'img', arquivo: 'imagem.safetensors' })
-    const ltx = item('checkpoint', { id: 'ltx', arquivo: 'ltx.safetensors', pacote: 'ltx' })
-    expect(arquivos_checkpoint({ catalogo: [imagem, ltx] })).toEqual(['imagem.safetensors'])
-  })
-
   it('instala uma LoRA em models/loras', async () => {
     const m = item('lora', { gatilho: 'x' })
     const final = await instalar_modelo(m.id, { raiz, catalogo: [m], espaco_livre: async () => 1e12, intervalo_ms: 0 })
@@ -79,23 +74,54 @@ describe('catálogo com tipos', () => {
     expect(existsSync(path.join(raiz, 'ferramentas', 'comfyui', 'models', 'loras', m.arquivo))).toBe(true)
   })
 
-  it('arquivos_checkpoint ignora LoRAs', () => {
-    const imagem = item('checkpoint', { id: 'img', arquivo: 'imagem.safetensors' })
-    const lora = item('lora', { id: 'lr', arquivo: 'lora.safetensors', gatilho: 'x' })
-    expect(arquivos_checkpoint({ catalogo: [imagem, lora] })).toEqual(['imagem.safetensors'])
+  it('traz só os arquivos dos 4 kits, cada um na pasta certa', () => {
+    const base = path.join(raiz, 'ferramentas', 'comfyui', 'models')
+    const esperado = [
+      // kit imagem
+      'diffusion_models/z_image_turbo_bf16.safetensors',
+      'text_encoders/qwen_3_4b.safetensors',
+      'vae/ae.safetensors',
+      // kit video_ia
+      'diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors',
+      'diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors',
+      'loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors',
+      'loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors',
+      'vae/wan_2.1_vae.safetensors',
+      'text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+      // kit base
+      'checkpoints/ace_step_1.5_turbo_aio.safetensors',
+      'mmaudio/apple_DFN5B-CLIP-ViT-H-14-384_fp16.safetensors',
+      'mmaudio/mmaudio_large_44k_v2_fp16.safetensors',
+      'mmaudio/mmaudio_synchformer_fp16.safetensors',
+      'mmaudio/mmaudio_vae_44k_fp16.safetensors',
+      // kit upscale
+      'diffusion_models/seedvr2_3b_int8_convrot.safetensors',
+      'vae/seedvr2_ema_vae_fp16.safetensors',
+    ]
+    const obtido = CATALOGO.map((m) => path.relative(base, path.join(pasta_modelo(m, raiz), m.arquivo)).replace(/\\/g, '/'))
+    expect(obtido.sort()).toEqual([...esperado].sort())
+    expect(CATALOGO.filter((m) => m.tipo === 'mmaudio')).toHaveLength(4)
   })
 
-  it('traz os 5 arquivos de movimento do D11', () => {
-    const por_id = (p: string) => CATALOGO.filter((m) => m.pacote === p).map((m) => m.arquivo).sort()
-    expect(por_id('ltx')).toEqual(['ltxv-2b-0.9.6-distilled-04-25.safetensors', 't5xxl_fp8_e4m3fn_scaled.safetensors'])
-    expect(por_id('wan')).toEqual([
-      'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
-      'wan2.2_ti2v_5B_fp16.safetensors',
-      'wan2.2_vae.safetensors',
-    ])
-    const total = (p: string) => CATALOGO.filter((m) => m.pacote === p).reduce((s, m) => s + m.tamanho_bytes, 0)
-    expect(total('ltx')).toBe(6340744028 + 5157348688)
-    expect(total('wan')).toBe(9999658848 + 1409400960 + 6735906897)
-    expect(CATALOGO.find((m) => m.arquivo === 'wan2.2_vae.safetensors')?.sha256).toBe('e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156')
+  it('ids estáveis em snake_case, um por arquivo', () => {
+    const ids = CATALOGO.map((m) => m.id)
+    expect(new Set(ids).size).toBe(CATALOGO.length)
+    for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(_[a-z0-9]+)*$/)
+    expect(new Set(CATALOGO.map((m) => m.arquivo)).size).toBe(CATALOGO.length)
+  })
+
+  it('tamanho e sha256 do Hugging Face em todo item', () => {
+    for (const m of CATALOGO) {
+      expect(m.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/main\/.+/)
+      expect(m.url.endsWith(`/${m.arquivo}`)).toBe(true)
+      expect(m.sha256).toMatch(/^[0-9a-f]{64}$/)
+      expect(m.tamanho_bytes).toBeGreaterThan(0)
+    }
+    expect(CATALOGO.find((m) => m.arquivo === 'wan_2.1_vae.safetensors')?.tamanho_bytes).toBe(253815318)
+  })
+
+  it('não traz SDXL, LTX, T5, Wan 5B nem wan2.2_vae', () => {
+    const proibido = /sd_xl|sdxl|realvis|juggernaut|animagine|[-_]xl[._]|ltx|t5xxl|ti2v_5b|^wan2\.2_vae/i
+    for (const m of CATALOGO) expect(m.arquivo).not.toMatch(proibido)
   })
 })

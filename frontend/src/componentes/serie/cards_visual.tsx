@@ -1,9 +1,11 @@
-// Escolha do visual da série: um card por visual (nome + descrição); o que falta baixar mostra o
-// tamanho e "Baixar agora", com o progresso real pelo SSE (`progresso_modelos` da fila).
+// Escolha do visual da série: um card por visual (nome + descrição); os kits que faltam mostram o
+// tamanho e "Baixar agora" (instala cada kit), com o progresso real pelo SSE (`progresso_modelos`
+// da fila, por id de arquivo; kit com nó termina com o `concluido` do id do kit).
 // Usado pelo passo Técnica do wizard "Nova série" e pela aba Configurações da série.
 import { useCallback, useEffect, useState } from 'react'
 import { CircleCheck } from 'lucide-react'
-import { instalar_modelo, instalar_pacote_movimento, listar_visuais, type Visual } from '@/api'
+import { instalar_kit, listar_kits, listar_visuais, type Visual } from '@/api'
+import type { KitComEstado } from '@compartilhado/contratos'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -20,17 +22,46 @@ export interface CardsVisualProps {
 
 type ProgressoModelos = ReturnType<typeof useFilaStore.getState>['progresso_modelos']
 
-// Soma o progresso dos itens que faltam no visual; null enquanto nenhum evento chegou.
-function percentual(v: Visual, progresso: ProgressoModelos): number | null {
+// O que um download em curso acompanha: arquivos ainda não instalados e kits com nó a instalar.
+interface Acompanhamento {
+  arquivos: Array<{ id: string; tamanho_bytes: number }>
+  kits_com_no: string[]
+}
+
+function acompanhamento(v: Visual, kits: KitComEstado[]): Acompanhamento {
+  const ids = new Set(v.kits_faltando.map((k) => k.id))
+  const dos_kits = kits.filter((k) => ids.has(k.id))
+  const arquivos = new Map<string, number>()
+  for (const k of dos_kits) for (const a of k.arquivos) if (a.estado !== 'instalado') arquivos.set(a.id, a.tamanho_bytes)
+  return {
+    arquivos: [...arquivos].map(([id, tamanho_bytes]) => ({ id, tamanho_bytes })),
+    kits_com_no: dos_kits.filter((k) => k.nos.some((n) => n.estado !== 'instalado')).map((k) => k.id),
+  }
+}
+
+// Soma o progresso dos arquivos que faltam; null enquanto nenhum evento chegou.
+function percentual(a: Acompanhamento | undefined, progresso: ProgressoModelos): number | null {
+  if (!a || !a.arquivos.some((x) => progresso[x.id])) return null
   let bytes = 0
   let total = 0
-  for (const item of v.faltando) {
+  for (const item of a.arquivos) {
     const p = progresso[item.id]
-    if (!p) continue
-    total += p.total ?? item.tamanho_bytes
-    bytes += p.fase === 'concluido' ? (p.total ?? item.tamanho_bytes) : (p.bytes ?? 0)
+    const t = p?.total ?? item.tamanho_bytes
+    total += t
+    bytes += p?.fase === 'concluido' ? t : (p?.bytes ?? 0)
   }
   return total > 0 ? Math.max(0, Math.min(100, Math.round((bytes / total) * 100))) : null
+}
+
+// 'erro' com a mensagem, 'fim' quando tudo concluiu, null enquanto segue.
+function situacao(v: Visual, a: Acompanhamento, progresso: ProgressoModelos): { erro: string } | 'fim' | null {
+  const ids = [...a.arquivos.map((x) => x.id), ...v.kits_faltando.map((k) => k.id)]
+  const falha = ids.map((id) => progresso[id]).find((p) => p?.fase === 'erro')
+  if (falha) return { erro: falha.erro ?? 'Não foi possível baixar.' }
+  const arquivos_ok = a.arquivos.every((x) => progresso[x.id]?.fase === 'concluido')
+  const nos_ok = a.kits_com_no.every((id) => progresso[id]?.fase === 'concluido')
+  const algum_evento = ids.some((id) => progresso[id])
+  return arquivos_ok && nos_ok && algum_evento ? 'fim' : null
 }
 
 function tamanho_legivel(bytes: number): string {
@@ -72,9 +103,9 @@ function CardDoVisual({ visual: v, escolhido, baixando, erro, percentual: pct, o
       </CardHeader>
       <CardContent className="px-4 text-sm">
         <div>{v.descricao}</div>
-        {v.faltando.length > 0 && (
+        {v.kits_faltando.length > 0 && (
           <div className="mt-2 text-xs">
-            Precisa baixar {tamanho_legivel(v.tamanho_faltando)}
+            Precisa baixar {tamanho_legivel(v.tamanho_faltando)} ({v.kits_faltando.map((k) => k.nome).join(', ')})
             {baixando ? (
               <div className="mt-1 grid gap-1" data-testid={`progresso-visual-${v.id}`}>
                 <Progress value={pct ?? undefined} aria-label={`Baixando ${v.nome}`} />
@@ -104,7 +135,8 @@ function CardDoVisual({ visual: v, escolhido, baixando, erro, percentual: pct, o
 
 export function CardsVisual({ valor, on_escolher, className }: CardsVisualProps) {
   const [visuais, set_visuais] = useState<Visual[]>([])
-  const [baixando, set_baixando] = useState<Record<string, boolean>>({})
+  // Visuais em download, com os arquivos e kits acompanhados (vazio até a lista de kits chegar).
+  const [baixando, set_baixando] = useState<Record<string, Acompanhamento | null>>({})
   const [erros, set_erros] = useState<Record<string, string>>({})
   const progresso = useFilaStore((s) => s.progresso_modelos)
 
@@ -120,44 +152,46 @@ export function CardsVisual({ valor, on_escolher, className }: CardsVisualProps)
     void carregar()
   }, [carregar])
 
-  // Ao concluir (ou falhar) todos os itens do visual em download, recarrega a lista.
+  function parar(id: string): void {
+    set_baixando(({ [id]: _removido, ...resto }) => resto)
+  }
+
+  // Ao concluir (ou falhar) o download de um visual, para de acompanhar; no fim, recarrega a lista.
   useEffect(() => {
     for (const v of visuais) {
-      if (!baixando[v.id]) continue
-      const fases = v.faltando.map((i) => progresso[i.id]?.fase)
-      const falha = v.faltando.find((i) => progresso[i.id]?.fase === 'erro')
-      if (falha) {
-        set_erros((x) => ({ ...x, [v.id]: progresso[falha.id]?.erro ?? 'Não foi possível baixar.' }))
-        set_baixando((x) => ({ ...x, [v.id]: false }))
-      } else if (fases.length > 0 && fases.every((f) => f === 'concluido')) {
-        set_baixando((x) => ({ ...x, [v.id]: false }))
-        void carregar()
-      }
+      const a = baixando[v.id]
+      if (!a) continue
+      const s = situacao(v, a, progresso)
+      if (s === null) continue
+      parar(v.id)
+      if (s === 'fim') void carregar()
+      else set_erros((x) => ({ ...x, [v.id]: s.erro }))
     }
   }, [progresso, visuais, baixando, carregar])
 
-  // Itens do checkpoint/LoRA são modelos do catálogo; os demais são arquivos do pacote de movimento.
-  // O download segue em segundo plano: o progresso e o fim chegam pelo SSE (efeito acima).
+  // Pede cada kit que falta; o download segue em segundo plano e o progresso e o fim chegam pelo SSE.
   async function baixar(v: Visual): Promise<void> {
-    set_baixando((x) => ({ ...x, [v.id]: true }))
-    set_erros((x) => {
-      const { [v.id]: _removido, ...resto } = x
-      return resto
-    })
-    const ids = new Set(v.faltando.map((i) => i.id))
-    useFilaStore.setState((s) => ({
-      progresso_modelos: Object.fromEntries(Object.entries(s.progresso_modelos).filter(([id]) => !ids.has(id))),
-    }))
+    set_baixando((x) => ({ ...x, [v.id]: null }))
+    set_erros(({ [v.id]: _removido, ...resto }) => resto)
     try {
-      let pacote = false
-      for (const item of v.faltando) {
-        if (item.id === v.checkpoint || item.id === v.lora) await instalar_modelo(item.id)
-        else pacote = true
+      const kits = await listar_kits()
+      const a = acompanhamento(v, kits)
+      const ids = new Set([...a.arquivos.map((x) => x.id), ...v.kits_faltando.map((k) => k.id)])
+      useFilaStore.setState((s) => ({
+        progresso_modelos: Object.fromEntries(Object.entries(s.progresso_modelos).filter(([id]) => !ids.has(id))),
+      }))
+      const respostas = []
+      for (const k of v.kits_faltando) respostas.push(await instalar_kit(k.id))
+      // Já estava tudo instalado (nenhum evento virá): recarrega na hora.
+      if (respostas.every((r) => r.estado === 'instalado')) {
+        parar(v.id)
+        void carregar()
+        return
       }
-      if (pacote && v.modelo_movimento) await instalar_pacote_movimento(v.modelo_movimento)
+      set_baixando((x) => (v.id in x ? { ...x, [v.id]: a } : x))
     } catch (e) {
       set_erros((x) => ({ ...x, [v.id]: e instanceof Error ? e.message : 'Não foi possível baixar.' }))
-      set_baixando((x) => ({ ...x, [v.id]: false }))
+      parar(v.id)
     }
   }
 
@@ -169,9 +203,9 @@ export function CardsVisual({ valor, on_escolher, className }: CardsVisualProps)
             key={v.id}
             visual={v}
             escolhido={v.id === valor}
-            baixando={!!baixando[v.id]}
+            baixando={v.id in baixando}
             erro={erros[v.id]}
-            percentual={percentual(v, progresso)}
+            percentual={percentual(baixando[v.id] ?? undefined, progresso)}
             on_escolher={() => on_escolher(v.id)}
             on_baixar={() => void baixar(v)}
           />

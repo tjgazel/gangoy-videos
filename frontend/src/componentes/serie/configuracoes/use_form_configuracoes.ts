@@ -1,11 +1,10 @@
 // Estado e ações do formulário da aba Configurações: preenche do projeto do store, carrega os catálogos
-// (Ollama, LoRAs, checkpoints, vozes) e grava tudo num único `atualizar_projeto` (PUT de corpo completo).
+// (Ollama e vozes) e grava tudo num único `atualizar_projeto` (PUT de corpo completo).
 // Mudar a ideia (ou a duração, havendo documento) pede confirmação, porque o plano e as cenas são
 // gerados de novo (`gerar_enredo` depois do PUT).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  atualizar_projeto, gerar_enredo, listar_loras, listar_modelos, listar_modelos_ollama, listar_vozes,
-  type Modelo, type Projeto, type Voz,
+  atualizar_projeto, gerar_enredo, listar_modelos_ollama, listar_vozes, type Projeto, type Voz,
 } from '@/api'
 import { useProjetoAtualStore } from '@/stores/projeto_atual'
 
@@ -17,8 +16,6 @@ export interface FormConfiguracoes {
   titulo: string
   ideia: string
   modelo: string
-  estilo: string | null
-  checkpoint: string | null
   modo_voz: ModoVoz
   voz_narrador: string | null
   visual: string | null
@@ -35,13 +32,11 @@ export function form_do_projeto(p: Projeto): FormConfiguracoes {
     titulo: p.titulo,
     ideia: p.descricao ?? '',
     modelo: p.modelo,
-    estilo: p.estilo ?? null,
-    checkpoint: p.checkpoint ?? null,
     modo_voz: p.modo_voz === 'personagens' ? 'personagens' : 'narrado',
     voz_narrador: p.voz_narrador ?? null,
     visual: p.visual ?? null,
     modo_video: p.modo_video,
-    modelo_movimento: p.modelo_movimento ?? 'ltx',
+    modelo_movimento: p.modelo_movimento ?? 'wan',
     fallback: p.fallback_ken_burns ?? false,
     max_min: p.max_min_episodio,
     modo_documento: p.modo_documento ?? 'resumo',
@@ -50,8 +45,8 @@ export function form_do_projeto(p: Projeto): FormConfiguracoes {
 }
 
 const VAZIO: FormConfiguracoes = {
-  titulo: '', ideia: '', modelo: '', estilo: null, checkpoint: null, modo_voz: 'narrado', voz_narrador: null,
-  visual: null, modo_video: 'ken_burns', modelo_movimento: 'ltx', fallback: false, max_min: 5,
+  titulo: '', ideia: '', modelo: '', modo_voz: 'narrado', voz_narrador: null,
+  visual: null, modo_video: 'ken_burns', modelo_movimento: 'wan', fallback: false, max_min: 5,
   modo_documento: 'resumo', nivel_resumo: 'equilibrado',
 }
 
@@ -60,8 +55,6 @@ export function use_form_configuracoes() {
   const recarregar = useProjetoAtualStore((s) => s.recarregar)
   const [form, set_form] = useState<FormConfiguracoes>(() => (projeto ? form_do_projeto(projeto) : VAZIO))
   const [modelos_ollama, set_modelos_ollama] = useState<Array<{ nome: string; tamanho_bytes: number | null }>>([])
-  const [loras, set_loras] = useState<string[]>([])
-  const [checkpoints, set_checkpoints] = useState<Modelo[]>([])
   const [vozes, set_vozes] = useState<Voz[]>([])
   const [salvando, set_salvando] = useState(false)
   const [erro, set_erro] = useState<string | null>(null)
@@ -75,12 +68,10 @@ export function use_form_configuracoes() {
 
   useEffect(() => {
     let ativo = true
-    void Promise.allSettled([listar_modelos_ollama(), listar_loras(), listar_modelos(), listar_vozes()]).then(
-      ([ollama, estilos, cps, vs]) => {
+    void Promise.allSettled([listar_modelos_ollama(), listar_vozes()]).then(
+      ([ollama, vs]) => {
         if (!ativo) return
         if (ollama.status === 'fulfilled') set_modelos_ollama(ollama.value)
-        if (estilos.status === 'fulfilled') set_loras(estilos.value)
-        if (cps.status === 'fulfilled') set_checkpoints(cps.value)
         if (vs.status === 'fulfilled') set_vozes(vs.value)
       },
     )
@@ -112,9 +103,9 @@ export function use_form_configuracoes() {
     try {
       // O PUT exige o corpo completo (campo ausente volta ao padrão).
       const atualizado = await atualizar_projeto(projeto.id, {
-        titulo: form.titulo, descricao: form.ideia, modelo: form.modelo, estilo: form.estilo,
+        titulo: form.titulo, descricao: form.ideia, modelo: form.modelo,
         resolucao: projeto.resolucao, duracao_cena_s: projeto.duracao_cena_s, num_cenas: projeto.num_cenas,
-        modo_voz: form.modo_voz, visual: form.visual, voz_narrador: form.voz_narrador, checkpoint: form.checkpoint,
+        modo_voz: form.modo_voz, visual: form.visual, voz_narrador: form.voz_narrador,
         modo_video: form.modo_video, modelo_movimento: form.modelo_movimento, fallback_ken_burns: form.fallback,
         max_min_episodio: form.max_min, modo_documento: form.modo_documento, nivel_resumo: form.nivel_resumo,
       })
@@ -145,7 +136,7 @@ export function use_form_configuracoes() {
   }, [])
 
   return {
-    projeto, form, mudar, itens_modelo, loras, checkpoints, vozes, salvando, erro, aviso_duracao,
+    projeto, form, mudar, itens_modelo, vozes, salvando, erro, aviso_duracao,
     dialogo, fechar_dialogo: () => set_dialogo(false), dialogo_so_duracao, tem_documento,
     salvar, pedir_salvar, recarregar_vozes,
   }

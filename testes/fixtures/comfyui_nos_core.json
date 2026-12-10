@@ -1,8 +1,14 @@
 {
-  "_origem": "Escrito a partir de ferramentas/comfyui/nodes.py (INPUT_TYPES obrigatórios e RETURN_TYPES). Tipos literais: INT, FLOAT, STRING, COMBO.",
+  "_origem": "Escrito a partir do código do ComfyUI 0.47.0 (ferramentas/comfyui/comfyui_version.py): nodes.py e comfy_extras/nodes_model_advanced.py (INPUT_TYPES obrigatórios e RETURN_TYPES), comfy_extras/nodes_sd3.py (io.Schema). Tipos literais: INT, FLOAT, STRING, COMBO. Vídeo (kits-e-motores 2.3): nodes.py (LoraLoaderModelOnly, KSamplerAdvanced, LoadImage), comfy_extras/nodes_model_advanced.py (ModelSamplingSD3), comfy_extras/nodes_wan.py (WanImageToVideo, com a entrada opcional start_image) e comfy_extras/nodes_video.py (SaveWEBM).",
   "CheckpointLoaderSimple": {
-    "entradas": { "ckpt_name": "COMBO" },
-    "saidas": ["MODEL", "CLIP", "VAE"]
+    "entradas": {
+      "ckpt_name": "COMBO"
+    },
+    "saidas": [
+      "MODEL",
+      "CLIP",
+      "VAE"
+    ]
   },
   "LoraLoader": {
     "entradas": {
@@ -12,15 +18,29 @@
       "strength_model": "FLOAT",
       "strength_clip": "FLOAT"
     },
-    "saidas": ["MODEL", "CLIP"]
+    "saidas": [
+      "MODEL",
+      "CLIP"
+    ]
   },
   "CLIPTextEncode": {
-    "entradas": { "text": "STRING", "clip": "CLIP" },
-    "saidas": ["CONDITIONING"]
+    "entradas": {
+      "text": "STRING",
+      "clip": "CLIP"
+    },
+    "saidas": [
+      "CONDITIONING"
+    ]
   },
   "EmptyLatentImage": {
-    "entradas": { "width": "INT", "height": "INT", "batch_size": "INT" },
-    "saidas": ["LATENT"]
+    "entradas": {
+      "width": "INT",
+      "height": "INT",
+      "batch_size": "INT"
+    },
+    "saidas": [
+      "LATENT"
+    ]
   },
   "KSampler": {
     "entradas": {
@@ -35,14 +55,154 @@
       "latent_image": "LATENT",
       "denoise": "FLOAT"
     },
-    "saidas": ["LATENT"]
+    "saidas": [
+      "LATENT"
+    ]
   },
   "VAEDecode": {
-    "entradas": { "samples": "LATENT", "vae": "VAE" },
-    "saidas": ["IMAGE"]
+    "entradas": {
+      "samples": "LATENT",
+      "vae": "VAE"
+    },
+    "saidas": [
+      "IMAGE"
+    ]
   },
   "SaveImage": {
-    "entradas": { "images": "IMAGE", "filename_prefix": "STRING" },
+    "entradas": {
+      "images": "IMAGE",
+      "filename_prefix": "STRING"
+    },
     "saidas": []
+  },
+  "UNETLoader": {
+    "entradas": {
+      "unet_name": "COMBO",
+      "weight_dtype": "COMBO"
+    },
+    "saidas": [
+      "MODEL"
+    ]
+  },
+  "CLIPLoader": {
+    "entradas": {
+      "clip_name": "COMBO",
+      "type": "COMBO"
+    },
+    "saidas": [
+      "CLIP"
+    ]
+  },
+  "VAELoader": {
+    "entradas": {
+      "vae_name": "COMBO"
+    },
+    "saidas": [
+      "VAE"
+    ]
+  },
+  "ModelSamplingAuraFlow": {
+    "entradas": {
+      "model": "MODEL",
+      "shift": "FLOAT"
+    },
+    "saidas": [
+      "MODEL"
+    ]
+  },
+  "ConditioningZeroOut": {
+    "entradas": {
+      "conditioning": "CONDITIONING"
+    },
+    "saidas": [
+      "CONDITIONING"
+    ]
+  },
+  "EmptySD3LatentImage": {
+    "entradas": {
+      "width": "INT",
+      "height": "INT",
+      "batch_size": "INT"
+    },
+    "saidas": [
+      "LATENT"
+    ]
+  },
+  "LoraLoaderModelOnly": {
+    "entradas": {
+      "model": "MODEL",
+      "lora_name": "COMBO",
+      "strength_model": "FLOAT"
+    },
+    "saidas": [
+      "MODEL"
+    ]
+  },
+  "ModelSamplingSD3": {
+    "entradas": {
+      "model": "MODEL",
+      "shift": "FLOAT"
+    },
+    "saidas": [
+      "MODEL"
+    ]
+  },
+  "LoadImage": {
+    "entradas": {
+      "image": "COMBO"
+    },
+    "saidas": [
+      "IMAGE",
+      "MASK"
+    ]
+  },
+  "WanImageToVideo": {
+    "entradas": {
+      "positive": "CONDITIONING",
+      "negative": "CONDITIONING",
+      "vae": "VAE",
+      "width": "INT",
+      "height": "INT",
+      "length": "INT",
+      "batch_size": "INT",
+      "start_image": "IMAGE"
+    },
+    "saidas": [
+      "CONDITIONING",
+      "CONDITIONING",
+      "LATENT"
+    ]
+  },
+  "KSamplerAdvanced": {
+    "entradas": {
+      "model": "MODEL",
+      "add_noise": "COMBO",
+      "noise_seed": "INT",
+      "steps": "INT",
+      "cfg": "FLOAT",
+      "sampler_name": "COMBO",
+      "scheduler": "COMBO",
+      "positive": "CONDITIONING",
+      "negative": "CONDITIONING",
+      "latent_image": "LATENT",
+      "start_at_step": "INT",
+      "end_at_step": "INT",
+      "return_with_leftover_noise": "COMBO"
+    },
+    "saidas": [
+      "LATENT"
+    ]
+  },
+  "SaveWEBM": {
+    "entradas": {
+      "images": "IMAGE",
+      "filename_prefix": "STRING",
+      "codec": "COMBO",
+      "fps": "FLOAT",
+      "crf": "FLOAT"
+    },
+    "saidas": [
+      "IMAGE"
+    ]
   }
 }

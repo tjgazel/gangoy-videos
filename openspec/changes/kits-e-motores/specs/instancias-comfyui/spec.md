@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Placas do ComfyUI
-A configuração `gpus_comfyui` SHALL guardar as placas (índices do `nvidia-smi`) em que o ComfyUI roda; o padrão é toda GPU com 12 GB ou mais, ou `["0"]` sem GPU no perfil. A primeira placa da lista SHALL usar a porta 8188, a segunda a 8189, e assim por diante. A variável `GANGOY_GPU_COMFYUI` SHALL fixar uma lista de um item.
+A configuração `gpus_comfyui` SHALL guardar as placas (índices do `nvidia-smi`) em que o ComfyUI roda; o padrão é toda GPU com 12 GB ou mais, ou `["0"]` sem GPU no perfil. A porta de cada placa SHALL ser 8188 mais o índice da placa (GPU 0 na 8188, GPU 1 na 8189…), qualquer que seja a posição dela na lista, para que ligar ou desligar uma placa não mude a porta das outras. A variável `GANGOY_GPU_COMFYUI` SHALL fixar uma lista de um item.
 
 #### Scenario: Padrão com duas placas (teste automatizado)
 - **WHEN** o perfil traz duas GPUs de 16 GB e não há configuração salva
@@ -37,7 +37,7 @@ O tempo estimado de um job numa placa SHALL ser a média das durações dos últ
 - **THEN** o tempo estimado de `render_imagem` é 5 s nas duas placas
 
 ### Requirement: Placas na tela Sistema
-A tela Sistema SHALL mostrar uma linha por GPU com nome, VRAM, se o ComfyUI roda nela (chave liga/desliga), a porta, o estado da instância (`ativo`, `parado`, `iniciando`, `erro`) e o tempo médio de imagem e de vídeo de IA naquela placa. Mudar a chave SHALL salvar a lista e subir ou encerrar só a instância daquela placa, sem mexer nas outras. A tela SHALL NOT repetir a lista de modelos.
+A tela Sistema SHALL mostrar uma linha por GPU com nome, VRAM, se o ComfyUI roda nela (chave liga/desliga), a porta, o estado da instância (`ativo`, `parado`, `iniciando`, `erro`) e o tempo médio de imagem e de vídeo de IA naquela placa. Mudar a chave SHALL salvar a lista e subir ou encerrar só a instância daquela placa, sem mexer nas outras (o encerramento vale só para instância que o app lançou). A tela SHALL NOT repetir a lista de modelos.
 
 #### Scenario: Desligar uma placa (teste automatizado)
 - **WHEN** a lista é `["0","1"]` e o usuário desliga a placa `1` na tela, com a API falsa

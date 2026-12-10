@@ -21,7 +21,7 @@ Ao iniciar, o backend SHALL tentar deixar ativa uma instância do ComfyUI por pl
 
 #### Scenario: GPU configurada (teste automatizado)
 - **WHEN** a lista efetiva é `["1"]` e o auto-início lança o processo
-- **THEN** os argumentos incluem `--cuda-device 1 --port 8188` e o ambiente traz `CUDA_DEVICE_ORDER=PCI_BUS_ID`
+- **THEN** os argumentos incluem `--cuda-device 1 --port 8189` e o ambiente traz `CUDA_DEVICE_ORDER=PCI_BUS_ID`
 
 #### Scenario: Duas placas (teste automatizado)
 - **WHEN** a lista efetiva é `["0","1"]` e nenhuma porta responde

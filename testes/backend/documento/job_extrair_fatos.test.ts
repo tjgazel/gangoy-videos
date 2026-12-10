@@ -48,6 +48,7 @@ function apoio(projeto_id: string, signal = new AbortController().signal, etapas
     job: { id: 'j1', projeto_id } as unknown as Job,
     parametros: { projeto_id },
     signal,
+    url_comfyui: null,
     reportar: (_p, etapa) => { if (etapa) etapas.push(etapa) },
   }
 }

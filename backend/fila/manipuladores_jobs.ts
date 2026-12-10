@@ -37,7 +37,6 @@ export interface DepsManipuladores {
   banco: DatabaseSync
   relogio: Relogio
   url_ollama: string
-  url_comfyui: string
   // Opcional: os testes podem trocar o chat do Ollama sem servidor HTTP.
   chat?: FuncaoChatOllama
   // Opcional: síntese de voz injetável (testes usam um fake no lugar do VoxCPM2).
@@ -51,16 +50,15 @@ export interface DepsManipuladores {
   // video-ken-burns · D-5 · O executor nasce depois dos manipuladores; é lido sob demanda para
   // encadear o vídeo ao fim do job de imagem.
   obter_executor?: () => ExecutorJobs
-  // movimento-real-comfyui · D10/D13 · GPUs do perfil e GPU efetiva do ComfyUI, para a checagem de VRAM.
+  // movimento-real-comfyui · D10 · GPUs do perfil, para a checagem de VRAM da placa do job (3.6, D8).
   listar_gpus?: () => Gpu[]
-  gpu_comfyui?: string | (() => string)
   // estudar-referencias · 3.1 · Dependências do `estudar_video` (testes trocam download, ffmpeg e Ollama).
   deps_estudar_video?: Partial<DepsEstudarVideo>
 }
 
 export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<NomeJob, ManipuladorJob>> {
   const chat: FuncaoChatOllama = deps.chat ?? ((pedido, signal) => chat_ollama(pedido, deps.url_ollama, signal))
-  const imagem = criar_manipulador_render_imagem({ url_comfyui: deps.url_comfyui, relogio: deps.relogio, banco: deps.banco })
+  const imagem = criar_manipulador_render_imagem({ relogio: deps.relogio, banco: deps.banco })
   // video-ken-burns · D-5 · Ao concluir a imagem com sucesso, enfileira o vídeo da mesma cena (nos
   // dois modos: `enfileirar_video_cena` escolhe `render_video` ou `render_movimento`). Erro ou cancelamento da imagem propagam e não enfileiram nada.
   const imagem_encadeada: ManipuladorJob = async (apoio) => {
@@ -92,10 +90,8 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     render_video: criar_manipulador_render_video(deps_video_efetivas(deps.deps_video, deps.banco)),
     render_movimento: criar_manipulador_render_movimento({
       ...deps_video_efetivas(deps.deps_video, deps.banco),
-      url_comfyui: deps.url_comfyui,
       relogio: deps.relogio,
       listar_gpus: deps.listar_gpus ?? (() => []),
-      gpu_comfyui: deps.gpu_comfyui ?? '0',
     }),
     sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, sintetizar_voz: deps.funcao_sintetizar, transcritor: deps.transcritor }),
     // narracao-primeiro · 3.4 · Palavras de áudios já sintetizados (CPU, sem nova síntese).

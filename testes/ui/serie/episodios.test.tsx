@@ -309,3 +309,22 @@ describe('card_episodio_kanban · termos sem fonte', () => {
     expect(on_abrir).toHaveBeenCalledTimes(1)
   })
 })
+
+// O quadro conta "imagem N/M" pelo estado de render: ele tem que vir já na abertura da série,
+// não só depois que algum job termina.
+describe('carregar a série traz o estado de mídia', () => {
+  it('estado_render e estado_voz chegam no carregar, sem esperar job', async () => {
+    api.obter_projeto.mockResolvedValue({ id: 'p1', titulo: 'P' })
+    api.listar_cenas.mockResolvedValue([cena])
+    api.listar_personagens.mockResolvedValue([])
+    api.obter_pipeline.mockResolvedValue({ etapas: [] })
+    api.listar_episodios.mockResolvedValue({ plano_aprovado: true, episodios: [ep1] })
+    const render_ = { cenas: [{ ordem: 1, imagem: true, imagem_desatualizada: false, video: false, video_desatualizado: false }] }
+    const voz = { cenas: [{ ordem: 1, audio: true, desatualizada: false }] }
+    api.obter_estado_render.mockResolvedValue(render_)
+    api.obter_estado_voz.mockResolvedValue(voz)
+    await useProjetoAtualStore.getState().carregar('p1')
+    await waitFor(() => expect(useProjetoAtualStore.getState().estado_render).toEqual(render_))
+    expect(useProjetoAtualStore.getState().estado_voz).toEqual(voz)
+  })
+})

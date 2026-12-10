@@ -16,7 +16,7 @@ import {
 import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
 import { relogio_real } from '../../../backend/nucleo/relogio'
 import type { ManipuladorJob } from '../../../backend/fila/ciclo_job'
-import { rodar_job } from '../../apoio/rodar_job'
+import { na_url, rodar_job } from '../../apoio/rodar_job'
 import { criar_comfyui_movimento_fake, type ComfyMovimentoFake } from '../../apoio/comfyui_movimento_fake'
 
 let dir_app: string
@@ -37,14 +37,18 @@ function dados(extra: Partial<DadosRenderMovimento> = {}): DadosRenderMovimento 
   }
 }
 
-function deps(url: string, vram_livre_gb: number): DepsRenderMovimento {
+// kits-e-motores · 3.6 (D8) · A VRAM conferida é a da placa do job (a 1).
+function mov(url: string, vram_livre_gb: number): ManipuladorJob {
+  return na_url(url, criar_manipulador_render_movimento(deps(vram_livre_gb)), '1')
+}
+
+function deps(vram_livre_gb: number): DepsRenderMovimento {
   return {
-    url_comfyui: url, relogio: relogio_real, ffmpeg_binario: () => 'ffmpeg-falso', executar_ffmpeg: ffmpeg_fake,
+    relogio: relogio_real, ffmpeg_binario: () => 'ffmpeg-falso', executar_ffmpeg: ffmpeg_fake,
     listar_gpus: () => [
       { nome: 'GPU 0', vram_total_gb: 24, vram_livre_gb: 20 },
       { nome: 'GPU 1', vram_total_gb: 12, vram_livre_gb },
     ],
-    gpu_comfyui: () => '1',
   }
 }
 
@@ -80,7 +84,7 @@ afterEach(async () => {
 describe('render_movimento: falta de VRAM (4.4)', () => {
   it('VRAM abaixo do mínimo com fallback: Ken Burns sem /prompt', async () => {
     fake = await criar_comfyui_movimento_fake()
-    const m = com_etapas(criar_manipulador_render_movimento(deps(fake.url, 2)))
+    const m = com_etapas(mov(fake.url, 2))
     const final = await rodar_job(banco, 'render_movimento', m, dados())
 
     expect(final.status).toBe('concluido')
@@ -92,29 +96,50 @@ describe('render_movimento: falta de VRAM (4.4)', () => {
   it('VRAM abaixo do mínimo sem fallback: erro sem /prompt', async () => {
     fake = await criar_comfyui_movimento_fake()
     const final = await rodar_job(
-      banco, 'render_movimento', criar_manipulador_render_movimento(deps(fake.url, 2)), dados({ fallback_ken_burns: false }),
+      banco, 'render_movimento', mov(fake.url, 2), dados({ fallback_ken_burns: false }),
     )
 
     expect(final.status).toBe('erro')
-    expect(final.mensagem).toBe('Faltou memória de vídeo para o Wan 2.2 5B.')
+    expect(final.mensagem).toBe('Faltou memória de vídeo para o Wan 2.2 14B.')
     expect(fake.requisicoes).not.toContain('POST /prompt')
+  })
+
+  it('kits-e-motores 2.4 · mínimo de 12 GB: 11,9 GB livre → erro sem /prompt', async () => {
+    fake = await criar_comfyui_movimento_fake()
+    const final = await rodar_job(
+      banco, 'render_movimento', mov(fake.url, 11.9), dados({ fallback_ken_burns: false }),
+    )
+
+    expect(final.status).toBe('erro')
+    expect(final.mensagem).toBe('Faltou memória de vídeo para o Wan 2.2 14B.')
+    expect(fake.requisicoes).not.toContain('POST /prompt')
+  })
+
+  it('kits-e-motores 2.4 · mínimo de 12 GB: 12 GB livre → segue para o ComfyUI', async () => {
+    fake = await criar_comfyui_movimento_fake()
+    const final = await rodar_job(
+      banco, 'render_movimento', mov(fake.url, 12), dados({ fallback_ken_burns: false }),
+    )
+
+    expect(final.status).toBe('concluido')
+    expect(fake.requisicoes).toContain('POST /prompt')
   })
 
   it('OOM no histórico sem fallback: erro com sugestão', async () => {
     fake = await criar_comfyui_movimento_fake({ erro_historico: 'torch.OutOfMemoryError: CUDA out of memory.' })
     const final = await rodar_job(
-      banco, 'render_movimento', criar_manipulador_render_movimento(deps(fake.url, 20)), dados({ fallback_ken_burns: false }),
+      banco, 'render_movimento', mov(fake.url, 20), dados({ fallback_ken_burns: false }),
     )
 
     expect(final.status).toBe('erro')
     expect(final.mensagem).toMatch(/Faltou memória de vídeo/)
-    expect(final.sugestao).toBe('Use LTX-Video ou Ken Burns, ou espere o Ollama liberar a GPU.')
+    expect(final.sugestao).toBe('Use Ken Burns ou espere o Ollama liberar a GPU.')
     expect(fake.requisicoes).toContain('POST /prompt')
   })
 
   it('OOM no histórico com fallback: Ken Burns', async () => {
     fake = await criar_comfyui_movimento_fake({ erro_historico: 'CUDA out of memory' })
-    const m = com_etapas(criar_manipulador_render_movimento(deps(fake.url, 20)))
+    const m = com_etapas(mov(fake.url, 20))
     const final = await rodar_job(banco, 'render_movimento', m, dados())
 
     expect(final.status).toBe('concluido')

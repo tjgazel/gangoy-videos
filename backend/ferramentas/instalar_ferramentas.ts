@@ -12,6 +12,10 @@
 //   PATH; sem ele, cai no pip embutido (comportamento antigo).
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync } from 'node:fs'
+import http, { type IncomingMessage } from 'node:http'
+import https from 'node:https'
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -295,45 +299,59 @@ export async function instalar_comfyui(
 
 // --- Deps reais para o servidor (sem dependência npm nova) ---
 
-// Download por fetch em STREAM (D-15): itera os chunks de resposta.body,
-// escrevendo em um fs.createWriteStream — nunca carrega o zip inteiro em RAM.
-// Progresso via aoBaixar a cada chunk: bytes baixados / header Content-Length.
-// Sem Content-Length (chunked), total fica undefined (fase indeterminada).
+// Download em STREAM (D-15) com o http/https nativo: lê os chunks da resposta e grava num
+// fs.createWriteStream — nunca carrega o arquivo inteiro em RAM. kits-e-motores · 5.1: o fetch
+// (undici) do Node 26 baixava ~1 MB/s nesta máquina Windows, contra ~40 MB/s do https nativo.
+// Segue até 10 redirecionamentos. Progresso via aoBaixar a cada chunk: bytes baixados /
+// Content-Length (sem Content-Length, total fica undefined). O timeout vale para o download inteiro.
+const MAX_REDIRECIONAMENTOS = 10
+
+function abrir_resposta(url: string, sinal: AbortSignal, restantes = MAX_REDIRECIONAMENTOS): Promise<IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    const cliente = url.startsWith('https:') ? https : http
+    const pedido = cliente.get(url, { signal: sinal }, (resposta) => {
+      const status = resposta.statusCode ?? 0
+      const destino = resposta.headers.location
+      if (status >= 300 && status < 400 && destino) {
+        resposta.resume()
+        if (restantes <= 0) {
+          reject(new Error(`Falha ao baixar ${url}: redirecionamentos demais. Verifique a rede e tente de novo.`))
+          return
+        }
+        resolve(abrir_resposta(new URL(destino, url).href, sinal, restantes - 1))
+        return
+      }
+      if (status < 200 || status >= 300) {
+        resposta.resume()
+        reject(new Error(`Falha ao baixar ${url} (HTTP ${status}). Verifique a rede e tente de novo.`))
+        return
+      }
+      resolve(resposta)
+    })
+    pedido.on('error', reject)
+  })
+}
+
 async function baixar_real(
   url: string,
   destino: string,
   aoBaixar?: (bytes: number, total?: number) => void,
   opcoes?: OpcoesBaixar,
 ): Promise<void> {
-  const resposta = await fetch(url, { signal: AbortSignal.timeout(opcoes?.timeout_ms ?? 30 * 60_000) })
-  if (!resposta.ok) {
-    throw new Error(`Falha ao baixar ${url} (HTTP ${resposta.status}). Verifique a rede e tente de novo.`)
-  }
+  const sinal = AbortSignal.timeout(opcoes?.timeout_ms ?? 30 * 60_000)
+  const resposta = await abrir_resposta(url, sinal)
   await mkdir(path.dirname(destino), { recursive: true })
-  const totalHeader = resposta.headers.get('content-length')
-  const total = totalHeader !== null ? Number(totalHeader) : undefined
-  const gravador = createWriteStream(destino)
-  try {
-    const corpo = resposta.body
-    if (corpo === null) return
-    const leitor = corpo.getReader()
-    let baixados = 0
-    for (;;) {
-      const { done, value } = await leitor.read()
-      if (done) break
-      baixados += value.byteLength
-      await new Promise<void>((resolve, reject) => {
-        gravador.write(Buffer.from(value), (erro) => (erro ? reject(erro) : resolve()))
-      })
+  const totalHeader = resposta.headers['content-length']
+  const total = totalHeader !== undefined ? Number(totalHeader) : undefined
+  let baixados = 0
+  const contador = new Transform({
+    transform(pedaco: Buffer, _codificacao, pronto) {
+      baixados += pedaco.length
       aoBaixar?.(baixados, total)
-    }
-  } finally {
-    // Encerra sem derrubar por 'error' já tratado (write rejeita a falha).
-    await new Promise<void>((resolve) => {
-      gravador.on('error', () => resolve())
-      gravador.end(() => resolve())
-    })
-  }
+      pronto(null, pedaco)
+    },
+  })
+  await pipeline(resposta, contador, createWriteStream(destino, { highWaterMark: 1 << 20 }), { signal: sinal })
 }
 
 // D-11: o tar nativo do Windows (bsdtar, Win10+) extrai zip sem dependência. Pelo caminho

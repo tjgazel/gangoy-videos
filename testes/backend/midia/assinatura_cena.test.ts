@@ -18,7 +18,6 @@ import {
 } from '../../../backend/midia/assinatura_cena'
 import { canal_semente } from '../../apoio/canal_semente'
 
-const PESOS = { checkpoint: 'ckpt.safetensors', lora: null }
 let dir: string
 let banco: DatabaseSync
 
@@ -41,16 +40,20 @@ describe('assinaturas puras', () => {
   })
 
   it('imagem: estável e muda com qualquer entrada', () => {
-    const base = { positivo: 'p', negativo: 'n', seed: 1, checkpoint: 'c.safetensors' as string | null }
+    const base = { positivo: 'p', negativo: 'n', seed: 1 }
     const a = assinatura_imagem(base)
     expect(a).toMatch(/^[0-9a-f]{64}$/)
     expect(assinatura_imagem({ ...base })).toBe(a)
     expect(assinatura_imagem({ ...base, positivo: 'q' })).not.toBe(a)
     expect(assinatura_imagem({ ...base, negativo: 'm' })).not.toBe(a)
     expect(assinatura_imagem({ ...base, seed: 2 })).not.toBe(a)
-    expect(assinatura_imagem({ ...base, checkpoint: 'd.safetensors' })).not.toBe(a)
-    expect(assinatura_imagem({ ...base, checkpoint: null })).not.toBe(a)
-    expect(assinatura_imagem({ ...base, lora: 'x.safetensors' })).not.toBe(a)
+  })
+
+  // kits-e-motores · 4.8 · a imagem sai sempre do Z-Image: checkpoint e LoRA não entram na assinatura.
+  it('imagem: não depende de checkpoint nem de LoRA', () => {
+    const base = { positivo: 'p', negativo: 'n', seed: 1 }
+    const com_pesos = { ...base, checkpoint: 'd.safetensors', lora: 'x.safetensors' } as typeof base
+    expect(assinatura_imagem(com_pesos)).toBe(assinatura_imagem(base))
   })
 
   it('vídeo: estável e muda com qualquer entrada', () => {
@@ -72,13 +75,11 @@ function montar_projeto() {
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
     modelo: 'm',
-    estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 1,
     modo_voz: 'personagens',
     voz_narrador: 'pf_dora',
-    checkpoint: 'ckpt.safetensors',
   })
 }
 
@@ -128,26 +129,26 @@ describe('assinaturas atuais (banco)', () => {
     banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('red hair', ana.id)
     banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('tall', beto.id)
     inserir_cena(projeto.id, 1, 'Fala', 'Ana', ['Ana'])
-    const a = assinatura_imagem_atual(banco, projeto, 1, PESOS)
+    const a = assinatura_imagem_atual(banco, projeto, 1)
     expect(a).toMatch(/^[0-9a-f]{64}$/)
 
     banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('very tall', beto.id)
-    expect(assinatura_imagem_atual(banco, projeto, 1, PESOS)).toBe(a)
+    expect(assinatura_imagem_atual(banco, projeto, 1)).toBe(a)
 
     banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('blonde hair', ana.id)
-    expect(assinatura_imagem_atual(banco, projeto, 1, PESOS)).not.toBe(a)
+    expect(assinatura_imagem_atual(banco, projeto, 1)).not.toBe(a)
   })
 })
 
 describe('Movimento editado desatualiza o vídeo', () => {
   it('prompt_movimento entra na assinatura do vídeo só no modo movimento; _pt não entra', () => {
-    const projeto = { ...montar_projeto(), modo_video: 'movimento' as const, modelo_movimento: 'ltx' as const }
+    const projeto = { ...montar_projeto(), modo_video: 'movimento' as const, modelo_movimento: 'wan' as const }
     inserir_cena(projeto.id, 1, 'Fala', null, null)
     const ws = path.join(dir, 'ws')
     const atual = () => assinatura_video_atual(banco, projeto, 1, ws)
     const set = (campo: string, v: string | null) =>
       banco.prepare(`UPDATE cenas SET ${campo} = ? WHERE projeto_id = ? AND ordem = ?`).run(v, projeto.id, 1)
-    const entrada = { duracao_s: projeto.duracao_cena_s, modo_video: 'movimento', modelo_movimento: 'ltx' }
+    const entrada = { duracao_s: projeto.duracao_cena_s, modo_video: 'movimento', modelo_movimento: 'wan' }
 
     const sem_movimento = atual()
     // fórmula antiga (sem prompt_movimento): assinaturas já gravadas continuam válidas
@@ -156,12 +157,12 @@ describe('Movimento editado desatualiza o vídeo', () => {
     gravar_assinatura_video(banco, projeto.id, 1, entrada)
     const gravada = (banco.prepare('SELECT assinatura_video AS a FROM cenas WHERE projeto_id = ? AND ordem = ?').get(projeto.id, 1) as { a: string }).a
     expect(gravada).toBe(sem_movimento)
-    const imagem = assinatura_imagem_atual(banco, projeto, 1, PESOS)
+    const imagem = assinatura_imagem_atual(banco, projeto, 1)
 
     set('prompt_movimento', 'the girl turns her head, slow camera push-in')
     const editada = atual()
     expect(editada).not.toBe(gravada)
-    expect(assinatura_imagem_atual(banco, projeto, 1, PESOS)).toBe(imagem)
+    expect(assinatura_imagem_atual(banco, projeto, 1)).toBe(imagem)
 
     set('prompt_movimento_pt', 'a menina vira a cabeça')
     expect(atual()).toBe(editada)

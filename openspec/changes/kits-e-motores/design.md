@@ -25,8 +25,8 @@ Grafo do template oficial `image_z_image_turbo`: `UNETLoader(z_image_turbo_bf16)
 Grafo do template `video_wan2_2_14B_i2v` com as LoRAs lightx2v: dois `UNETLoader` (alto e baixo) → `LoraLoaderModelOnly` cada → `ModelSamplingSD3(shift 5)`; `WanImageToVideo(832x480, length, start_image)`; `KSamplerAdvanced` 1 (add_noise, passos 0–2 de 4, cfg 1, euler, simple, retorna com ruído) e 2 (passos 2–4); `VAEDecode` → `SaveWEBM` (mantém a conversão ffmpeg atual para mp4). Quadros: `min(81, 4k+1 ≥ duração × 16)`; a conversão estica até a duração da cena. Mínimo de VRAM livre: 12 GB (pico medido 13,5 GB com offload). A faixa de duração do modo `movimento` continua 3–6 s.
 *Alternativa descartada:* 720p direto (280 s por cena e 52 GB de RAM) e HunyuanVideo 1.5 (163 s). Upscale com SeedVR2 fica para a `tipos-de-cena`.
 
-### D6. Uma instância por placa, porta pela posição na lista
-`gpus_comfyui` (config do banco, JSON) substitui `gpu_comfyui`; a env `GANGOY_GPU_COMFYUI` continua com precedência. Porta = 8188 + posição na lista. `config.url_comfyui` dá lugar a `url_da_placa(gpu)`. O auto-início percorre a lista em série (evita duas cargas de Python ao mesmo tempo) e registra um PID por porta (`processo_comfyui.ts` vira um mapa). Instalar nó reinicia só as instâncias com PID registrado.
+### D6. Uma instância por placa, porta pelo índice da placa
+`gpus_comfyui` (config do banco, JSON) substitui `gpu_comfyui`; a env `GANGOY_GPU_COMFYUI` continua com precedência. Porta = 8188 + índice da placa (decidido em 10/12 no apply: pela posição, desligar a GPU 0 mudaria a porta da GPU 1). Mudar a lista pelo `PUT` sobe ou encerra só a instância da placa que entrou ou saiu. `config.url_comfyui` dá lugar a `url_da_placa(gpu)`. O auto-início percorre a lista em série (evita duas cargas de Python ao mesmo tempo) e registra um PID por porta (`processo_comfyui.ts` vira um mapa). Instalar nó reinicia só as instâncias com PID registrado.
 *Alternativas descartadas:* `MultiGPU_WorkUnits` nativo (mais lento nesta máquina e travou com o Wan 480p); DisTorch/ComfyUI-MultiGPU (só memória, repositório arquivado); Raylight (exige NCCL, ausente no Windows).
 
 ### D7. Grupo `comfyui` puxado pela placa livre
@@ -47,3 +47,11 @@ Modelos: `secao_kits.tsx` com `card_kit.tsx` (estado, tamanho, faltam, visuais, 
 
 ## Migração
 Projetos existentes com visual antigo continuam com os mesmos ids de visual; o primeiro save grava os campos novos. Não há dado a migrar além da coluna `jobs.iniciado_em` (nula nos jobs antigos, que não entram nas médias).
+
+## Medição real (tarefa 5.1, 10/12)
+Episódio curto de 2 cenas (720p, visual `realista`, 5 s por cena), com as duas placas ligadas (8188 e 8189):
+- Imagem (Z-Image Turbo, 1280x720): 15,0 s na placa 0 (5070 Ti) e 18,7 s na placa 1 (5060 Ti), em paralelo.
+- Vídeo de IA (Wan 2.2 14B, 4 passos, esticado para 5 s a 24 fps): 90,9 s na placa 0 e 145,5 s na placa 1, em paralelo.
+- Total do pedido até o último vídeo: 164,2 s. Cada placa puxou o job seguinte da fila do grupo `comfyui`.
+- Fechar a API (`parar()`) deixou 8188, 8189 e 8787 livres.
+- Achados corrigidos na verificação: o render recusava o Z-Image porque procurava em `checkpoints` (tarefas 4.5 e 4.6), e a imagem saía em 1344x768 (bucket do SDXL); agora sai na resolução do projeto (1280x720; 1920x1088 no 1080p).

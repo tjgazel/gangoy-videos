@@ -1,18 +1,17 @@
 // Seletor da GPU da voz (cartão do VoxCPM2 na tela Sistema): "Automática" ou uma GPU detectada.
 // Lê o estado com `carregar` (GET /api/recursos) e grava com `gravar` (PUT /api/recursos/gpu-voz).
-// Quando a GPU escolhida é a mesma do ComfyUI, avisa que as duas tarefas dividem a placa.
+// Quando a GPU escolhida é uma das placas do ComfyUI, avisa que as duas tarefas dividem a placa.
 import { useEffect, useState } from 'react'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { use_carregar } from '@/hooks/use_carregar'
-import type { GpuItem } from '@/componentes/sistema/seletor_gpu_comfyui'
-
-export interface EstadoGpuVoz { gpus: GpuItem[]; gpu_voz: string; gpu_comfyui: string }
+export interface GpuItem { nome: string; vram_total_gb: number }
+export interface EstadoGpuVoz { gpus: GpuItem[]; gpu_voz: string; gpus_comfyui: string[] }
 
 export interface SeletorGpuVozProps {
-  /** Lê as GPUs, a escolha da voz e a do ComfyUI. */
+  /** Lê as GPUs, a escolha da voz e as placas do ComfyUI. */
   carregar: () => Promise<EstadoGpuVoz>
   /** Grava a GPU escolhida ("auto" ou o índice como texto). */
   gravar: (gpu: string) => Promise<void>
@@ -29,9 +28,9 @@ export function SeletorGpuVoz({ carregar, gravar }: SeletorGpuVozProps) {
   }, [dados])
 
   const gpus = dados?.gpus ?? []
-  const gpu_comfyui = dados?.gpu_comfyui ?? '0'
+  const gpus_comfyui = dados?.gpus_comfyui ?? ['0']
   // Só a GPU escolhida explicitamente conta: a automática evita a "0" quando há outra placa.
-  const divide_placa = atual !== 'auto' && atual === gpu_comfyui
+  const divide_placa = atual !== 'auto' && gpus_comfyui.includes(atual)
   const mensagem_erro = erro || (erro_carga ? 'Não foi possível ler as GPUs. Confira se o app está aberto.' : '')
 
   async function trocar(gpu: string): Promise<void> {

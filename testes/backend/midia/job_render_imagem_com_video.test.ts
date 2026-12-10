@@ -11,7 +11,7 @@ import { criar_manipuladores } from '../../../backend/fila/manipuladores_jobs'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import { relogio_real } from '../../../backend/nucleo/relogio'
 import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
-import { rodar_job } from '../../apoio/rodar_job'
+import { na_url, rodar_job } from '../../apoio/rodar_job'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import { canal_semente } from '../../apoio/canal_semente'
 
@@ -60,20 +60,19 @@ function preparar(url_comfyui: string) {
   const executor = { enfileirar: (p: PedidoJob) => (pedidos.push(p), { id: `j${pedidos.length}` }) } as unknown as ExecutorJobs
   const projeto = criar_projeto(tmp.banco, {
     canal_id: canal_semente(tmp.banco),
-    titulo: 'Com vídeo', descricao: 'd', modelo: 'm', estilo: null, resolucao: '720p',
+    titulo: 'Com vídeo', descricao: 'd', modelo: 'm', resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'pf_dora',
   })
   tmp.banco
     .prepare('INSERT INTO cenas (projeto_id, ordem, descricao, seed, criado_em) VALUES (?, 1, ?, ?, ?)')
     .run(projeto.id, 'Cena', 'abcdef0123456789', Date.now())
   const registro = criar_manipuladores({
-    banco: tmp.banco, relogio: relogio_real, url_ollama: 'http://127.0.0.1:1', url_comfyui, obter_executor: () => executor,
+    banco: tmp.banco, relogio: relogio_real, url_ollama: 'http://127.0.0.1:1', obter_executor: () => executor,
   })
   const parametros = {
-    alias: projeto.alias, ordem: 1, prompt: 'p', negativo: '', seed: 1, checkpoint: 'c.safetensors',
-    lora: null, workspace: ws,
+    alias: projeto.alias, ordem: 1, prompt: 'p', negativo: '', seed: 1, workspace: ws,
   }
-  return { pedidos, projeto, parametros, manipulador: registro.render_imagem! }
+  return { pedidos, projeto, parametros, manipulador: na_url(url_comfyui, registro.render_imagem!) }
 }
 
 describe('episodio-editavel 2.4 — render_imagem encadeia o vídeo', () => {

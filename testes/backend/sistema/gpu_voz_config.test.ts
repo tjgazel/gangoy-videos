@@ -29,13 +29,13 @@ const DUAS_GPUS = [
 describe('gpu_voz_efetiva e escolher_gpu com a GPU da voz', () => {
   it('GPU escolhida "0" com duas GPUs → "0"', () => {
     expect(gpu_voz_efetiva(DUAS_GPUS, '0')).toBe('0')
-    expect(escolher_gpu('sintetizar_voz', DUAS_GPUS, '0', '0')).toBe('0')
+    expect(escolher_gpu('sintetizar_voz', DUAS_GPUS, '0')).toBe('0')
   })
 
   it('automática (null, vazia ou "auto") com duas GPUs → "1"', () => {
     for (const salva of [null, '', 'auto']) {
       expect(gpu_voz_efetiva(DUAS_GPUS, salva)).toBe('1')
-      expect(escolher_gpu('sintetizar_voz', DUAS_GPUS, '0', salva)).toBe('1')
+      expect(escolher_gpu('sintetizar_voz', DUAS_GPUS, salva)).toBe('1')
     }
     expect(escolher_gpu('sintetizar_voz', DUAS_GPUS)).toBe('1')
   })
@@ -47,8 +47,8 @@ describe('gpu_voz_efetiva e escolher_gpu com a GPU da voz', () => {
 
   it('sem GPUs → null; a GPU da voz não muda imagem nem enredo', () => {
     expect(gpu_voz_efetiva([], '0')).toBeNull()
-    expect(escolher_gpu('render_imagem', DUAS_GPUS, '0', '1')).toBe('0')
-    expect(escolher_gpu('gerar_enredo', DUAS_GPUS, '0', '1')).toBeNull()
+    expect(escolher_gpu('render_imagem', DUAS_GPUS, '1')).toBe('comfyui')
+    expect(escolher_gpu('gerar_enredo', DUAS_GPUS, '1')).toBeNull()
   })
 })
 

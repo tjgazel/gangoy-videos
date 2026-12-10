@@ -1,7 +1,6 @@
 // F1 · T-1 · Contrato de projeto (C-8): entrada da API (criação/atualização).
 // Objeto exato (D-1): campo desconhecido → rejeição com o nome do campo.
-// `estilo` é opcional (ausente/null = sem LoRA); `id` e seeds são gerados
-// pelo servidor e não fazem parte da entrada do cliente.
+// `id` e seeds são gerados pelo servidor e não fazem parte da entrada do cliente.
 import { z } from 'zod'
 import { validar, type ResultadoValidacao } from '../nucleo/validar'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
@@ -11,7 +10,6 @@ export const esquema_projeto = z
     titulo:         z.string().min(2),
     descricao:      z.string().default(""),
     modelo:         z.string().min(1),
-    estilo:         z.string().min(1).nullish(),
     resolucao:      z.enum(['720p', '1080p']).default('720p'),
     // F2 · T-1 · Ranges revisados (design D-7): clipe 3-6 s, até 120 cenas.
     duracao_cena_s: z.number().int().min(3).max(6).default(5),
@@ -23,22 +21,19 @@ export const esquema_projeto = z
     // Voz do narrador em modo 'narrado'; id qualificado do VoxCPM2 (spec: voz-tts — "Narrador padrão").
     voz_narrador:   z.string().min(1).default(VOZ_NARRADOR_PADRAO),
     // video-ken-burns · Modo de vídeo por projeto (spec projetos): 'ken_burns' (zoom/pan na CPU)
-    // ou 'movimento' (IA; disponível: LTX ou Wan no ComfyUI).
+    // ou 'movimento' (IA: o Wan 2.2 14B no ComfyUI).
     modo_video:     z.enum(['ken_burns', 'movimento']).default('ken_burns'),
     // movimento-real-comfyui · D1 · Modelo do movimento por IA e queda para o Ken Burns se falhar.
-    modelo_movimento:   z.enum(['ltx', 'wan']).default('ltx'),
+    modelo_movimento:   z.enum(['wan']).default('wan'),
     fallback_ken_burns: z.boolean().default(true),
-    // imagem-real-por-cena · D3 · Arquivo do checkpoint SDXL (models/checkpoints). Ausente na
-    // criação = o servidor grava o primeiro instalado; ausente na atualização = preserva.
-    checkpoint:     z.string().min(1).nullish(),
     // episodios-e-documento · 2.1 · Limite de minutos por episódio. Sem `.default`: ausente na criação
-    // vira 3 no módulo e ausente no PUT preserva o valor atual (como o checkpoint).
+    // vira 5 no módulo e ausente no PUT preserva o valor atual.
     max_min_episodio: z.number().int().min(3).max(10).optional(),
     // resumo-fiel-documento · 1.2 · D1 · Modo do documento e nível do resumo: ausentes na criação viram
     // 'resumo' e 'equilibrado' no módulo; ausentes no PUT preservam o valor atual.
     modo_documento: z.enum(['integral', 'resumo', 'inspiracao']).optional(),
     nivel_resumo:   z.enum(['essencial', 'equilibrado', 'detalhado']).optional(),
-    // projeto-visual · 1.2 · Visual pronto (checkpoint + estilo + modo de vídeo); ausente = não muda.
+    // projeto-visual · 1.2 · Visual pronto (texto de estilo + modo de vídeo); ausente = não muda.
     visual:         z.enum(['desenho_2d', 'animacao_3d', 'realista', 'livro_ilustrado', 'personalizado']).optional(),
   })
   .strict()

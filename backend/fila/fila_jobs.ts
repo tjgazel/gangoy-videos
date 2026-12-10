@@ -28,6 +28,8 @@ export interface Job {
   parametros: string | null
   // fila-e-historico-jobs · D7 · Migration 019: término do job (epoch ms); null enquanto ativo.
   finalizado_em: number | null
+  // kits-e-motores · D7 · Migration 002: início da execução (epoch ms); null nos jobs antigos.
+  iniciado_em: number | null
 }
 
 // Protocolo da fila (C-9): cada mudança de status anuncia o job inteiro,
@@ -59,6 +61,7 @@ type LinhaJob = {
   cancelado_em: number | null
   parametros: string | null
   finalizado_em: number | null
+  iniciado_em: number | null
 }
 
 // Chave do recurso sem GPU (mesma de `chave_recurso(null)` do agendador).
@@ -189,8 +192,8 @@ export function limpar_jobs_antigos(banco: DatabaseSync, agora: number): string[
   return ids
 }
 
-export function marcar_executando(banco: DatabaseSync, id: string): Job | null {
-  banco.prepare("UPDATE jobs SET status = 'executando' WHERE id = ?").run(id)
+export function marcar_executando(banco: DatabaseSync, id: string, agora: number = Date.now()): Job | null {
+  banco.prepare("UPDATE jobs SET status = 'executando', iniciado_em = ? WHERE id = ?").run(agora, id)
   const job = obter_job(banco, id)
   if (job) anunciar(banco, job)
   return job
@@ -226,12 +229,15 @@ export function atualizar_progresso(banco: DatabaseSync, id: string, progresso: 
 
 // executor-jobs · D-5 · Início da execução: só um job 'pendente' passa a 'executando'
 // (progresso 0, etapa e falha anteriores limpas). Outro estado → null (não executa).
-export function iniciar_execucao(banco: DatabaseSync, id: string): Job | null {
+// kits-e-motores · D7: grava `iniciado_em` (relógio do executor) no mesmo UPDATE.
+// kits-e-motores · 3.5 (D7): `gpu` (a placa que pegou um job do grupo) também vai neste UPDATE,
+// guardado por status: dois workers não pegam o mesmo job. Sem `gpu`, a coluna fica como está.
+export function iniciar_execucao(banco: DatabaseSync, id: string, agora: number = Date.now(), gpu?: string): Job | null {
   const { changes } = banco
     .prepare(
-      "UPDATE jobs SET status = 'executando', progresso = 0, etapa = NULL, mensagem = NULL, sugestao = NULL WHERE id = ? AND status = 'pendente'",
+      "UPDATE jobs SET status = 'executando', progresso = 0, etapa = NULL, mensagem = NULL, sugestao = NULL, iniciado_em = ?, gpu = COALESCE(?, gpu) WHERE id = ? AND status = 'pendente'",
     )
-    .run(id)
+    .run(agora, gpu ?? null, id)
   if (Number(changes) === 0) return null
   const job = obter_job(banco, id)
   if (job) anunciar(banco, job)
@@ -297,15 +303,35 @@ export function cancelar_executando(banco: DatabaseSync, id: string, agora: numb
 
 // executor-jobs · D-4 · Próximo pendente do recurso `chave` (`gpu ?? 'compartilhada'`):
 // interativo antes de batch e, na mesma classe, FIFO. Só lê, não muda o status.
-export function proximo_pendente(banco: DatabaseSync, chave: string): Job | null {
+// kits-e-motores · 3.5 (D7) · Com `grupo` (worker de uma placa da lista do ComfyUI), também
+// entram os pendentes com `gpu = grupo.valor`, na mesma ordem. Se o primeiro for do grupo e
+// `grupo.aceitar` o recusar (outra placa o terminaria antes), vale o próximo só desta chave.
+export interface FiltroGrupo {
+  valor: string
+  aceitar: (job: Job) => boolean
+}
+
+const ORDEM_PENDENTES = "ORDER BY (prioridade = 'batch') ASC, criado_em ASC, rowid ASC LIMIT 1"
+
+export function proximo_pendente(banco: DatabaseSync, chave: string, grupo?: FiltroGrupo): Job | null {
   const filtro_gpu = chave === CHAVE_COMPARTILHADA ? 'gpu IS NULL' : 'gpu = ?'
   const argumentos = chave === CHAVE_COMPARTILHADA ? [] : [chave]
-  const linha = banco
-    .prepare(
-      `SELECT * FROM jobs WHERE status = 'pendente' AND ${filtro_gpu} ORDER BY (prioridade = 'batch') ASC, criado_em ASC, rowid ASC LIMIT 1`,
-    )
-    .get(...argumentos) as LinhaJob | undefined
-  return linha ?? null
+  const so_da_chave = (): Job | null =>
+    (banco
+      .prepare(`SELECT * FROM jobs WHERE status = 'pendente' AND ${filtro_gpu} ${ORDEM_PENDENTES}`)
+      .get(...argumentos) as LinhaJob | undefined) ?? null
+  if (!grupo) return so_da_chave()
+  const primeiro = banco
+    .prepare(`SELECT * FROM jobs WHERE status = 'pendente' AND (${filtro_gpu} OR gpu = ?) ${ORDEM_PENDENTES}`)
+    .get(...argumentos, grupo.valor) as LinhaJob | undefined
+  if (!primeiro) return null
+  if (primeiro.gpu !== grupo.valor || grupo.aceitar(primeiro)) return primeiro
+  return so_da_chave()
+}
+
+// kits-e-motores · 3.5 (D7) · Jobs em execução agora (a regra de espera olha as placas ocupadas).
+export function jobs_executando(banco: DatabaseSync): Job[] {
+  return banco.prepare("SELECT * FROM jobs WHERE status = 'executando'").all() as LinhaJob[]
 }
 
 // C-10: o app fechou com jobs na GPU — eles voltam 'interrompidos', aguardando retomar.
@@ -324,14 +350,16 @@ export function ao_fechar_aplicacao(banco: DatabaseSync, agora: number): number 
 
 // C-10: retomar devolve o job 'interrompido' ou 'erro' para a fila ('pendente'); qualquer
 // outro estado não tem opção de retomar (null → a API responde 409).
-export function retomar_job(banco: DatabaseSync, id: string): Job | null {
+// kits-e-motores · 3.5 (D7) · `gpu` (opcional) troca a coluna no mesmo UPDATE: o executor devolve
+// ao grupo do ComfyUI o job de render que já tinha gravado uma placa.
+export function retomar_job(banco: DatabaseSync, id: string, gpu?: string): Job | null {
   const job = obter_job(banco, id)
   if (!job || (job.status !== 'interrompido' && job.status !== 'erro')) return null
   banco
     .prepare(
-      "UPDATE jobs SET status = 'pendente', sugestao = NULL, mensagem = NULL, cancelado_em = NULL, finalizado_em = NULL, progresso = 0, etapa = NULL WHERE id = ?",
+      "UPDATE jobs SET status = 'pendente', sugestao = NULL, mensagem = NULL, cancelado_em = NULL, finalizado_em = NULL, progresso = 0, etapa = NULL, gpu = COALESCE(?, gpu) WHERE id = ?",
     )
-    .run(id)
+    .run(gpu ?? null, id)
   const novo = obter_job(banco, id)
   if (novo) anunciar(banco, novo)
   return novo

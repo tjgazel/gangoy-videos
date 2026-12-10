@@ -3,26 +3,24 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import type { PrioridadeJob } from '../fila/fila_jobs'
-import type { PesosRender } from '../modelos/catalogo_modelos'
 import type { Projeto } from '../projetos/projetos'
 import { prompt_da_cena } from './prompt_cena'
 import { assegurar_vozes } from '../voz/pendencias_voz'
 
 export type JobEnfileirado = { id: string; referencia: string }
 
-// Job `render_imagem` com o prompt montado a partir da cena e dos personagens. O vídeo da cena
-// é enfileirado ao fim da imagem, com sucesso, pelo encadeamento de `manipuladores_jobs.ts`.
+// Job `render_imagem` com o prompt montado a partir da cena e dos personagens (o grafo lê o Z-Image do
+// catálogo: o job não leva modelo nem LoRA). O vídeo da cena é enfileirado ao fim da imagem, com sucesso, pelo encadeamento de `manipuladores_jobs.ts`.
 export function enfileirar_imagem_cena(
   banco: DatabaseSync,
   executor: ExecutorJobs,
   projeto: Projeto,
   ordem: number,
-  pesos: PesosRender,
   prioridade: PrioridadeJob,
   workspace: string,
   encadear_video = true,
 ): JobEnfileirado {
-  const montado = prompt_da_cena(banco, projeto, ordem, pesos.lora)
+  const montado = prompt_da_cena(banco, projeto, ordem)
   const referencia = `imagem:${projeto.id}:cena_${ordem}`
   const job = executor.enfileirar({
     nome: 'render_imagem',
@@ -35,8 +33,6 @@ export function enfileirar_imagem_cena(
       prompt: montado.positivo,
       negativo: montado.negativo,
       seed: montado.seed,
-      checkpoint: pesos.checkpoint,
-      lora: pesos.lora,
       largura: montado.largura,
       altura: montado.altura,
       workspace,

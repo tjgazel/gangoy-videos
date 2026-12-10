@@ -10,18 +10,19 @@ describe('escolher_gpu', () => {
     expect(escolher_gpu('render_imagem', [])).toBeNull()
   })
 
-  it('com 1 GPU, render e voz → "0"', () => {
+  // kits-e-motores · 3.5 (D7): render vai para o grupo do ComfyUI (a placa é gravada ao começar).
+  it('com 1 GPU, render → grupo "comfyui" e voz → "0"', () => {
     const gpus = [gpu(10)]
-    expect(escolher_gpu('render_imagem', gpus)).toBe('0')
+    expect(escolher_gpu('render_imagem', gpus)).toBe('comfyui')
     // video-ken-burns: o vídeo é ffmpeg na CPU → fila compartilhada, sem ocupar a GPU do ComfyUI
     expect(escolher_gpu('render_video', gpus)).toBeNull()
     expect(escolher_gpu('sintetizar_voz', gpus)).toBe('0')
   })
 
-  it('com 2 GPUs, voz → "1" e render_imagem → "0"', () => {
+  it('com 2 GPUs, voz → "1" e render_imagem → "comfyui"', () => {
     const gpus = [gpu(20), gpu(4)]
     expect(escolher_gpu('sintetizar_voz', gpus)).toBe('1')
-    expect(escolher_gpu('render_imagem', gpus)).toBe('0')
+    expect(escolher_gpu('render_imagem', gpus)).toBe('comfyui')
   })
 
   it('com 3 GPUs, voz → a de maior VRAM livre entre "1" e "2"', () => {

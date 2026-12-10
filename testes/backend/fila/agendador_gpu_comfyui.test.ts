@@ -1,28 +1,29 @@
 // movimento-real-comfyui · 3.1 (D9) · GPU do ComfyUI no Config e roteamento de render_imagem/render_movimento.
 import { describe, expect, it } from 'vitest'
 import { carregar_config } from '../../../backend/nucleo/config'
-import { escolher_gpu } from '../../../backend/fila/agendador_gpu'
+import { escolher_gpu, normalizar_gpu_comfyui } from '../../../backend/fila/agendador_gpu'
 
 const DUAS_GPUS = [{ vram_livre_gb: 9 }, { vram_livre_gb: 5 }]
 
-describe('escolher_gpu com a GPU do ComfyUI', () => {
-  it('render_imagem e render_movimento vão para a GPU do ComfyUI', () => {
-    expect(escolher_gpu('render_imagem', DUAS_GPUS, '1')).toBe('1')
-    expect(escolher_gpu('render_movimento', DUAS_GPUS, '1')).toBe('1')
+// kits-e-motores · 3.5 (D7): a placa sai da lista do ComfyUI na hora de executar (grupo).
+describe('escolher_gpu com o grupo do ComfyUI', () => {
+  it('render_imagem e render_movimento vão para o grupo "comfyui"', () => {
+    expect(escolher_gpu('render_imagem', DUAS_GPUS)).toBe('comfyui')
+    expect(escolher_gpu('render_movimento', DUAS_GPUS)).toBe('comfyui')
   })
 
   it('render_video não usa GPU (compartilhada)', () => {
-    expect(escolher_gpu('render_video', DUAS_GPUS, '1')).toBeNull()
-  })
-
-  it('padrão "0" e índice inexistente cai para "0"', () => {
-    expect(escolher_gpu('render_imagem', DUAS_GPUS)).toBe('0')
-    expect(escolher_gpu('render_movimento', DUAS_GPUS, '5')).toBe('0')
-    expect(escolher_gpu('render_movimento', DUAS_GPUS, 'abc')).toBe('0')
+    expect(escolher_gpu('render_video', DUAS_GPUS)).toBeNull()
   })
 
   it('sem GPUs, nada é roteado', () => {
-    expect(escolher_gpu('render_movimento', [], '1')).toBeNull()
+    expect(escolher_gpu('render_movimento', [])).toBeNull()
+  })
+
+  it('normalizar_gpu_comfyui: índice inexistente ou inválido cai para "0"', () => {
+    expect(normalizar_gpu_comfyui('1', 2)).toBe('1')
+    expect(normalizar_gpu_comfyui('5', 2)).toBe('0')
+    expect(normalizar_gpu_comfyui('abc', 2)).toBe('0')
   })
 })
 

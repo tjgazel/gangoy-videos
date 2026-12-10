@@ -6,7 +6,7 @@ import type { Projeto } from '../projetos/projetos'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import { enfileirar_imagem_cena, enfileirar_voz_cena, type JobEnfileirado } from './enfileirar_midia'
 import { enfileirar_video_cena } from './enfileirar_video'
-import { resolver_pesos_render, type DepsModelos } from '../modelos/catalogo_modelos'
+import { garantir_kit_imagem, type DepsModelos } from '../modelos/catalogo_modelos'
 import { audio_exigido } from '../montagem/montagem'
 import { estado_render_cenas, estado_voz_cenas } from '../projetos/servico_estado_projeto'
 import { exigir_ingles } from '../traducao/traduzir_prompts'
@@ -31,7 +31,7 @@ function planejar_midia(o: OpcoesPlanoMidia): { ordem: number; fazer_voz: boolea
   const { banco, projeto, workspace, cenas } = o
   const tipos = o.tipos ?? new Set<TipoMidia>(['voz', 'imagem', 'video'])
   const voz = estado_voz_cenas(banco, projeto, workspace)
-  const render = estado_render_cenas(projeto, workspace, banco, o.deps_modelos ?? {})
+  const render = estado_render_cenas(projeto, workspace, banco)
   return cenas.map((c) => {
     const v = voz.find((e) => e.ordem === c.ordem)
     const r = render.find((e) => e.ordem === c.ordem)
@@ -45,7 +45,7 @@ function planejar_midia(o: OpcoesPlanoMidia): { ordem: number; fazer_voz: boolea
 }
 
 // Decide e enfileira (voz → imagem, com vídeo ao fim → vídeo já, se a imagem está em dia).
-// Pode lançar o 409 (sem inglês) e o 422 (sem checkpoint) antes de enfileirar qualquer job.
+// Pode lançar o 409 (sem inglês) e o 422 (sem o kit `imagem`) antes de enfileirar qualquer job.
 export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
   const { banco, executor, projeto, workspace } = o
   const tipos = o.tipos ?? new Set<TipoMidia>(['voz', 'imagem', 'video'])
@@ -58,15 +58,13 @@ export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
     if (p.fazer_imagem) exigir_ingles(banco, projeto.id, p.ordem)
     else if (p.fazer_video && projeto.modo_video === 'movimento') exigir_ingles(banco, projeto.id, p.ordem, true)
   }
-  // Pesos só quando há imagem a gerar: sem checkpoint, o 422 de `resolver_pesos_render` sobe daqui.
-  const pesos = plano.some((p) => p.fazer_imagem)
-    ? resolver_pesos_render({ checkpoint: projeto.checkpoint, estilo: projeto.estilo ?? null }, o.deps_modelos)
-    : null
+  // Kit só quando há imagem a gerar: sem o kit `imagem`, o 422 de `garantir_kit_imagem` sobe daqui.
+  if (plano.some((p) => p.fazer_imagem)) garantir_kit_imagem(o.deps_modelos)
   const jobs: JobEnfileirado[] = []
   for (const p of plano) {
     if (p.fazer_voz) jobs.push(enfileirar_voz_cena(banco, executor, projeto.id, p.ordem, 'batch', workspace))
-    if (p.fazer_imagem && pesos) {
-      jobs.push(enfileirar_imagem_cena(banco, executor, projeto, p.ordem, pesos, 'batch', workspace, tipos.has('video')))
+    if (p.fazer_imagem) {
+      jobs.push(enfileirar_imagem_cena(banco, executor, projeto, p.ordem, 'batch', workspace, tipos.has('video')))
     }
     if (p.fazer_video) jobs.push(enfileirar_video_cena(banco, executor, projeto, p.ordem, 'batch', workspace))
   }

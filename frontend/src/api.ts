@@ -11,15 +11,13 @@ import type {
   Gravacao,
   JobResposta,
   JobsEnfileirados,
-  Modelo,
+  KitComEstado,
   ModeloProgresso,
-  PacoteMovimentoApi,
   PersonagemResposta,
   PedidoVoz,
   Pipeline,
   ProjetoResposta,
   RespostaInstalarModelo,
-  RespostaInstalarPacote,
 } from '@compartilhado/contratos';
 import type {
   CampoListadoApi,
@@ -57,7 +55,7 @@ export interface StatusApi {
 export type Personagem = PersonagemResposta;
 export type Cena = CenaResposta;
 export type Projeto = ProjetoResposta;
-export type { EstadoMontagem, EstadoRender, FinalMontagem, EstadoVoz, JobResposta, JobsEnfileirados, Modelo, ModeloProgresso, Pipeline, RespostaInstalarModelo };
+export type { EstadoMontagem, EstadoRender, FinalMontagem, EstadoVoz, JobResposta, JobsEnfileirados, ModeloProgresso, Pipeline, RespostaInstalarModelo };
 
 export interface Tema {
   tema: 'claro' | 'escuro';
@@ -273,36 +271,36 @@ export async function acao_ferramenta(
   });
 }
 
-// imagem-real-por-cena · 1.4 · Modelos — catálogo e instalação (GET /api/modelos/catalogo, POST /api/modelos/:id/instalar)
-export async function listar_modelos(): Promise<Modelo[]> {
-  const { modelos } = await request<{ modelos: Modelo[] }>('/api/modelos/catalogo');
-  return modelos;
+// kits-e-motores · 4.1 · Kits de modelos (GET /api/kits, POST /api/kits/:id/instalar e /remover)
+export interface RespostaRemoverKit {
+  kit: KitComEstado;
+  bytes_liberados: number;
 }
 
-export function instalar_modelo(id: string): Promise<RespostaInstalarModelo> {
-  return request<RespostaInstalarModelo>(`/api/modelos/${encodeURIComponent(id)}/instalar`, { method: 'POST' });
+export async function listar_kits(): Promise<KitComEstado[]> {
+  const { kits } = await request<{ kits: KitComEstado[] }>('/api/kits');
+  return kits;
 }
 
-// movimento-real-comfyui · 2.4 · Pacotes de pesos de movimento (GET /api/movimento/pacotes, POST .../:id/instalar)
-export async function listar_pacotes_movimento(): Promise<PacoteMovimentoApi[]> {
-  const { pacotes } = await request<{ pacotes: PacoteMovimentoApi[] }>('/api/movimento/pacotes');
-  return pacotes;
+export function instalar_kit(id: string): Promise<RespostaInstalarModelo> {
+  return request<RespostaInstalarModelo>(`/api/kits/${encodeURIComponent(id)}/instalar`, { method: 'POST' });
 }
 
-export function instalar_pacote_movimento(id: string): Promise<RespostaInstalarPacote> {
-  return request<RespostaInstalarPacote>(`/api/movimento/pacotes/${encodeURIComponent(id)}/instalar`, { method: 'POST' });
+export function remover_kit(id: string): Promise<RespostaRemoverKit> {
+  return request<RespostaRemoverKit>(`/api/kits/${encodeURIComponent(id)}/remover`, { method: 'POST' });
 }
 
-// Visuais prontos (GET /api/visuais): checkpoint + LoRA + modo de vídeo, com o que falta baixar.
+
+// Visuais prontos (GET /api/visuais): kits exigidos + estilo + modo de vídeo, com os kits que faltam instalar.
 export interface Visual {
   id: string;
   nome: string;
   descricao: string;
-  checkpoint: string;
-  lora: string | null;
+  kits: string[];
+  estilo_prompt: string;
   modo_video: 'ken_burns' | 'movimento';
-  modelo_movimento: 'ltx' | 'wan' | null;
-  faltando: Array<{ id: string; nome: string; tamanho_bytes: number }>;
+  modelo_movimento: 'wan' | null;
+  kits_faltando: Array<{ id: string; nome: string; tamanho_bytes: number }>;
   tamanho_faltando: number;
 }
 
@@ -311,33 +309,11 @@ export async function listar_visuais(): Promise<Visual[]> {
   return visuais;
 }
 
-// Tarefa 6.1 · LoRAs — listar os nomes de LoRA disponíveis (GET /api/loras)
 // projetos-e-cast · 4.1 · Modelos instalados no Ollama (GET /api/ollama/modelos).
 // Com o Ollama desligado a API responde 503 e o request lança ErroApi com a sugestao.
 export async function listar_modelos_ollama(): Promise<Array<{ nome: string; tamanho_bytes: number | null }>> {
   const { modelos } = await request<{ modelos: Array<{ nome: string; tamanho_bytes: number | null }> }>('/api/ollama/modelos');
   return modelos;
-}
-
-export async function listar_loras(): Promise<string[]> {
-  const { loras } = await request<{ loras: string[] }>('/api/loras');
-  return loras;
-}
-
-// Tarefa 7.1 · Render — disparar a renderização completa do projeto (POST /api/render/:id)
-// estilo null = renderizar sem LoRA (OpcRender do backend, servidor.ts).
-export async function renderizar_tudo(
-  id: string,
-  opcoes?: { estilo?: string | null; duracao_s?: number },
-): Promise<JobsEnfileirados> {
-  if (opcoes) {
-    return request(`/api/render/${id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(opcoes),
-    });
-  }
-  return request(`/api/render/${id}`, { method: 'POST' });
 }
 
 // executor-jobs · Render de uma cena (POST /api/render/:id/cena/:ordem → 202 { jobs }).
@@ -801,52 +777,61 @@ export function url_midia(projeto_id: string, caminho: string, versao?: number |
 }
 
 
-// movimento-real-comfyui · 3.4 (D13) · GPU do ComfyUI escolhida na tela Sistema.
-export interface GpuComfyuiApi {
-  gpus: Array<{ nome: string; vram_total_gb: number }>;
-  gpu_comfyui: string;
-  gpu_comfyui_fixa: boolean;
+// kits-e-motores · 4.2 (D9) · Placas do ComfyUI na tela Sistema: linha por GPU (GET /api/recursos/placas),
+// lista ligada e se a env GANGOY_GPU_COMFYUI a fixa (GET /api/recursos) e gravação da lista (PUT).
+export type EstadoPlaca = 'ativo' | 'parado' | 'iniciando' | 'erro';
+
+export interface PlacaApi {
+  indice: string;
+  nome: string;
+  vram_total_gb: number;
+  comfyui: boolean;
+  porta: number | null;
+  estado: EstadoPlaca;
+  tempo_medio_ms: { render_imagem: number | null; render_movimento: number | null };
 }
 
-export async function obter_gpu_comfyui(): Promise<GpuComfyuiApi> {
-  const corpo = await request<{
-    recursos?: { gpus?: Array<{ nome: string; vram_total_gb: number }> };
-    gpu_comfyui?: string;
-    gpu_comfyui_fixa?: boolean;
-  }>('/api/recursos');
-  return {
-    gpus: corpo.recursos?.gpus ?? [],
-    gpu_comfyui: corpo.gpu_comfyui ?? '0',
-    gpu_comfyui_fixa: corpo.gpu_comfyui_fixa ?? false,
-  };
+export interface GpusComfyuiApi {
+  gpus_comfyui: string[];
+  gpus_comfyui_fixa: boolean;
 }
 
-export async function definir_gpu_comfyui(gpu: string): Promise<void> {
-  await request('/api/recursos/gpu-comfyui', {
+export async function listar_placas(): Promise<PlacaApi[]> {
+  const corpo = await request<{ placas?: PlacaApi[] }>('/api/recursos/placas');
+  return corpo.placas ?? [];
+}
+
+export async function obter_gpus_comfyui(): Promise<GpusComfyuiApi> {
+  const corpo = await request<Partial<GpusComfyuiApi>>('/api/recursos');
+  return { gpus_comfyui: corpo.gpus_comfyui ?? ['0'], gpus_comfyui_fixa: corpo.gpus_comfyui_fixa ?? false };
+}
+
+export async function definir_gpus_comfyui(gpus: string[]): Promise<GpusComfyuiApi> {
+  return request<GpusComfyuiApi>('/api/recursos/gpus-comfyui', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ gpu }),
+    body: JSON.stringify({ gpus }),
   });
 }
 
 // vozes-gratis · 4.4 · GPU da voz escolhida na tela Sistema ("auto" = automática). Traz também a
-// GPU do ComfyUI, para o aviso de placa dividida.
+// lista de placas do ComfyUI, para o aviso de placa dividida.
 export interface GpuVozApi {
   gpus: Array<{ nome: string; vram_total_gb: number }>;
   gpu_voz: string;
-  gpu_comfyui: string;
+  gpus_comfyui: string[];
 }
 
 export async function obter_gpu_voz(): Promise<GpuVozApi> {
   const corpo = await request<{
     recursos?: { gpus?: Array<{ nome: string; vram_total_gb: number }> };
     gpu_voz?: string;
-    gpu_comfyui?: string;
+    gpus_comfyui?: string[];
   }>('/api/recursos');
   return {
     gpus: corpo.recursos?.gpus ?? [],
     gpu_voz: corpo.gpu_voz ?? 'auto',
-    gpu_comfyui: corpo.gpu_comfyui ?? '0',
+    gpus_comfyui: corpo.gpus_comfyui ?? ['0'],
   };
 }
 
@@ -855,24 +840,6 @@ export async function definir_gpu_voz(gpu: string): Promise<void> {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ gpu }),
-  });
-}
-
-// Resolução do vídeo com movimento (LTX) escolhida na tela Sistema.
-export interface ResolucaoLtxApi {
-  resolucao_ltx: string;
-  opcoes: string[];
-}
-
-export async function obter_resolucao_ltx(): Promise<ResolucaoLtxApi> {
-  return request<ResolucaoLtxApi>('/api/recursos/resolucao-ltx');
-}
-
-export async function definir_resolucao_ltx(valor: string): Promise<ResolucaoLtxApi> {
-  return request<ResolucaoLtxApi>('/api/recursos/resolucao-ltx', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ resolucao_ltx: valor }),
   });
 }
 

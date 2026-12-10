@@ -35,3 +35,9 @@ export async function rodar_job(
   if (!final) throw new Error('executar_como_job não devolveu o job.')
   return final
 }
+
+// kits-e-motores · 3.6 (D8) · Roda o manipulador falando com `url` (no lugar da URL da placa que o
+// executor resolve) e, com `gpu`, como se o job tivesse sido gravado nessa placa.
+export function na_url(url: string, manipulador: ManipuladorJob, gpu?: string): ManipuladorJob {
+  return (apoio) => manipulador({ ...apoio, url_comfyui: url, job: gpu === undefined ? apoio.job : { ...apoio.job, gpu } })
+}

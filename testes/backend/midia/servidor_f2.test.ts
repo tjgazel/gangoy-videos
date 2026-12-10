@@ -1,6 +1,5 @@
 // F2 · T-4 · Rotas de render e export (specs: render-comfyui, export-video,
 // telas-projeto — nível E2E da API):
-//  - GET /api/loras: com ComfyUI fake → nomes dos LoRAs; ComfyUI mudo → []
 //  - POST /api/render/:id/cena/:ordem: imagem + vídeo gravados no workspace
 //    (projetos/<alias>/cena_<n>/{imagem.png,video.mp4}) + jobs na fila
 //  - POST /api/render/:id: todas as cenas do projeto
@@ -17,7 +16,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { esquema_estado_render } from '../../../compartilhado/contratos/estado_render'
-import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { CATALOGO_IMAGEM_FAKE, instalar_kit_imagem } from '../../apoio/kit_imagem_fake'
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { aguardar_jobs, type RespostaJobs } from '../../apoio/aguardar_jobs'
@@ -54,15 +53,6 @@ function criar_comfyui_fake(): Promise<{ server: Server; url: string }> {
         res.end(PNG_FAKE)
         return
       }
-      if (req.url === '/api/object_info/LoraLoader') {
-        res.writeHead(200, { 'Content-Type': 'application/json' })
-        res.end(
-          JSON.stringify({
-            LoraLoader: { input: { required: { lora_name: [['anime.safetensors', 'pelicula.safetensors']] } } },
-          }),
-        )
-        return
-      }
       res.writeHead(404).end()
     })
     server.on('error', reject)
@@ -71,16 +61,6 @@ function criar_comfyui_fake(): Promise<{ server: Server; url: string }> {
       resolve({ server, url: `http://127.0.0.1:${port}` })
     })
   })
-}
-
-const MODELO_FAKE: ModeloCatalogo = {
-  id: 'ckpt_f2',
-  nome: 'Checkpoint F2',
-  tipo: 'checkpoint',
-  arquivo: 'ckpt_f2.safetensors',
-  url: 'http://127.0.0.1:1/x',
-  tamanho_bytes: 64,
-  sha256: 'x',
 }
 
 let dir_app: string
@@ -104,10 +84,9 @@ beforeAll(async () => {
     writeFileSync(args[args.length - 1], MP4_FAKE)
   }
 
-  // Checkpoint falso instalado numa raiz temporária (o render confere antes do 202).
+  // Kit `imagem` falso instalado numa raiz temporária (o render confere antes do 202; kits-e-motores · 4.5).
   raiz_modelos = path.join(dir_app, 'raiz')
-  mkdirSync(pasta_modelo(MODELO_FAKE, raiz_modelos), { recursive: true })
-  writeFileSync(path.join(pasta_modelo(MODELO_FAKE, raiz_modelos), MODELO_FAKE.arquivo), Buffer.alloc(MODELO_FAKE.tamanho_bytes, 1))
+  instalar_kit_imagem(raiz_modelos)
 
   inst = criar_servidor({
     caminho_banco: path.join(dir_app, 'teste.sqlite'),
@@ -116,7 +95,7 @@ beforeAll(async () => {
     url_ollama: 'http://127.0.0.1:1', // Ollama: nenhuma rota de teste usa chat
     url_comfyui: comfyui_fake.url,
     ffmpeg: ffmpeg_fake,
-    deps_modelos: { raiz: raiz_modelos, catalogo: [MODELO_FAKE] },
+    deps_modelos: { raiz: raiz_modelos, catalogo: CATALOGO_IMAGEM_FAKE },
     // video-ken-burns: o vídeo encadeado usa um ffmpeg fake (escreve o arquivo de saída).
     deps_video: {
       ffmpeg_binario: () => 'ffmpeg-falso',
@@ -160,15 +139,7 @@ async function criar_projeto(titulo: string, num_cenas = 2): Promise<{ id: strin
   return corpo.projeto
 }
 
-describe('F2 T-4 — rotas render/export/LoRAs (E2E)', () => {
-  it('GET /api/loras: nomes do ComfyUI fake', async () => {
-    const res = await fetch(`${base}/api/loras`)
-    expect(res.status).toBe(200)
-    const corpo = (await res.json()) as { loras: string[] }
-    expect(corpo.loras).toContain('anime.safetensors')
-    expect(corpo.loras).toContain('pelicula.safetensors')
-  })
-
+describe('F2 T-4 — rotas render/export (E2E)', () => {
   it('POST /api/render/:id/cena/1: imagem.png na pasta da cena + vídeo encadeado ao fim da imagem', async () => {
     const projeto = await criar_projeto('Render cena unica')
     const res = await fetch(`${base}/api/render/${projeto.id}/cena/1`, { method: 'POST' })

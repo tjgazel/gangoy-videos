@@ -1,4 +1,4 @@
--- consolidar-banco · D1 · Esquema único do banco do workspace (substitui as migrações 001–043).
+-- Esquema único do banco do workspace.
 -- Chaves estrangeiras e CHECKs ficam no próprio CREATE TABLE. Migrações novas começam em 002_.
 -- `migrations` é criada pelo executor antes de qualquer arquivo; `config` também (por isso IF NOT EXISTS).
 
@@ -85,7 +85,6 @@ CREATE TABLE projetos (
   titulo                   TEXT NOT NULL,
   descricao                TEXT NOT NULL DEFAULT '',
   modelo                   TEXT NOT NULL,
-  estilo                   TEXT,
   resolucao                TEXT NOT NULL DEFAULT '720p' CHECK (resolucao IN ('720p', '1080p')),
   duracao_cena_s           INTEGER NOT NULL DEFAULT 7 CHECK (duracao_cena_s BETWEEN 3 AND 30),
   num_cenas                INTEGER NOT NULL DEFAULT 5 CHECK (num_cenas >= 0),
@@ -95,9 +94,8 @@ CREATE TABLE projetos (
   alias                    TEXT,
   modo_voz                 TEXT NOT NULL DEFAULT 'narrado' CHECK (modo_voz IN ('narrado', 'personagens')),
   voz_narrador             TEXT DEFAULT 'pf_dora',
-  checkpoint               TEXT,
   modo_video               TEXT NOT NULL DEFAULT 'ken_burns' CHECK (modo_video IN ('ken_burns', 'movimento')),
-  modelo_movimento         TEXT NOT NULL DEFAULT 'ltx' CHECK (modelo_movimento IN ('ltx', 'wan')),
+  modelo_movimento         TEXT NOT NULL DEFAULT 'wan' CHECK (modelo_movimento IN ('wan')),
   fallback_ken_burns       INTEGER NOT NULL DEFAULT 1 CHECK (fallback_ken_burns IN (0, 1)),
   max_min_episodio         INTEGER NOT NULL DEFAULT 3 CHECK (max_min_episodio BETWEEN 3 AND 10),
   documento_historia       TEXT,
@@ -244,6 +242,7 @@ CREATE TABLE jobs (
   projeto_id    TEXT REFERENCES projetos(id) ON DELETE CASCADE,
   cancelado_em  INTEGER,
   parametros    TEXT,
+  iniciado_em   INTEGER,
   finalizado_em INTEGER
 );
 

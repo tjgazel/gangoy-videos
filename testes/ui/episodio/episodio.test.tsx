@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
   listar_episodios: vi.fn(),
-  listar_pacotes_movimento: vi.fn(),
+  listar_kits: vi.fn(),
   gerar_episodio: vi.fn(),
   concluir_episodio: vi.fn(),
   reabrir_episodio: vi.fn(),
@@ -64,7 +64,7 @@ beforeEach(() => {
   reiniciar_fila()
   reiniciar_projeto_atual()
   for (const f of Object.values(api)) if (typeof f === 'function' && 'mockReset' in f) (f as ReturnType<typeof vi.fn>).mockReset()
-  api.listar_pacotes_movimento.mockResolvedValue([])
+  api.listar_kits.mockResolvedValue([])
   api.listar_vozes.mockResolvedValue([])
   api.uso_vozes.mockResolvedValue([])
   api.completar_traducoes.mockResolvedValue({ jobs: [] })

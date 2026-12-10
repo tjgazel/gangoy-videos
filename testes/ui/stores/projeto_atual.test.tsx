@@ -197,6 +197,9 @@ describe('projeto_atual · estado por cena', () => {
     const fonte = EventSourceFalso.instancias[0]
     const store = useProjetoAtualStore.getState()
     await store.carregar('p1')
+    // O carregar já busca os estados; o que se mede aqui é só o efeito do evento do job.
+    api.obter_estado_render.mockClear()
+    api.obter_estado_voz.mockClear()
 
     fonte.emitir('job_atualizado', { job: job('video:p1:cena_1') })
     expect(api.obter_estado_render).not.toHaveBeenCalled()
@@ -230,6 +233,9 @@ describe('projeto_atual · estado por cena', () => {
     fila.conectar()
     const store = useProjetoAtualStore.getState()
     await store.carregar('p1')
+    // O carregar já busca os estados; o que se mede aqui é só o efeito do evento do job.
+    api.obter_estado_render.mockClear()
+    api.obter_estado_voz.mockClear()
     EventSourceFalso.instancias[0].emitir('job_atualizado', {
       job: job('video:p2:cena_1', { status: 'concluido' }),
     })
@@ -296,6 +302,9 @@ describe('projeto_atual · imagem por cena', () => {
     useFilaStore.getState().conectar()
     const store = useProjetoAtualStore.getState()
     await store.carregar('p1')
+    // O carregar já busca os estados; o que se mede aqui é só o efeito do evento do job.
+    api.obter_estado_render.mockClear()
+    api.obter_estado_voz.mockClear()
     EventSourceFalso.instancias[0].emitir('job_atualizado', {
       job: job_imagem('imagem:p2:cena_2', 'concluido'),
     })

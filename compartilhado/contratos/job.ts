@@ -19,6 +19,8 @@ export const esquema_job = z
     projeto_id: z.string().nullable(),
     cancelado_em: z.number().nullable(),
     finalizado_em: z.number().nullable(),
+    // kits-e-motores · D7 · migration 002
+    iniciado_em: z.number().nullable(),
     parametros: z.string().nullable(),
     // A API devolve a linha inteira (SELECT *); `criado_em` não consta na interface `Job`.
     criado_em: z.number(),

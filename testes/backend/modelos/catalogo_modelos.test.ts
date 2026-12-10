@@ -5,11 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   CATALOGO,
-  arquivos_checkpoint,
   estado_modelo,
-  gatilho_do_estilo,
   pasta_modelo,
-  primeiro_checkpoint_instalado,
   type ModeloCatalogo,
 } from '../../../backend/modelos/catalogo_modelos'
 
@@ -36,10 +33,12 @@ afterEach(async () => {
 })
 
 describe('catálogo de modelos', () => {
-  it('traz o checkpoint SDXL do D1', () => {
-    const sdxl = CATALOGO.find((m) => m.id === 'sdxl_base_1_0')
-    expect(sdxl?.arquivo).toBe('sd_xl_base_1.0.safetensors')
-    expect(sdxl?.tamanho_bytes).toBe(6938078334)
+  // kits-e-motores · 1.1 (D2): o Z-Image Turbo substitui o SDXL.
+  it('traz o Z-Image Turbo bf16 e não o SDXL', () => {
+    const z = CATALOGO.find((m) => m.arquivo === 'z_image_turbo_bf16.safetensors')
+    expect(z?.tipo).toBe('diffusion_model')
+    expect(z?.tamanho_bytes).toBe(12309866400)
+    expect(CATALOGO.find((m) => m.id === 'sdxl_base_1_0')).toBeUndefined()
   })
 
   it('pasta_modelo aponta para models/checkpoints do ComfyUI', () => {
@@ -68,38 +67,28 @@ describe('catálogo de modelos', () => {
   })
 })
 
-describe('LoRA de estilo no catálogo', () => {
-  it('há checkpoints e LoRAs, todos com descrição e licença', () => {
-    expect(CATALOGO.some((m) => m.tipo === 'checkpoint')).toBe(true)
-    expect(CATALOGO.some((m) => m.tipo === 'lora')).toBe(true)
+describe('itens do catálogo (kits-e-motores · D2)', () => {
+  it('todos com nome, descrição e licença', () => {
     for (const m of CATALOGO) {
+      expect(m.nome.length).toBeGreaterThan(0)
       expect(m.descricao?.length ?? 0).toBeGreaterThan(0)
       expect(m.licenca?.length ?? 0).toBeGreaterThan(0)
     }
   })
 
-  it('a LoRA de render 3D tem gatilho e vai para models/loras', () => {
-    const lora = CATALOGO.find((m) => m.id === 'lora_render_3d')
-    expect(lora?.tipo).toBe('lora')
-    expect(lora?.gatilho).toBe('3d style, 3d render')
-    expect(pasta_modelo(lora as ModeloCatalogo, raiz)).toBe(path.join(raiz, 'ferramentas', 'comfyui', 'models', 'loras'))
+  it('as LoRAs lightx2v vão para models/loras e não têm gatilho', () => {
+    const loras = CATALOGO.filter((m) => m.tipo === 'lora')
+    expect(loras.map((m) => m.arquivo).sort()).toEqual([
+      'wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors',
+      'wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors',
+    ])
+    for (const lora of loras) {
+      expect(lora.gatilho ?? null).toBeNull()
+      expect(pasta_modelo(lora, raiz)).toBe(path.join(raiz, 'ferramentas', 'comfyui', 'models', 'loras'))
+    }
   })
 
-  it('só LoRA tem gatilho', () => {
-    for (const m of CATALOGO) expect(m.gatilho != null).toBe(m.tipo === 'lora')
-  })
-
-  it('a lista de checkpoints e o padrão não incluem LoRAs', () => {
-    const arquivos = arquivos_checkpoint()
-    expect(arquivos).toContain('RealVisXL_V5.0_fp16.safetensors')
-    expect(arquivos).not.toContain('3d_render_style_xl.safetensors')
-    expect(primeiro_checkpoint_instalado({ raiz })).toBeNull()
-  })
-
-  it('gatilho_do_estilo busca a LoRA pelo arquivo', () => {
-    expect(gatilho_do_estilo('pixel-art-xl.safetensors')).toBe('pixel art')
-    expect(gatilho_do_estilo('sd_xl_base_1.0.safetensors')).toBeNull()
-    expect(gatilho_do_estilo('nao_existe.safetensors')).toBeNull()
-    expect(gatilho_do_estilo(null)).toBeNull()
+  it('nenhum item tem gatilho de estilo', () => {
+    for (const m of CATALOGO) expect(m.gatilho ?? null).toBeNull()
   })
 })

@@ -26,7 +26,6 @@ function montar(chat: FuncaoChatOllama): { tmp: BancoTemporario; executor: Execu
     banco: tmp.banco,
     relogio: relogio_real,
     url_ollama: 'http://127.0.0.1:1',
-    url_comfyui: 'http://127.0.0.1:1',
     chat,
     obter_executor: () => executor!,
   })

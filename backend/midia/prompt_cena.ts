@@ -1,7 +1,7 @@
 // imagem-real-por-cena · D4–D7 · Montador puro do prompt de imagem de uma cena.
 // Sem I/O: recebe os dados já lidos e devolve prompt positivo/negativo, seed e dimensões.
 import type { DatabaseSync } from 'node:sqlite'
-import { gatilho_do_estilo } from '../modelos/catalogo_modelos'
+import { VISUAIS } from '../modelos/visuais'
 import { computar_seed_cena } from '../roteiro/enredo'
 import { listar_personagens } from '../personagens/personagens'
 import type { Projeto } from '../projetos/projetos'
@@ -37,7 +37,8 @@ export interface PersonagemPrompt {
 export interface EntradaPromptCena {
   cena: CenaPrompt
   personagens: readonly PersonagemPrompt[]
-  estilo?: string | null
+  // kits-e-motores · 2.2 · texto de estilo do visual do projeto (null/ausente: personalizado ou sem visual).
+  estilo_visual?: string | null
   resolucao: '720p' | '1080p'
 }
 
@@ -47,7 +48,6 @@ export interface SaidaPromptCena {
   seed: number
   largura: number
   altura: number
-  lora: string | null
   presentes: string[]
 }
 
@@ -76,15 +76,18 @@ function nome_presente(nome_normalizado: string, texto_normalizado: string): boo
   return re.test(texto_normalizado)
 }
 
-// D7: bucket 16:9 nativo do SDXL para as duas resoluções.
-export function dimensoes_sdxl(_resolucao: '720p' | '1080p'): { largura: number; altura: number } {
-  return { largura: 1344, altura: 768 }
+// kits-e-motores · 5.1 · O Z-Image gera na resolução do projeto; o latente pede múltiplos de 16,
+// então o 1080p sai com 1088 de altura (o vídeo recorta para 1080).
+export function dimensoes_imagem(resolucao: '720p' | '1080p'): { largura: number; altura: number } {
+  return resolucao === '1080p' ? { largura: 1920, altura: 1088 } : { largura: 1280, altura: 720 }
 }
 
-function montar_positivo(descricao: string, fichas: string[]): string {
+function montar_positivo(descricao: string, fichas: string[], estilo_visual: string | null = null): string {
+  // kits-e-motores · 2.2 · o estilo do visual fecha o positivo (fica no sufixo, que o corte nunca remove).
+  const sufixo = [SUFIXO_POSITIVO, (estilo_visual ?? '').trim()].filter(Boolean).join(', ')
   const base = descricao.trim().replace(/[.\s]+$/, '')
   const monta = (lista: string[]): string =>
-    [base ? `${base}.` : '', lista.length ? `${lista.join('; ')}.` : '', SUFIXO_POSITIVO]
+    [base ? `${base}.` : '', lista.length ? `${lista.join('; ')}.` : '', sufixo]
       .filter(Boolean)
       .join(' ')
   let atual = [...fichas]
@@ -102,8 +105,8 @@ function montar_positivo(descricao: string, fichas: string[]): string {
   }
   if (texto.length > LIMITE_POSITIVO) {
     // Último recurso: descrição enorme, sem fichas.
-    const sobra = LIMITE_POSITIVO - SUFIXO_POSITIVO.length - 2
-    texto = `${base.slice(0, Math.max(0, sobra))}. ${SUFIXO_POSITIVO}`.slice(0, LIMITE_POSITIVO)
+    const sobra = LIMITE_POSITIVO - sufixo.length - 2
+    texto = `${base.slice(0, Math.max(0, sobra))}. ${sufixo}`.slice(0, LIMITE_POSITIVO)
   }
   return texto
 }
@@ -154,17 +157,14 @@ export function montar_prompt_cena(entrada: EntradaPromptCena): SaidaPromptCena 
   const fichas = ordenadas
     .filter((p) => (p.descricao_visual_en ?? '').trim() !== '')
     .map((p) => `${p.nome}: ${(p.descricao_visual_en ?? '').trim().replace(/[.;,\s]+$/, '')}`)
-  const { largura, altura } = dimensoes_sdxl(resolucao)
-  // gatilho-lora: a palavra de ativação da LoRA do catálogo abre o positivo (sem LoRA ou fora do catálogo: nada muda).
-  const gatilho = gatilho_do_estilo(entrada.estilo ?? null)
-  const cabeca = [gatilho, enquadramento, base_visual].filter(Boolean).join(', ')
+  const { largura, altura } = dimensoes_imagem(resolucao)
+  const cabeca = [enquadramento, base_visual].filter(Boolean).join(', ')
   return {
-    positivo: montar_positivo(cabeca, fichas),
+    positivo: montar_positivo(cabeca, fichas, entrada.estilo_visual ?? null),
     negativo: NEGATIVO_PADRAO,
     seed,
     largura,
     altura,
-    lora: entrada.estilo ?? null,
     presentes: presentes.map((p) => p.nome),
   }
 }
@@ -179,14 +179,14 @@ export function ler_presentes(bruto: string | null | undefined): string[] | null
   }
 }
 
+// kits-e-motores · 2.2 · texto de estilo do visual; 'personalizado', nulo ou desconhecido: sem estilo.
+export function estilo_do_visual(visual: string | null | undefined): string | null {
+  return VISUAIS.find((v) => v.id === visual)?.estilo_prompt ?? null
+}
+
 // movimento-real-comfyui · D12 · Lê a cena e os personagens do banco e monta o prompt (usado pela rota de
-// imagem e pelo enfileiramento do vídeo). `estilo`: LoRA já resolvido (padrão: sem LoRA).
-export function prompt_da_cena(
-  banco: DatabaseSync,
-  projeto: Projeto,
-  ordem: number,
-  estilo: string | null = null,
-): SaidaPromptCena {
+// imagem e pelo enfileiramento do vídeo).
+export function prompt_da_cena(banco: DatabaseSync, projeto: Projeto, ordem: number): SaidaPromptCena {
   const linha = banco
     .prepare('SELECT descricao, prompt_visual, seed, texto_fala, falante, presentes, cenario, variacao FROM cenas WHERE projeto_id = ? AND ordem = ?')
     .get(projeto.id, ordem) as
@@ -207,7 +207,7 @@ export function prompt_da_cena(
       variacao: linha?.variacao ?? 0,
     },
     personagens: listar_personagens(banco, projeto.id),
-    estilo,
+    estilo_visual: estilo_do_visual(projeto.visual),
     resolucao: projeto.resolucao,
   })
 }

@@ -23,7 +23,7 @@ export default function EditarEpisodio() {
   const id = String(params.id)
   const n = Number(params.n)
   const e = use_estados_episodio(id, n)
-  const d = use_derivados_episodio(n, e.episodios, e.voz, e.render, e.pacotes)
+  const d = use_derivados_episodio(n, e.episodios, e.voz, e.render, e.kits)
   const { erro, salvando, salvar, gerar } = use_acoes_cena(id, e.recarregar_tudo)
   const lt = use_linha_do_tempo(id, n)
   // Ordem da cena aberta no diálogo "Pedir à IA"; nulo = fechado.

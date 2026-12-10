@@ -1,5 +1,5 @@
 // F2 · T-2 · Serviço ComfyUI (C-11): deteção, enviar prompt, aguardar resultado,
-// listar LoRAs disponíveis. O servidor fake é um http.createServer real em
+// (kits-e-motores · 4.5: sem LoRAs). O servidor fake é um http.createServer real em
 // porta efêmera — sem mock de fetch (padrão F0 T-12, Ollama).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createServer, type Server } from 'node:http'
@@ -9,11 +9,12 @@ import {
   verificar_saude,
   enviar_prompt,
   aguardar,
-  listar_loras,
   extrair_arquivo,
   textos_do_workflow,
   workflow_em_portugues,
+  verificar_saude_placas,
 } from '../../../backend/comfyui/servico_comfyui'
+import { PORTA_BASE_COMFYUI } from '../../../backend/nucleo/config'
 
 let servidor: Server | null = null
 let base: string
@@ -37,16 +38,6 @@ beforeAll(async () => {
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify({
         [id]: { status: { completed: true, status_str: 'success' }, outputs: {} },
-      }))
-      return
-    }
-    // O nó do ComfyUI que carrega LoRA é `LoraLoader` (`LoadLoRA` não existe e devolve {}).
-    if (req.url === '/api/object_info/LoraLoader') {
-      res.setHeader('Content-Type', 'application/json')
-      res.end(JSON.stringify({
-        LoraLoader: {
-          input: { required: { lora_name: [['anime.safetensors', 'realista.safetensors', 'cartoon.safetensors']] } },
-        },
       }))
       return
     }
@@ -102,11 +93,6 @@ describe('F2 T-2 — serviço ComfyUI (C-11)', () => {
     expect(resultado.concluido).toBe(true)
     expect(resultado.status_str).toBe('success')
   })
-
-  it('listar_loras: devolve os nomes dos LoRAs do object_info', async () => {
-    const loras = await listar_loras(base)
-    expect(loras).toEqual(['anime.safetensors', 'realista.safetensors', 'cartoon.safetensors'])
-  })
 })
 
 describe('estabilizar-base 3.2 — extrair_arquivo', () => {
@@ -121,5 +107,46 @@ describe('estabilizar-base 3.2 — extrair_arquivo', () => {
       extrair_arquivo({ '9': { images: [{ filename: 't.png', subfolder: '', type: 'temp' }] } }),
     ).toBeNull()
     expect(extrair_arquivo(null)).toBeNull()
+  })
+})
+
+// kits-e-motores · 3.3 · Detecção do ComfyUI por placa (render-comfyui spec, "Detecção do ComfyUI").
+describe('kits-e-motores 3.3 — verificar_saude_placas', () => {
+  it('ComfyUI ausente: nenhuma porta responde → ausente em todas as placas e no geral', async () => {
+    const r = await verificar_saude_placas(['0', '1'], async () => false)
+    expect(r.geral).toBe('ausente')
+    expect(r.placas).toEqual([
+      { placa: '0', porta: PORTA_BASE_COMFYUI, status: 'ausente' },
+      { placa: '1', porta: PORTA_BASE_COMFYUI + 1, status: 'ausente' },
+    ])
+  })
+
+  it('ComfyUI presente: 8188 responde e 8189 não → placa 0 presente, 1 ausente, geral presente', async () => {
+    const sondadas: number[] = []
+    const r = await verificar_saude_placas(['0', '1'], async (porta) => {
+      sondadas.push(porta)
+      return porta === PORTA_BASE_COMFYUI
+    })
+    expect(sondadas.sort()).toEqual([PORTA_BASE_COMFYUI, PORTA_BASE_COMFYUI + 1])
+    expect(r.geral).toBe('presente')
+    expect(r.placas).toEqual([
+      { placa: '0', porta: PORTA_BASE_COMFYUI, status: 'presente' },
+      { placa: '1', porta: PORTA_BASE_COMFYUI + 1, status: 'ausente' },
+    ])
+  })
+
+  it('kits-e-motores 3.8 — lista ["1"]: a placa 1 sonda a 8189 (porta pelo índice da placa)', async () => {
+    const sondadas: number[] = []
+    const r = await verificar_saude_placas(['1'], async (porta) => {
+      sondadas.push(porta)
+      return true
+    })
+    expect(sondadas).toEqual([PORTA_BASE_COMFYUI + 1])
+    expect(r.placas).toEqual([{ placa: '1', porta: PORTA_BASE_COMFYUI + 1, status: 'presente' }])
+  })
+
+  it('sonda padrão é HTTP real: porta sem servidor → ausente (sem exceção)', async () => {
+    const r = await verificar_saude_placas(['0'], undefined, 1)
+    expect(r).toEqual({ geral: 'ausente', placas: [{ placa: '0', porta: 1, status: 'ausente' }] })
   })
 })

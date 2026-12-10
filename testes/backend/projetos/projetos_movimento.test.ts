@@ -54,7 +54,7 @@ describe('campos de movimento do projeto (API)', () => {
     await subir()
     const criado = (await (await enviar('POST', '/api/projetos', corpo)).json()) as { projeto: ProjetoMov }
     expect(criado.projeto.modo_video).toBe('ken_burns')
-    expect(criado.projeto.modelo_movimento).toBe('ltx')
+    expect(criado.projeto.modelo_movimento).toBe('wan')
     expect(criado.projeto.fallback_ken_burns).toBe(true)
 
     const res = await enviar('PUT', `/api/projetos/${criado.projeto.id}`, {

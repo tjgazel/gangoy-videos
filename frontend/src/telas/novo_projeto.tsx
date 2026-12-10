@@ -21,7 +21,7 @@ const IDEIA_INICIAL: Ideia = {
   modo_documento: 'resumo', nivel_resumo: 'equilibrado',
 }
 const TECNICA_INICIAL: Tecnica = {
-  modelo: '', resolucao: '720p', estilo: null, modo_video: 'ken_burns', modelo_movimento: 'ltx',
+  modelo: '', resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan',
   max_min_episodio: 5, visual: 'desenho_2d',
 }
 
@@ -77,7 +77,6 @@ export default function NovoProjeto() {
         descricao: ideia.lore.trim(),
         modelo: tecnica.modelo,
         resolucao: tecnica.resolucao,
-        estilo: tecnica.estilo,
         modo_video: tecnica.modo_video,
         modelo_movimento: tecnica.modelo_movimento,
         visual: tecnica.visual,

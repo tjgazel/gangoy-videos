@@ -9,6 +9,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { CATALOGO_IMAGEM_FAKE, instalar_kit_imagem } from '../../apoio/kit_imagem_fake'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
@@ -25,21 +26,14 @@ const fonte_sem_gpu: FonteRecursos = {
 }
 
 const TAMANHO = 64
-const modelo: ModeloCatalogo = {
-  id: 'ckpt_teste',
-  nome: 'Checkpoint de teste',
-  tipo: 'checkpoint',
-  arquivo: 'ckpt_teste.safetensors',
-  url: 'http://127.0.0.1:1/x',
-  tamanho_bytes: TAMANHO,
-  sha256: 'x',
-}
+// kits-e-motores · 4.5 · `modelo` = Z-Image do kit `imagem` falso (os 3 arquivos são instalados).
+const modelo: ModeloCatalogo = CATALOGO_IMAGEM_FAKE[0]
 
-// movimento-real-comfyui · 4.6 · Arquivos do pacote LTX no catálogo fake (nunca instalados aqui).
+// kits-e-motores · 1.6 · Arquivos do kit `video_ia` no catálogo fake (nunca instalados aqui).
 const pacote_ltx_fake: ModeloCatalogo[] = [
-  { ...modelo, id: 'ltx_distilled_0_9_6', pacote: 'ltx', arquivo: 'ltx_fake.safetensors' },
-  { ...modelo, id: 'ltx_t5xxl_fp8', tipo: 'text_encoder', pacote: 'ltx', arquivo: 'ltx_t5_fake.safetensors' },
-]
+  'wan22_i2v_high_noise_14b_fp8', 'wan22_i2v_low_noise_14b_fp8', 'wan22_lightx2v_4steps_high_noise',
+  'wan22_lightx2v_4steps_low_noise', 'wan21_vae', 'umt5_xxl_fp8',
+].map((id) => ({ ...modelo, id, tipo: 'diffusion_model' as const, arquivo: `${id}.safetensors` }))
 
 // ComfyUI fake: devolve sempre sucesso, ou erro no /history quando `falhar` é true.
 function criar_comfyui_fake(estado: { falhar: boolean }): Promise<{ server: Server; url: string }> {
@@ -98,14 +92,13 @@ async function subir(): Promise<void> {
   comfy_estado = { falhar: false }
   comfy = await criar_comfyui_fake(comfy_estado)
   const raiz = path.join(dir, 'raiz')
-  mkdirSync(pasta_modelo(modelo, raiz), { recursive: true })
-  writeFileSync(path.join(pasta_modelo(modelo, raiz), modelo.arquivo), Buffer.alloc(TAMANHO, 1))
+  instalar_kit_imagem(raiz)
   inst = criar_servidor({
     caminho_banco: path.join(dir, 'gangoy.sqlite'),
     porta: 0,
     fonte_recursos: fonte_sem_gpu,
     url_comfyui: comfy.url,
-    deps_modelos: { raiz, catalogo: [modelo, ...pacote_ltx_fake] },
+    deps_modelos: { raiz, catalogo: [...CATALOGO_IMAGEM_FAKE, ...pacote_ltx_fake] },
     deps_video: { ffmpeg_binario: () => 'ffmpeg-falso', executar_ffmpeg: ffmpeg_fake },
   })
   await inst.iniciar()
@@ -187,7 +180,7 @@ describe('video-ken-burns 4.1 — rotas de vídeo', () => {
       const res = await post(url)
       expect(res.status).toBe(422)
       const erro = ((await res.json()) as { erro: string }).erro
-      expect(erro).toContain('Faltam')
+      expect(erro).toContain('não está instalado')
       expect(erro).not.toContain('em breve')
     }
     expect(listar_jobs(inst.banco)).toEqual([])

@@ -5,7 +5,6 @@ import type { DatabaseSync } from 'node:sqlite'
 import { criar_projeto, obter_projeto } from '../../../backend/projetos/projetos'
 import { enfileirar_video_cena } from '../../../backend/midia/enfileirar_video'
 import { NEGATIVO_MOVIMENTO } from '../../../backend/comfyui/workflow_movimento'
-import { definir_config } from '../../../backend/nucleo/banco'
 import { prompt_da_cena } from '../../../backend/midia/prompt_cena'
 import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
@@ -27,7 +26,6 @@ function projeto_com(extra: Record<string, unknown>) {
     titulo: 'Projeto movimento',
     descricao: 'd',
     modelo: 'm',
-    estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 3,
@@ -61,24 +59,13 @@ describe('enfileirar_video_cena · modo movimento', () => {
     expect(par.modelo).toBe('wan')
     expect(par.prompt).toBe(`${base.positivo}, subtle natural motion, gentle camera movement`)
     expect(par.negativo).toBe(NEGATIVO_MOVIMENTO)
-    expect(par.resolucao_ltx).toBe('960x544')
     expect(par.fallback_ken_burns).toBe(false)
     expect(par).toMatchObject({ alias: p.alias, ordem: 2, workspace: '/ws', duracao_cena_s: 4, resolucao: '720p' })
     expect(typeof par.seed).toBe('string')
   })
 
-  it('a config movimento_ltx_resolucao chega aos parâmetros; valor inválido cai no padrão', () => {
-    const p = projeto_com({ modo_video: 'movimento', modelo_movimento: 'ltx' })
-    definir_config(banco, 'movimento_ltx_resolucao', '1216x704')
-    enfileirar_video_cena(banco, executor, p, 2, 'interativo', '/ws')
-    definir_config(banco, 'movimento_ltx_resolucao', '999x1')
-    enfileirar_video_cena(banco, executor, p, 2, 'interativo', '/ws')
-    expect((pedidos[0].parametros as Record<string, unknown>).resolucao_ltx).toBe('1216x704')
-    expect((pedidos[1].parametros as Record<string, unknown>).resolucao_ltx).toBe('960x544')
-  })
-
   it('com prompt_movimento da cena, o positivo começa por ele e dispensa o sufixo genérico', () => {
-    const p = projeto_com({ modo_video: 'movimento', modelo_movimento: 'ltx' })
+    const p = projeto_com({ modo_video: 'movimento', modelo_movimento: 'wan' })
     const texto = 'the girl turns her head, slow camera push-in'
     banco.prepare('UPDATE cenas SET prompt_movimento = ? WHERE projeto_id = ? AND ordem = ?').run(`  ${texto} `, p.id, 2)
     enfileirar_video_cena(banco, executor, p, 2, 'interativo', '/ws')
@@ -89,7 +76,7 @@ describe('enfileirar_video_cena · modo movimento', () => {
   })
 
   it('sem prompt_movimento (null ou vazio) mantém o sufixo genérico', () => {
-    const p = projeto_com({ modo_video: 'movimento', modelo_movimento: 'ltx' })
+    const p = projeto_com({ modo_video: 'movimento', modelo_movimento: 'wan' })
     enfileirar_video_cena(banco, executor, p, 2, 'interativo', '/ws')
     banco.prepare('UPDATE cenas SET prompt_movimento = ? WHERE projeto_id = ? AND ordem = ?').run('   ', p.id, 2)
     enfileirar_video_cena(banco, executor, p, 2, 'interativo', '/ws')

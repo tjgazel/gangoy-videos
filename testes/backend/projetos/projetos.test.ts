@@ -35,7 +35,6 @@ function dados_base() {
     titulo: 'Meu primeiro video',
     descricao: 'Descreve o conteúdo',
     modelo: 'llama3:8b',
-    estilo: null as string | null,
     resolucao: '720p' as const,
     duracao_cena_s: 5,
     num_cenas: 5,

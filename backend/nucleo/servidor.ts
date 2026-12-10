@@ -11,7 +11,7 @@ import { abrir_banco, definir_config, obter_config } from './banco'
 import { TEMA_PADRAO, validar_tema } from '../sistema/temas'
 import { ErroOperacional, tratar_erro } from './erros'
 import { criar_seguranca } from './seguranca'
-import { encerrar_comfyui, registrar_pid_comfyui } from '../comfyui/processo_comfyui'
+import { encerrar_comfyui } from '../comfyui/processo_comfyui'
 import {
   NOMES_FERRAMENTAS,
   instalar_ferramenta,
@@ -42,8 +42,7 @@ import { registrar_rotas_provedores } from '../provedores/rotas_provedores'
 import { criar_repo_provedores } from '../provedores/provedores'
 import { criar_cifra_dpapi, type CifraSegredos } from '../provedores/segredos'
 import { registrar_rotas_personagens } from '../personagens/rotas_personagens'
-import { registrar_rotas_modelos } from '../modelos/rotas_modelos'
-import { registrar_rotas_movimento } from '../modelos/rotas_movimento'
+import { registrar_rotas_kits, type DepsKits } from '../modelos/rotas_kits'
 import { registrar_rotas_ollama } from '../ollama/rotas_ollama'
 import { registrar_rotas_midia } from '../midia/rotas_midia'
 import type { DepsModelos } from '../modelos/catalogo_modelos'
@@ -56,16 +55,15 @@ import { relogio_real, type Relogio } from './relogio'
 import { criar_executor, type ExecutorJobs } from '../fila/executor_jobs'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import { criar_barramento, type BarramentoEventos } from './barramento_eventos'
-import { registrar_rotas_recursos } from '../sistema/rotas_recursos'
-import { gpu_comfyui_configurada } from '../fila/agendador_gpu'
+import { CHAVE_GPUS_COMFYUI, registrar_rotas_recursos, type OpcoesRecursos } from '../sistema/rotas_recursos'
+import { gpus_comfyui_efetivas } from '../fila/agendador_gpu'
 import { fonte_sistema, type FonteRecursos } from '../sistema/perfil_recursos'
-// F1 · T-3 · Projetos + Personagens + GET /api/modelos (C-1, C-2).
-import { arquivos_checkpoint, primeiro_checkpoint_instalado } from '../modelos/catalogo_modelos'
+// F1 · T-3 · Projetos + Personagens (C-1, C-2).
 import { criar_projeto, atualizar_projeto, obter_projeto, listar_projetos, excluir_projeto } from '../projetos/projetos'
 import { criar_personagem, obter_personagem, listar_personagens, atualizar_voz_personagem } from '../personagens/personagens'
 import { validar_projeto, validar_projeto_criacao } from '../projetos/esquema_projeto'
 import { validar_personagem, validar_voz_personagem } from '../personagens/esquema_personagem'
-import { chat_ollama, listar_modelos } from '../ollama/servico_ollama'
+import { chat_ollama } from '../ollama/servico_ollama'
 import type { FuncaoChatOllama } from '../roteiro/enredo'
 import { config_padrao, type Config } from './config'
 import { listar_cenas } from '../roteiro/enredo'
@@ -76,8 +74,9 @@ import type { DepsVideoKenBurns } from '../midia/job_video_ken_burns'
 // F2 · T-4 · Render (ComfyUI) e export (ffmpeg): serviço, jobs e LoRAs.
 import {
   auto_ligar_comfyui,
-  listar_loras,
+  aviso_apos_instalar_no,
   verificar_saude,
+  verificar_saude_placas,
   type ProbesAutoLigarComfyUI,
 } from '../comfyui/servico_comfyui'
 import { sugerir } from '../sistema/matriz_sugestoes'
@@ -175,6 +174,12 @@ export interface DepsServidor {
   deps_instalar?: DepsInstalarFerramentas
   // imagem-real-por-cena · D1/D2 · Raiz, catálogo e download injetáveis (testes).
   deps_modelos?: DepsModelos
+  // kits-e-motores · 1.4 · Kits e executor dos nós injetáveis (testes). 3.7: `iniciar_servidor` liga o
+  // `apos_instalar_no` real (reinicia o ComfyUI que a API lançou e avisa sobre o de fora); sem ele, nada.
+  deps_kits?: DepsKits
+  // kits-e-motores · 3.8 · Probes/encerrador do ComfyUI para o PUT das placas subir ou encerrar a
+  // instância da placa que entrou ou saiu; `iniciar_servidor` liga as reais. Sem isso, o PUT só grava.
+  comfyui_placas?: OpcoesRecursos['comfyui']
   barramento?: BarramentoEventos
   relogio?: Relogio
   // executor-jobs · D-6 · Manipuladores por nome de job (testes registram os seus).
@@ -240,7 +245,6 @@ export function criar_servidor(
   const porta = deps.porta ?? config.porta_api
   const fonte_recursos = deps.fonte_recursos ?? fonte_sistema
   const url_ollama = deps.url_ollama ?? config.url_ollama
-  const url_comfyui = deps.url_comfyui ?? config.url_comfyui
   const ffmpeg = deps.ffmpeg ?? ffmpeg_padrao
   const deps_voz = deps.deps_voz
   const banco = abrir_banco(caminho_banco)
@@ -312,10 +316,13 @@ export function criar_servidor(
     banco,
     relogio,
     // executor-jobs · D-5 · Manipuladores reais + os injetados (os injetados prevalecem).
-    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, url_comfyui, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(), gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')) }), ...deps.manipuladores },
+    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus() }), ...deps.manipuladores },
     gpus: () => fonte_recursos.listar_gpus(),
-    // movimento-real-comfyui · D13 · GPU do ComfyUI: env > config do banco > '0'.
-    gpu_comfyui: () => gpu_comfyui_configurada(config, obter_config(banco, 'gpu_comfyui')),
+    // kits-e-motores · 3.5 (D7) · Lista efetiva de placas: um worker por placa pega o grupo do ComfyUI.
+    placas_comfyui: () => placas_comfyui(config, banco, fonte_recursos),
+    // kits-e-motores · 3.6 (D8) · Os manipuladores falam com a URL da placa do job; com
+    // `deps.url_comfyui` (ComfyUI falso dos testes), toda placa da lista aponta para ela.
+    url_placa: deps.url_comfyui ? (gpu, lista) => (lista.includes(gpu) ? deps.url_comfyui! : null) : undefined,
     // vozes-gratis · 4.4 · GPU da voz da tela Sistema (vazia/"auto" = automática).
     gpu_voz: () => obter_config(banco, 'gpu_voz'),
   })
@@ -393,7 +400,11 @@ export function criar_servidor(
   // embutido + ações idempotentes (D-8). T-2 · instalar-ferramentas: o
   // "instalar" de ffmpeg/Python/ComfyUI baixa de verdade em ferramentas/
   // (deps reais do módulo T-1); Ollama segue no-op de verificação (D-6).
-  const probes = deps.probes ?? probes_reais()
+  // kits-e-motores · 3.3 · A probe real do painel detecta o ComfyUI por placa (lista efetiva).
+  const probes = deps.probes ?? {
+    ...probes_reais(),
+    comfyui_saude_placas: () => verificar_saude_placas(placas_comfyui(config, banco, fonte_recursos)),
+  }
   const deps_instalar = deps.deps_instalar ?? deps_instalar_reais()
   const workspace_atual = (): string => obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
   const checador_versoes = deps.checador_versoes ?? checador_versoes_inerte
@@ -441,13 +452,11 @@ export function criar_servidor(
   }
 
   // imagem-real-por-cena · 1.3 · Catálogo de modelos e instalação com progresso (modelo_progresso).
-  registrar_rotas_modelos(app, { barramento, deps_modelos: deps.deps_modelos })
-  // movimento-real-comfyui · 2.3 · Pacotes de pesos de movimento.
-  registrar_rotas_movimento(app, { barramento, deps_modelos: deps.deps_modelos })
+  registrar_rotas_kits(app, { barramento, deps_modelos: deps.deps_modelos, deps_kits: deps.deps_kits })
   registrar_rotas_ollama(app, { url_ollama })
 
   // F0 · T-14 · Recursos (C-13): GPUs (nome, total, livre) + classes por placa.
-  registrar_rotas_recursos(app, fonte_recursos, { banco, config })
+  registrar_rotas_recursos(app, fonte_recursos, { banco, config, comfyui: deps.comfyui_placas })
 
   // F1 · T-3 · Projetos CRUD (C-1): validação pelo contrato zod; efeito no banco.
   // estudio-base · 1.5 · `?canal=<id>` lista só as séries do canal.
@@ -456,13 +465,6 @@ export function criar_servidor(
     res.json({ projetos: listar_projetos(banco, canal) })
   })
 
-  // imagem-real-por-cena · D3 · O checkpoint só pode ser o `arquivo` de um item do catálogo.
-  const opcoes_catalogo = deps.deps_modelos ?? {}
-  const checkpoint_invalido = (checkpoint: string | null | undefined): string | null =>
-    typeof checkpoint === 'string' && !arquivos_checkpoint(opcoes_catalogo).includes(checkpoint)
-      ? `O checkpoint "${checkpoint}" não existe no catálogo de modelos.`
-      : null
-
   // estudio-base · 1.5 · D8 · A criação exige `canal_id` (400 sem); canal inexistente = 404 (módulo).
   app.post('/api/projetos', (req, res) => {
     const resultado = validar_projeto_criacao(req.body)
@@ -470,16 +472,7 @@ export function criar_servidor(
       res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
       return
     }
-    const invalido = checkpoint_invalido(resultado.valor.checkpoint)
-    if (invalido) {
-      res.status(400).json({ erro: invalido, problemas: [{ campo: 'checkpoint', mensagem: invalido }] })
-      return
-    }
-    // Sem checkpoint na criação: grava o primeiro instalado (ou null).
-    const dados = { ...resultado.valor }
-    if (dados.checkpoint === undefined || dados.checkpoint === null) {
-      dados.checkpoint = primeiro_checkpoint_instalado(opcoes_catalogo)
-    }
+    const dados = resultado.valor
     const workspace = obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
     res.status(201).json({ projeto: criar_projeto(banco, dados, (alias) => existsSync(pasta_projeto(workspace, alias))) })
   })
@@ -498,11 +491,6 @@ export function criar_servidor(
     const resultado = validar_projeto(req.body)
     if (!resultado.valido) {
       res.status(400).json({ erro: 'Dados inválidos.', problemas: resultado.problemas })
-      return
-    }
-    const invalido = checkpoint_invalido(resultado.valor.checkpoint)
-    if (invalido) {
-      res.status(400).json({ erro: invalido, problemas: [{ campo: 'checkpoint', mensagem: invalido }] })
       return
     }
     const nivel_antes = obter_projeto(banco, req.params.id)?.nivel_resumo
@@ -601,12 +589,6 @@ export function criar_servidor(
     res.json({ personagem })
   })
 
-  // F1 · T-3 · GET /api/modelos: lista os modelos do Ollama (vazio se parado).
-  app.get('/api/modelos', async (_req, res) => {
-    const modelos = await listar_modelos()
-    res.json({ modelos })
-  })
-
   // F1 · T-5 · Enredo via Ollama na fila de jobs (C-3, C-4, C-5).
   // projetos-e-cast · D-7 · Enfileira `gerar_enredo` interativo (referência `enredo:<id>:final`)
   // e responde 202 sem esperar o Ollama; a etapa Roteiro acompanha o job pela fila e a pipeline.
@@ -654,12 +636,6 @@ export function criar_servidor(
   registrar_rotas_workspace(app, { banco, resolver_workspace, dir_dados: deps.dir_dados, reiniciar })
   registrar_rotas_render(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
 
-  // F2 · T-4 · LoRAs do ComfyUI (design D-6): [] quando o ComfyUI está fora.
-  app.get('/api/loras', async (_req, res) => {
-    const loras = await listar_loras(url_comfyui)
-    res.json({ loras })
-  })
-
   registrar_rotas_exportar(app, { banco, executor, resolver_workspace, sondar: deps.sondar })
   registrar_rotas_midia(app, { banco, resolver_workspace })
   // episodios-e-documento · 3.2 · Upload do documento da história (corpo cru só nesta rota).
@@ -682,7 +658,7 @@ export function criar_servidor(
     const workspace = resolver_workspace()
     res.json({
       alias: projeto.alias,
-      cenas: estado_render_cenas(projeto, workspace, banco, deps.deps_modelos ?? {}),
+      cenas: estado_render_cenas(projeto, workspace, banco),
       final: estado_render_final(projeto, workspace),
     })
   })
@@ -810,6 +786,12 @@ export function fonte_recursos_dev(): FonteRecursos {
   }
 }
 
+// kits-e-motores · 3.1/3.2 (D6) · Lista efetiva de placas do ComfyUI (env > `gpus_comfyui` > padrão).
+function placas_comfyui(config: Config, banco: DatabaseSync, fonte: FonteRecursos): string[] {
+  const gpus = config.gpu_comfyui_fixa ? [] : fonte.listar_gpus()
+  return gpus_comfyui_efetivas(config, obter_config(banco, CHAVE_GPUS_COMFYUI), gpus)
+}
+
 // auto-abrir-comfyui · T-3.1 (D-4, D-5): probes reais do auto-início no boot.
 // D-4: spawn com o Python embutido (ferramentas/python/python.exe) e cwd no
 // repo (ferramentas/comfyui/) — sem Python, console.warn em pt-BR e nada.
@@ -818,12 +800,12 @@ export function fonte_recursos_dev(): FonteRecursos {
 export function probes_auto_ligar_reais(
   fonte_recursos: FonteRecursos,
   config: Config = config_padrao(),
-  gpu: () => string = () => '0',
+  placas: () => string[] = () => ['0'],
 ): ProbesAutoLigarComfyUI {
   const real = probes_reais()
   return {
     // D-2: health check antes do spawn (GET /system_stats, timeout curto).
-    saude: () => verificar_saude(),
+    saude: (porta) => verificar_saude(`http://127.0.0.1:${porta}`),
     // D-4: o spawn só acontece quando repo + dependências pip passam.
     repo_presente: real.comfyui_repo_presente,
     deps_ok: real.comfyui_deps_ok,
@@ -834,8 +816,8 @@ export function probes_auto_ligar_reais(
       const maior = gpus.reduce((a, b) => (b.vram_livre_gb > a.vram_livre_gb ? b : a))
       return sugerir(maior.vram_livre_gb).movimento
     },
-    // movimento-real-comfyui · D9: GPU efetiva lida a cada início (tela Sistema vale no próximo start).
-    gpu: async () => gpu(),
+    // kits-e-motores · D6: lista efetiva lida a cada início (tela Sistema vale no próximo start).
+    placas: async () => placas(),
     iniciar_processo: (args, opts) => {
       const caminho_python = config.caminho_python
       if (!existsSync(caminho_python)) {
@@ -849,8 +831,9 @@ export function probes_auto_ligar_reais(
         stdio: 'ignore',
         env: { ...process.env, ...(opts.env as NodeJS.ProcessEnv | undefined) },
       })
-      if (filho.pid !== undefined) registrar_pid_comfyui(filho.pid)
       filho.unref()
+      // O PID volta para o auto-início, que o registra pela porta (processo_comfyui).
+      return filho.pid
     },
     aguardar_ms: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   }
@@ -885,6 +868,10 @@ export function iniciar_servidor(opcoes?: {
   const config = config_padrao()
   const token = config.token ?? randomBytes(32).toString('hex')
   if (config.token === null) console.log(`[api] Token de sessão (dev): ${token}`)
+  // kits-e-motores · 3.7 · Probes do ComfyUI (injetadas ou reais), também usadas no reinício após instalar nó.
+  const probes_comfyui = (): ProbesAutoLigarComfyUI =>
+    opcoes?.auto_iniciar_comfyui ||
+    probes_auto_ligar_reais(fonte, config_padrao(), () => placas_comfyui(config_padrao(), inst.banco, fonte))
   // vozes-padrao · D10 · Sonda do VoxCPM2 em cache; o motivo da última sonda vira o aviso do catálogo.
   let motivo_voxcpm: string | null = null
   const pronto_voxcpm = sonda_em_cache(async () => {
@@ -892,23 +879,22 @@ export function iniciar_servidor(opcoes?: {
     motivo_voxcpm = sonda.motivo
     return sonda.estado === 'pronto'
   }, 60_000)
-  const inst = criar_servidor({ caminho_banco: caminho, porta, fonte_recursos: fonte, deps_permissoes, seguranca: { token, origens: config.origens_permitidas }, checador_versoes: criar_checador_versoes_real(), sondar: sondar_padrao, dir_dados: config.dir_dados, reiniciar: reiniciar_processo, deps_voz_local: { semear_padrao: true, pronto: pronto_voxcpm, motivo: () => motivo_voxcpm, pronto_transcritor: sonda_em_cache(async () => (await sondar_transcritor(deps_voz_local_reais())).estado === 'pronto', 60_000) } })
+  const inst = criar_servidor({ caminho_banco: caminho, porta, fonte_recursos: fonte, deps_permissoes, seguranca: { token, origens: config.origens_permitidas }, checador_versoes: criar_checador_versoes_real(), sondar: sondar_padrao, dir_dados: config.dir_dados, reiniciar: reiniciar_processo, deps_kits: { apos_instalar_no: (no) => aviso_apos_instalar_no(no, probes_comfyui()) }, comfyui_placas: opcoes?.auto_iniciar_comfyui === false ? undefined : { probes: probes_comfyui }, deps_voz_local: { semear_padrao: true, pronto: pronto_voxcpm, motivo: () => motivo_voxcpm, pronto_transcritor: sonda_em_cache(async () => (await sondar_transcritor(deps_voz_local_reais())).estado === 'pronto', 60_000) } })
   if (boot !== null) concluir_boot(inst.banco, config, boot)
   return inst.iniciar().then(() => {
     console.log(`[api] ${NOME_APLICACAO} API disponível em http://127.0.0.1:${inst.porta}`)
     // D-1: fire-and-forget após o listen — o boot nem bloqueia nem quebra se
     // o ComfyUI não subir (o .catch abaixo garante: só log pt-BR).
     if (opcoes?.auto_iniciar_comfyui !== false) {
-      const probes =
-        opcoes?.auto_iniciar_comfyui ??
-        probes_auto_ligar_reais(fonte, config_padrao(), () => gpu_comfyui_configurada(config_padrao(), obter_config(inst.banco, 'gpu_comfyui')))
-      void auto_ligar_comfyui(probes)
+      void auto_ligar_comfyui(probes_comfyui())
         .then((resultado) => {
-          if (resultado.ligado) {
-            console.log(`[api] ComfyUI ativo em ${config_padrao().url_comfyui}`)
-          } else {
-            const motivo = resultado.motivo ?? 'desconhecido'
-            console.log(`[api] ComfyUI não subiu (motivo: ${motivo}). Veja o painel Ferramentas.`)
+          for (const i of resultado.instancias) {
+            if (i.resultado === 'lancado' || i.resultado === 'ja_ativo') {
+              console.log(`[api] ComfyUI da placa ${i.placa} ativo em http://127.0.0.1:${i.porta}`)
+            } else {
+              const motivo = i.resultado === 'sem_repo' ? 'repo' : (i.erro ?? 'desconhecido')
+              console.log(`[api] ComfyUI da placa ${i.placa} não subiu (motivo: ${motivo}). Veja o painel Ferramentas.`)
+            }
           }
         })
         .catch(() => {

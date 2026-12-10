@@ -1,6 +1,6 @@
 // consolidar-banco · 3.1 · Esquema único (`001_esquema.sql`): tabelas, FKs, CHECKs e índices.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
@@ -41,6 +41,7 @@ afterEach(() => {
 
 describe('esquema único', () => {
   it('banco novo: só 001_esquema.sql, 17 tabelas e sem sqlite_sequence', () => {
+    expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(['001_esquema.sql'])
     const migracoes = (banco.prepare('SELECT nome FROM migrations').all() as { nome: string }[]).map((l) => l.nome)
     expect(migracoes).toEqual(['001_esquema.sql'])
     const tabelas = (banco.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((l) => l.name)
@@ -53,6 +54,25 @@ describe('esquema único', () => {
     banco = abrir()
     const n = banco.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }
     expect(Number(n.n)).toBe(1)
+  })
+
+  it('jobs.iniciado_em vem da 001', () => {
+    const colunas = (banco.prepare('PRAGMA table_info(jobs)').all() as { name: string }[]).map((c) => c.name)
+    expect(colunas).toContain('iniciado_em')
+  })
+
+  it('projetos sem estilo nem checkpoint', () => {
+    const colunas = (banco.prepare("SELECT name FROM pragma_table_info('projetos')").all() as { name: string }[]).map((l) => l.name)
+    expect(colunas).not.toContain('estilo')
+    expect(colunas).not.toContain('checkpoint')
+  })
+
+  it("modelo_movimento: padrão 'wan' e só aceita 'wan'", () => {
+    const canal = canal_semente(banco)
+    inserir_projeto('p1', canal)
+    const l = banco.prepare("SELECT modelo_movimento FROM projetos WHERE id = 'p1'").get() as { modelo_movimento: string }
+    expect(l.modelo_movimento).toBe('wan')
+    expect(() => inserir_projeto('p2', canal, "modelo_movimento='ltx'")).toThrow(/CHECK/i)
   })
 
   it('projeto sem canal (nulo ou inexistente) é recusado', () => {

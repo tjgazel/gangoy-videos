@@ -30,12 +30,10 @@ export interface EntradaAssinaturaImagem {
   positivo: string
   negativo: string
   seed: number | string
-  checkpoint: string | null
-  lora?: string | null
 }
 
 export function assinatura_imagem(e: EntradaAssinaturaImagem): string {
-  return hash([e.positivo, e.negativo, String(e.seed), e.checkpoint ?? null, e.lora ?? null])
+  return hash([e.positivo, e.negativo, String(e.seed)])
 }
 
 export interface EntradaAssinaturaVideo {
@@ -75,33 +73,19 @@ export function assinatura_voz_atual(banco: DatabaseSync, projeto: Projeto, orde
   return assinatura_voz(texto_falado(cena), voz)
 }
 
-export interface PesosAssinatura {
-  checkpoint: string | null
-  lora: string | null
-}
-
-// Assinatura atual da imagem da cena (prompt montado + checkpoint e LoRA dos pesos). Os pesos vêm
-// de quem chama, na mesma resolução do job (`resolver_pesos_render`): checkpoint nulo do projeto
-// cai no primeiro instalado; `lora` = estilo do projeto.
-export function assinatura_imagem_atual(
-  banco: DatabaseSync,
-  projeto: Projeto,
-  ordem: number,
-  pesos: PesosAssinatura,
-): string {
-  const montado = prompt_da_cena(banco, projeto, ordem, pesos.lora)
-  return assinatura_imagem({
-    positivo: montado.positivo,
-    negativo: montado.negativo,
-    seed: montado.seed,
-    checkpoint: pesos.checkpoint,
-    lora: montado.lora,
-  })
+// Assinatura atual da imagem da cena: só o prompt montado (positivo, negativo e seed). A imagem sai
+// sempre do Z-Image do kit `imagem`, sem LoRA, então modelo e pesos não entram (kits-e-motores · 4.8).
+export function assinatura_imagem_atual(banco: DatabaseSync, projeto: Projeto, ordem: number): string {
+  const montado = prompt_da_cena(banco, projeto, ordem)
+  return assinatura_imagem({ positivo: montado.positivo, negativo: montado.negativo, seed: montado.seed })
 }
 
 // Modo/modelo que entram na assinatura do vídeo: o modelo de movimento só vale no modo `movimento`.
+// kits-e-motores 2.3: o único motor é o Wan 14B, então um projeto ainda com `ltx` assina como `wan`
+// (o job sempre grava `wan`; clipes antigos do LTX ficam desatualizados).
 export function entrada_modo_video(modo: string, modelo_movimento: string): { modo_video: string; modelo_movimento: string } {
-  return { modo_video: modo, modelo_movimento: modo === 'movimento' ? modelo_movimento : '' }
+  const modelo = modelo_movimento === 'ltx' ? 'wan' : modelo_movimento
+  return { modo_video: modo, modelo_movimento: modo === 'movimento' ? modelo : '' }
 }
 
 function prompt_movimento_da_cena(banco: DatabaseSync, projeto_id: string, ordem: number): string | null {

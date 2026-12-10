@@ -19,9 +19,10 @@ import { criar_job, listar_jobs } from '../../../backend/fila/fila_jobs'
 import { executar_como_job, type ApoioJob } from '../../../backend/fila/ciclo_job'
 import { criar_manipuladores } from '../../../backend/fila/manipuladores_jobs'
 import { relogio_real } from '../../../backend/nucleo/relogio'
+import { url_da_placa } from '../../../backend/fila/agendador_gpu'
 import { INTERVALO_POLL_MS } from '../../../backend/comfyui/servico_comfyui'
 import { criar_relogio_falso } from '../../apoio/relogio_falso'
-import { rodar_job } from '../../apoio/rodar_job'
+import { na_url, rodar_job } from '../../apoio/rodar_job'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import { assinatura_imagem_atual } from '../../../backend/midia/assinatura_cena'
 import { prompt_da_cena } from '../../../backend/midia/prompt_cena'
@@ -116,7 +117,7 @@ afterAll(() => {
 })
 
 describe('F2 T-3 — job render_imagem', () => {
-  const manipulador = (url_comfyui: string) => criar_manipulador_render_imagem({ url_comfyui, relogio: relogio_real })
+  const manipulador = (url_comfyui: string) => na_url(url_comfyui, criar_manipulador_render_imagem({ relogio: relogio_real }))
 
   it('render_imagem_bem_sucedida: PNG salvo em projetos/<alias>/cena_<n>/imagem.png + job concluido', async () => {
     const job = await rodar_job(
@@ -128,8 +129,6 @@ describe('F2 T-3 — job render_imagem', () => {
         ordem: 1,
         prompt: 'Cena de abertura com Ana atravessando a floresta',
         seed: 42,
-        checkpoint: 'ckpt.safetensors',
-        lora: null,
         workspace,
       },
     )
@@ -147,7 +146,7 @@ describe('F2 T-3 — job render_imagem', () => {
       banco,
       'render_imagem',
       manipulador(await url_fora_do_ar()),
-      { alias: 'meu-video', ordem: 2, prompt: 'Cena 2', seed: 7, checkpoint: 'ckpt.safetensors', workspace },
+      { alias: 'meu-video', ordem: 2, prompt: 'Cena 2', seed: 7, workspace },
     )
 
     expect(job.status, 'job deve falhar').toBe('erro')
@@ -160,14 +159,14 @@ describe('F2 T-3 — job render_imagem', () => {
 // executor-jobs · 3.2b/3.2c · Manipulador `render_imagem` rodando por `executar_como_job`.
 describe('executor-jobs — manipulador render_imagem', () => {
   function dados_cena(ordem: number) {
-    return { alias: 'video-exec', ordem, prompt: `Cena ${ordem}`, seed: 3, checkpoint: 'ckpt.safetensors', lora: null, workspace }
+    return { alias: 'video-exec', ordem, prompt: `Cena ${ordem}`, seed: 3, workspace }
   }
 
   it('progresso estimado com ComfyUI falso', async () => {
     const fake = await criar_comfyui_fake(3)
     try {
       const relogio = criar_relogio_falso()
-      const manipulador = criar_manipulador_render_imagem({ url_comfyui: fake.url, relogio })
+      const manipulador = na_url(fake.url, criar_manipulador_render_imagem({ relogio }))
       const job = criar_job(banco, { nome: 'render_imagem', parametros: dados_cena(7) })
       const chamadas: Array<{ progresso: number; etapa: string | null | undefined }> = []
       const gerando = (): number => chamadas.filter((c) => c.etapa === 'Gerando imagem').length
@@ -216,7 +215,7 @@ describe('executor-jobs — manipulador render_imagem', () => {
     const fake = await criar_comfyui_fake(99)
     try {
       const relogio = criar_relogio_falso()
-      const manipulador = criar_manipulador_render_imagem({ url_comfyui: fake.url, relogio })
+      const manipulador = na_url(fake.url, criar_manipulador_render_imagem({ relogio }))
       const job = criar_job(banco, { nome: 'render_imagem', parametros: dados_cena(8) })
       const ctl = new AbortController()
       let gerando = 0
@@ -243,7 +242,7 @@ describe('executor-jobs — manipulador render_imagem', () => {
   })
 
   it('render_imagem fica registrado em criar_manipuladores', () => {
-    const registro = criar_manipuladores({ banco, relogio: relogio_real, url_ollama: 'http://127.0.0.1:1', url_comfyui: 'http://127.0.0.1:1' })
+    const registro = criar_manipuladores({ banco, relogio: relogio_real, url_ollama: 'http://127.0.0.1:1' })
     expect(typeof registro.render_imagem).toBe('function')
   })
 })
@@ -256,13 +255,11 @@ describe('episodio-editavel � assinatura_imagem gravada pelo job', () => {
       titulo: `Projeto assin ${Math.random().toString(36).slice(2, 8)}`,
       descricao: 'teste',
       modelo: 'm',
-      estilo: null,
       resolucao: '720p',
       duracao_cena_s: 5,
       num_cenas: 1,
       modo_voz: 'narrado',
       voz_narrador: 'pf_dora',
-      checkpoint: 'ckpt.safetensors',
     })
     banco
       .prepare('INSERT INTO cenas (id, projeto_id, ordem, descricao, seed, criado_em) VALUES (?, ?, ?, ?, ?, ?)')
@@ -273,12 +270,12 @@ describe('episodio-editavel � assinatura_imagem gravada pelo job', () => {
     (banco.prepare('SELECT assinatura_imagem AS a FROM cenas WHERE projeto_id = ? AND ordem = 1').get(id) as { a: string | null }).a
 
   function rodar(url: string, projeto: ReturnType<typeof cena_nova>) {
-    const m = prompt_da_cena(banco, projeto, 1, null)
+    const m = prompt_da_cena(banco, projeto, 1)
     return rodar_job(
       banco,
       'render_imagem',
-      criar_manipulador_render_imagem({ url_comfyui: url, relogio: relogio_real, banco }),
-      { alias: projeto.alias, ordem: 1, prompt: m.positivo, negativo: m.negativo, seed: m.seed, checkpoint: 'ckpt.safetensors', lora: null, workspace },
+      na_url(url, criar_manipulador_render_imagem({ relogio: relogio_real, banco })),
+      { alias: projeto.alias, ordem: 1, prompt: m.positivo, negativo: m.negativo, seed: m.seed, workspace },
       { projeto_id: projeto.id },
     )
   }
@@ -288,7 +285,7 @@ describe('episodio-editavel � assinatura_imagem gravada pelo job', () => {
     expect(ler(projeto.id)).toBeNull()
     const job = await rodar(comfyui_fake!.url, projeto)
     expect(job.status).toBe('concluido')
-    expect(ler(projeto.id)).toBe(assinatura_imagem_atual(banco, projeto, 1, { checkpoint: 'ckpt.safetensors', lora: null }))
+    expect(ler(projeto.id)).toBe(assinatura_imagem_atual(banco, projeto, 1))
   })
 
   it('em erro, a assinatura continua nula', async () => {
@@ -296,5 +293,44 @@ describe('episodio-editavel � assinatura_imagem gravada pelo job', () => {
     const job = await rodar(await url_fora_do_ar(), projeto)
     expect(job.status).toBe('erro')
     expect(ler(projeto.id)).toBeNull()
+  })
+})
+
+// kits-e-motores · 3.6 (D8) · O apoio traz a URL da placa gravada no job; o manipulador só fala com ela.
+describe('kits-e-motores 3.6 — URL da placa no render_imagem', () => {
+  const dados = (ordem: number) => ({ alias: 'video-placa', ordem, prompt: `Cena ${ordem}`, seed: 5, workspace })
+
+  it('job na placa 1 com a lista ["0","1"] recebe a URL da porta 8189', async () => {
+    const lista = ['0', '1']
+    const job = criar_job(banco, { nome: 'render_imagem', parametros: dados(11) })
+    let url: string | null | undefined
+    const final = await executar_como_job(
+      { banco, relogio: relogio_real },
+      { job_id: job.id, signal: new AbortController().signal, gpu: '1', url_placa: (g) => url_da_placa(g ?? '', lista) },
+      async (apoio) => { url = apoio.url_comfyui },
+    )
+    expect(final!.status).toBe('concluido')
+    expect(final!.gpu).toBe('1')
+    expect(url).toBe('http://127.0.0.1:8189')
+  })
+
+  it('placa fora da lista (job na 0, lista ["1"]): erro pt-BR pedindo para tentar de novo, sem falar com o ComfyUI', async () => {
+    const lista = ['1']
+    const job = criar_job(banco, { nome: 'render_imagem', parametros: dados(12) })
+    const final = await executar_como_job(
+      { banco, relogio: relogio_real },
+      { job_id: job.id, signal: new AbortController().signal, gpu: '0', url_placa: (g) => url_da_placa(g ?? '', lista) },
+      criar_manipulador_render_imagem({ relogio: relogio_real }),
+    )
+    expect(final!.status).toBe('erro')
+    expect(final!.mensagem).toBe('A placa 0 não está mais na lista do ComfyUI.')
+    expect(final!.sugestao).toBe('Tente de novo: o job volta para a fila e pega uma placa ativa.')
+    expect(existsSync(path.join(workspace, 'projetos', 'video-placa', 'cena_12', 'imagem.png'))).toBe(false)
+  })
+
+  it('o manipulador fala com a URL do apoio (a da placa), não com uma URL global', async () => {
+    const final = await rodar_job(banco, 'render_imagem', na_url(comfyui_fake!.url, criar_manipulador_render_imagem({ relogio: relogio_real }), '1'), dados(13))
+    expect(final.status).toBe('concluido')
+    expect(existsSync(path.join(workspace, 'projetos', 'video-placa', 'cena_13', 'imagem.png'))).toBe(true)
   })
 })

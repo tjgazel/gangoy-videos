@@ -2,8 +2,8 @@
 // enfileiram o job `render_imagem` por cena. video-ken-burns · D-5: ao concluir a imagem, o
 // manipulador encadeia o `render_video` (modo `ken_burns`); as rotas de vídeo abaixo geram só os
 // vídeos (por cena ou pendentes). Respondem 202 `{ jobs: [{ id, referencia }] }`. O prompt, o seed e
-// o negativo vêm de `prompt_da_cena`; o checkpoint e o LoRA são conferidos por
-// `resolver_pesos_render` antes do 202. "Renderizar tudo" é batch; cena avulsa é interativa.
+// o negativo vêm de `prompt_da_cena`; o kit `imagem` (Z-Image) é conferido por
+// `garantir_kit_imagem` antes do 202. "Renderizar tudo" é batch; cena avulsa é interativa.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -11,11 +11,11 @@ import type { Express } from 'express'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import type { PrioridadeJob } from '../fila/fila_jobs'
 import { obter_projeto, type Projeto } from '../projetos/projetos'
-import { resolver_pesos_render, type DepsModelos, type PesosRender } from '../modelos/catalogo_modelos'
+import { garantir_kit_imagem, type DepsModelos } from '../modelos/catalogo_modelos'
 import { ErroOperacional } from '../nucleo/erros'
 import { enfileirar_imagem_cena, type JobEnfileirado } from './enfileirar_midia'
 import { enfileirar_video_cena } from './enfileirar_video'
-import { garantir_pesos_movimento } from '../modelos/pacotes_movimento'
+import { garantir_kit } from '../modelos/kits'
 import { exigir_ingles } from '../traducao/traduzir_prompts'
 import { pasta_cena } from '../nucleo/caminhos'
 
@@ -27,24 +27,11 @@ export interface ContextoRotasRender {
 }
 
 // Corpo opcional de render:
-//  - estilo: ausente → usa o estilo do projeto; null/'' → sem LoRA;
-//    string → aquele LoRA. Qualquer outra coisa → 400.
 //  - duracao_s: ausente → duração do projeto; inteiro 3-6 → o próprio; senão → 400.
-type OpcRender = { estilo: string | null | undefined; duracao_s: number | undefined }
+type OpcRender = { duracao_s: number | undefined }
 
 function ler_opcoes_render(body: unknown): OpcRender | { erro: string } {
   const opcoes = (body ?? {}) as Record<string, unknown>
-
-  let estilo: string | null | undefined
-  if (opcoes.estilo === undefined) {
-    estilo = undefined
-  } else if (opcoes.estilo === null || opcoes.estilo === '') {
-    estilo = null
-  } else if (typeof opcoes.estilo === 'string' && opcoes.estilo.trim()) {
-    estilo = opcoes.estilo.trim()
-  } else {
-    return { erro: 'estilo inválido: use o nome do arquivo do LoRA, "" ou null (renderizar sem LoRA).' }
-  }
 
   let duracao_s: number | undefined
   if (opcoes.duracao_s !== undefined) {
@@ -55,7 +42,7 @@ function ler_opcoes_render(body: unknown): OpcRender | { erro: string } {
     duracao_s = d
   }
 
-  return { estilo, duracao_s }
+  return { duracao_s }
 }
 
 export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): void {
@@ -65,11 +52,10 @@ export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): 
   function enfileirar_cena(
     projeto: Projeto,
     ordem: number,
-    pesos: PesosRender,
     prioridade: PrioridadeJob,
     workspace: string,
   ): JobEnfileirado[] {
-    return [enfileirar_imagem_cena(banco, executor, projeto, ordem, pesos, prioridade, workspace)]
+    return [enfileirar_imagem_cena(banco, executor, projeto, ordem, prioridade, workspace)]
   }
 
   // Render de UMA cena (spec render-comfyui): imagem + vídeo, interativo.
@@ -90,10 +76,9 @@ export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): 
       return
     }
     exigir_ingles(banco, projeto.id, ordem)
-    const estilo = opcoes.estilo === undefined ? (projeto.estilo ?? null) : opcoes.estilo
-    // Lança ErroOperacional (422) antes do 202 se o checkpoint ou o LoRA não estiverem instalados.
-    const pesos = resolver_pesos_render({ checkpoint: projeto.checkpoint, estilo }, deps_modelos)
-    res.status(202).json({ jobs: enfileirar_cena(projeto, ordem, pesos, 'interativo', resolver_workspace()) })
+    // Lança ErroOperacional (422) antes do 202 se o kit `imagem` não estiver instalado.
+    garantir_kit_imagem(deps_modelos)
+    res.status(202).json({ jobs: enfileirar_cena(projeto, ordem, 'interativo', resolver_workspace()) })
   })
 
   // "Renderizar tudo" (telas-projeto): todas as cenas, em ordem, batch.
@@ -109,12 +94,11 @@ export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): 
       return
     }
     for (let ordem = 1; ordem <= projeto.num_cenas; ordem++) exigir_ingles(banco, projeto.id, ordem)
-    const estilo = opcoes.estilo === undefined ? (projeto.estilo ?? null) : opcoes.estilo
-    const pesos = resolver_pesos_render({ checkpoint: projeto.checkpoint, estilo }, deps_modelos)
+    garantir_kit_imagem(deps_modelos)
     const workspace = resolver_workspace()
     const jobs: Array<{ id: string; referencia: string }> = []
     for (let ordem = 1; ordem <= projeto.num_cenas; ordem++) {
-      jobs.push(...enfileirar_cena(projeto, ordem, pesos, 'batch', workspace))
+      jobs.push(...enfileirar_cena(projeto, ordem, 'batch', workspace))
     }
     res.status(202).json({ jobs })
   })
@@ -134,7 +118,7 @@ export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): 
     // tarefa 1.9 · só o modo `movimento` usa o ComfyUI (Ken Burns não é bloqueado).
     if (projeto.modo_video === 'movimento') exigir_ingles(banco, projeto.id, ordem, true)
     // movimento-real-comfyui · D11 · modo `movimento` sem pesos: 422 antes do 202.
-    if (projeto.modo_video === 'movimento') await garantir_pesos_movimento(projeto.modelo_movimento, deps_modelos)
+    if (projeto.modo_video === 'movimento') await garantir_kit('video_ia', deps_modelos)
     const workspace = resolver_workspace()
     if (!existsSync(path.join(pasta_cena(workspace, projeto.alias, ordem), 'imagem.png'))) {
       throw new ErroOperacional(
@@ -157,7 +141,7 @@ export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): 
       for (let ordem = 1; ordem <= projeto.num_cenas; ordem++) exigir_ingles(banco, projeto.id, ordem, true)
     }
     // movimento-real-comfyui · D11 · modo `movimento` sem pesos: 422 antes do 202.
-    if (projeto.modo_video === 'movimento') await garantir_pesos_movimento(projeto.modelo_movimento, deps_modelos)
+    if (projeto.modo_video === 'movimento') await garantir_kit('video_ia', deps_modelos)
     const workspace = resolver_workspace()
     const jobs: Array<{ id: string; referencia: string }> = []
     for (let ordem = 1; ordem <= projeto.num_cenas; ordem++) {

@@ -23,7 +23,6 @@ function corpo_projeto_completo(extra: Record<string, unknown> = {}) {
     titulo: 'Video com voz',
     descricao: 'Descrição de teste',
     modelo: 'llama3:8b',
-    estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 5,

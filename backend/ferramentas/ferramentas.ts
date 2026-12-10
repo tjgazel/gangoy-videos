@@ -17,7 +17,7 @@ function host_de(url: string): string {
   return url.replace(/^https?:\/\//, '')
 }
 import { spawn } from 'node:child_process'
-import { verificar_saude } from '../comfyui/servico_comfyui'
+import { verificar_saude, type SaudePlacasComfyUI } from '../comfyui/servico_comfyui'
 import {
   deps_reais as deps_instalar_reais,
   instalar_comfyui,
@@ -71,6 +71,9 @@ export interface ProbesFerramentas {
   python_binario(): string | null
   // F2 · T-4 · ComfyUI: true quando responde em :8188 (padrão local).
   comfyui_saude(): Promise<boolean>
+  // kits-e-motores · 3.3 · Detecção por placa (opcional): quando presente, manda no
+  // "respondendo" (geral) e detalha na mensagem do chip quais placas estão ativas.
+  comfyui_saude_placas?(): Promise<SaudePlacasComfyUI>
   // T-2 · D-13: repo já extraído em ferramentas/comfyui/ (requirements.txt ou
   // main.py) — presença para a idempotência do "instalar", não a porta 8188.
   comfyui_repo_presente(): Promise<boolean>
@@ -220,16 +223,18 @@ export async function verificar_ferramenta(
           `ComfyUI não está instalado (repo em ferramentas/comfyui/ e/ou dependências faltando). Use o botão "Instalar" para baixar o repo e instalar as dependências (decisão D-13, ação idempotente). Após instalar, o app inicia o ComfyUI sozinho ao carregar, em ${host_de(config_padrao().url_comfyui)} (decisão D-1); em máquina sem GPU utilizável ele não inicia (decisão D-7) — nesse caso, inicie-o manualmente.`,
         )
       }
-      const respondendo = await probes.comfyui_saude()
+      const por_placa = probes.comfyui_saude_placas ? await probes.comfyui_saude_placas() : null
+      const respondendo = por_placa ? por_placa.geral === 'presente' : await probes.comfyui_saude()
+      const detalhe = por_placa ? detalhe_placas(por_placa) : ''
       // ativar-cuda-gpu · T-3.1: sub-estado separado do chip de instalação —
       // o torch ativo usa CUDA? Só quando instalado (ausente → null, sem chip).
       const torch_cuda = await probes.comfyui_torch_cuda()
       return respondendo
-        ? status('comfyui', 'ok', `ComfyUI instalado e respondendo em ${host_de(config_padrao().url_comfyui)}.`, null, torch_cuda)
+        ? status('comfyui', 'ok', `ComfyUI instalado e respondendo em ${host_de(config_padrao().url_comfyui)}.${detalhe}`, null, torch_cuda)
         : status(
             'comfyui',
             'ok',
-            'ComfyUI instalado em ferramentas/comfyui/ — pronto para iniciar sozinho no carregamento do app (decisão D-1); em máquina sem GPU utilizável ele não inicia (decisão D-7).',
+            `ComfyUI instalado em ferramentas/comfyui/ — pronto para iniciar sozinho no carregamento do app (decisão D-1); em máquina sem GPU utilizável ele não inicia (decisão D-7).${detalhe}`,
             null,
             torch_cuda,
           )
@@ -358,6 +363,18 @@ export async function instalar_ferramenta(
 // Probes reais para o servidor em dev: raiz do app = cwd do processo (mesma
 // convenção do workspace em dev). D-8: as ferramentas vivem em ferramentas/
 // dentro do projeto — sem fallback para o PATH nem para instalação do usuário.
+// kits-e-motores · 3.3 · " Ativo na placa 0; parado na placa 1." (vazio sem placas).
+function detalhe_placas(r: SaudePlacasComfyUI): string {
+  const grupo = (rotulo: string, placas: string[]): string | null =>
+    placas.length === 0 ? null : `${rotulo} ${placas.length === 1 ? 'na placa' : 'nas placas'} ${placas.join(', ')}`
+  const ativas = r.placas.filter((p) => p.status === 'presente').map((p) => p.placa)
+  const paradas = r.placas.filter((p) => p.status === 'ausente').map((p) => p.placa)
+  const partes = [grupo('ativo', ativas), grupo('parado', paradas)].filter((p): p is string => p !== null)
+  if (partes.length === 0) return ''
+  const texto = partes.join('; ')
+  return ` ${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`
+}
+
 export function probes_reais(): ProbesFerramentas {
   const raiz_ferramentas = config_padrao().dir_ferramentas
   const caminho_python = config_padrao().caminho_python

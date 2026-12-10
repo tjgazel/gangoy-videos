@@ -1,9 +1,10 @@
 // Passo Técnica do wizard "Nova série": modelo Ollama instalado, resolução, visual, Avançado
-// (estilo/LoRA e modo de vídeo), vozes e minutos por episódio. Sem Ollama, só o seletor de modelo
+// (modo de vídeo), vozes e minutos por episódio. A imagem sai sempre do Z-Image Turbo; o estilo vem do
+// texto do visual (no "personalizado", sem texto de estilo). Sem Ollama, só o seletor de modelo
 // mostra o erro com a sugestão; o resto do passo segue disponível. Controlado pelo pai.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { listar_loras, listar_modelos_ollama, type ErroApi } from '@/api'
+import { listar_modelos_ollama, type ErroApi } from '@/api'
 import { campos_do_modo, ITENS_MODO, valor_do_modo } from '@/lib/modo_video'
 import { CampoFormulario } from '@/componentes/comum/campo_formulario'
 import { EstadoTela } from '@/componentes/comum/estado_tela'
@@ -42,7 +43,6 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
   const [erro, set_erro] = useState<string | null>(null)
   const [sugestao, set_sugestao] = useState<string | undefined>(undefined)
   const [modelos, set_modelos] = useState<Modelo[]>([])
-  const [loras, set_loras] = useState<string[]>([])
   const [avancado, set_avancado] = useState(false)
   // O erro do modelo só aparece depois de o usuário sair do seletor sem escolher.
   const [modelo_tocado, set_modelo_tocado] = useState(false)
@@ -65,7 +65,6 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
   useEffect(() => {
     if (!RESOLUCOES.includes(valor.resolucao)) on_change({ ...valor, resolucao: '720p' })
     void carregar_modelos()
-    listar_loras().then(set_loras, () => set_loras([])) // sem LoRAs, resta "Sem estilo"
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -84,7 +83,6 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
     })),
     [modelos],
   )
-  const opcoes_estilo = useMemo(() => loras.map((l) => ({ valor: l, titulo: l })), [loras])
   const atualizar = (parcial: Partial<Tecnica>): void => on_change({ ...valor, ...parcial })
 
   // Mudar qualquer campo técnico em "Avançado" passa o visual a 'personalizado'.
@@ -133,6 +131,11 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
       />
 
       <CardsVisual valor={valor.visual} on_escolher={(visual) => atualizar({ visual })} />
+      {valor.visual === 'personalizado' && (
+        <p className="text-sm text-muted-foreground" data-testid="aviso-personalizado">
+          No visual personalizado, a imagem usa o Z-Image Turbo sem texto de estilo.
+        </p>
+      )}
 
       <Collapsible open={avancado} onOpenChange={set_avancado} className="rounded-md border" data-testid="painel-avancado">
         <CollapsibleTrigger asChild>
@@ -142,15 +145,6 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="grid gap-4 p-4 pt-2">
-          <CampoSelecao
-            id="campo-estilo"
-            data-testid="campo-estilo"
-            rotulo="Estilo"
-            valor={valor.estilo}
-            opcoes={opcoes_estilo}
-            opcao_vazia="Sem estilo"
-            on_change={(v) => atualizar({ estilo: v, visual: 'personalizado' })}
-          />
           <div className="grid gap-1.5">
             <CampoSelecao
               id="campo-modo-video"
@@ -161,7 +155,7 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
               on_change={escolher_modo}
             />
             <p className="text-sm text-muted-foreground">
-              Os pesos dos modelos de movimento são instalados na etapa Render ou em Sistema.
+              Os pesos dos modelos de movimento são instalados na etapa Render ou na tela Modelos.
             </p>
           </div>
         </CollapsibleContent>

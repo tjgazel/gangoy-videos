@@ -163,6 +163,14 @@ export const useProjetoAtualStore = create<ProjetoAtualState>()((set, get) => ({
   estado_voz: null,
 
   async carregar(id: string): Promise<void> {
+    // Dado opcional do carregamento: qualquer falha vira null.
+    const opcional = async <T,>(f: () => Promise<T>): Promise<T | null> => {
+      try {
+        return (await f()) ?? null
+      } catch {
+        return null
+      }
+    }
     // Trocar de projeto zera o que é opcional no carregamento (listar_episodios pode falhar e deixaria o de A).
     const trocou = get().id !== id
     set({ id })
@@ -173,13 +181,16 @@ export const useProjetoAtualStore = create<ProjetoAtualState>()((set, get) => ({
       ...(trocou ? { episodios: [], plano_aprovado: false, estado_render: null, estado_voz: null } : {}),
     })
     try {
-      const [projeto, cenas, personagens, pipeline, lista_episodios] = await Promise.all([
+      const [projeto, cenas, personagens, pipeline, lista_episodios, render, voz] = await Promise.all([
         obter_projeto(id),
         listar_cenas(id),
         listar_personagens(id),
         obter_pipeline(id),
-        // Listagem de episódios opcional: falha não derruba o carregamento do projeto.
+        // Opcionais: falha não derruba o carregamento do projeto.
         listar_episodios(id).catch(() => null),
+        // O quadro de episódios conta "imagem N/M" e "voz N/M" por estes estados.
+        opcional(() => obter_estado_render(id)),
+        opcional(() => obter_estado_voz(id)),
       ])
       if (get().id !== id) return // outro projeto foi aberto no meio do caminho
       set({
@@ -192,6 +203,8 @@ export const useProjetoAtualStore = create<ProjetoAtualState>()((set, get) => ({
       if (lista_episodios) {
         set({ episodios: lista_episodios.episodios, plano_aprovado: lista_episodios.plano_aprovado })
       }
+      if (render) set({ estado_render: render })
+      if (voz) set({ estado_voz: voz })
     } catch (e) {
       if (get().id !== id) return
       set({

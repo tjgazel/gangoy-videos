@@ -31,13 +31,11 @@ function montar(): Projeto {
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
     modelo: 'm',
-    estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 1,
     modo_voz: 'personagens',
     voz_narrador: 'pf_dora',
-    checkpoint: 'ckpt.safetensors',
   })
   banco
     .prepare('INSERT INTO cenas (id, projeto_id, ordem, descricao, texto_fala, falante, presentes, seed, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')

@@ -22,7 +22,7 @@ export function use_derivados_episodio(
   episodios: EpisodioApi[],
   voz: EstadoVoz | null,
   render: EstadoRender | null,
-  pacotes: Array<{ id: string; estado: string }>,
+  kits: Array<{ id: string; estado: string }>,
 ) {
   const todas = useProjetoAtualStore((s) => s.cenas)
   const personagens = useProjetoAtualStore((s) => s.personagens)
@@ -40,9 +40,7 @@ export function use_derivados_episodio(
   )
   const faixa = faixa_duracao_modo(projeto?.modo_video)
 
-  // Mesma regra da etapa Render: Ken Burns não precisa de pesos; em movimento, o pacote tem de estar instalado.
-  const modo = valor_do_modo(projeto?.modo_video, projeto?.modelo_movimento)
-  const pesos_video_ok = modo === 'ken_burns' || pacotes.find((p) => p.id === modo)?.estado === 'instalado'
+  const pesos_video_ok = kit_video_ok(valor_do_modo(projeto?.modo_video, projeto?.modelo_movimento), kits)
 
   const progresso = useMemo<ProgressoEpisodio>(() => {
     const base = progresso_midia(cenas, render, voz)
@@ -65,4 +63,9 @@ export function use_derivados_episodio(
     anterior_concluido: episodios.find((e) => e.numero === n - 1)?.concluido ?? false,
     seguinte_tem_cenas: (episodios.find((e) => e.numero === n + 1)?.cenas ?? 0) > 0,
   }
+}
+
+// kits-e-motores · 4.4 · Ken Burns não precisa de pesos; o movimento por IA exige o kit `video_ia` instalado.
+export function kit_video_ok(modo: string, kits: ReadonlyArray<{ id: string; estado: string }>): boolean {
+  return modo === 'ken_burns' || kits.find((k) => k.id === 'video_ia')?.estado === 'instalado'
 }

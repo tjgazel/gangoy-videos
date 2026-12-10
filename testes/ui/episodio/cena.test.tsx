@@ -1,10 +1,9 @@
-// frontend-react · 6.8 · Episódio, parte 2 (cena): CardCenaEdicao, MidiaCena, AvancadoCena, SelecaoImagem e CampoBilingue.
-// Reproduz testes/ui/card_cena_edicao.test.ts, midia_cena.test.ts, selecao_imagem.test.ts e campo_bilingue.test.ts.
+// frontend-react · 6.8 · Episódio, parte 2 (cena): CardCenaEdicao, MidiaCena, AvancadoCena e CampoBilingue.
+// Reproduz testes/ui/card_cena_edicao.test.ts, midia_cena.test.ts, campo_bilingue.test.ts.
 // Sem teste próprio: avancado_cena (coberto pelos casos do card). O caso `traduzir_campo` do
 // campo_bilingue.test.ts testa o cliente da API, que não mudou, e fica no teste do módulo `api`.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ traduzir_campo: vi.fn(), gerar_midia_cena: vi.fn() }))
@@ -15,7 +14,6 @@ import { legenda_no_tempo } from '@/componentes/episodio/legenda'
 import { CampoBilingue } from '@/componentes/comum/campo_bilingue'
 import { CardCenaEdicao, type CardCenaEdicaoProps } from '@/componentes/episodio/card_cena_edicao'
 import { MidiaCena, type MidiaCenaProps } from '@/componentes/episodio/midia_cena'
-import { SelecaoImagem, type SelecaoImagemProps } from '@/componentes/episodio/selecao_imagem'
 import { reiniciar_fila, useFilaStore, type JobFila } from '@/stores/fila'
 import { reiniciar_projeto_atual, useProjetoAtualStore } from '@/stores/projeto_atual'
 
@@ -112,74 +110,6 @@ describe('CampoBilingue', () => {
     a.unmount()
     montar_campo({ desatualizada: true, traduzindo: true })
     expect(screen.queryByTestId(`${BASE}-desatualizada`)).not.toBeInTheDocument()
-  })
-})
-
-// ---------------------------------------------------------------- SelecaoImagem
-describe('SelecaoImagem', () => {
-  const catalogo = [
-    { id: 'sdxl', nome: 'SDXL Base', tipo: 'checkpoint', arquivo: 'sdxl.safetensors', descricao: 'Modelo geral, versátil.', gatilho: '', estado: 'instalado' },
-    { id: 'realvis', nome: 'RealVisXL', tipo: 'checkpoint', arquivo: 'realvis.safetensors', descricao: 'Fotorrealismo.', gatilho: '', estado: 'instalado' },
-    { id: 'anime', nome: 'Anime', tipo: 'lora', arquivo: 'anime.safetensors', descricao: 'Traço de anime.', licenca: 'MIT', gatilho: 'anime_style', estado: 'instalado' },
-  ] as unknown as SelecaoImagemProps['catalogo']
-
-  function montar_sel(props: Partial<SelecaoImagemProps> = {}) {
-    const cb = { on_estilo: vi.fn(), on_checkpoint: vi.fn() }
-    const base: SelecaoImagemProps = {
-      estilo: null, checkpoint: 'sdxl.safetensors', loras: ['anime.safetensors', 'meu_estilo.safetensors'], catalogo, ...cb,
-    }
-    const r = render(<MemoryRouter><SelecaoImagem {...base} {...props} /></MemoryRouter>)
-    return { ...r, ...cb, rerender_com: (p: Partial<SelecaoImagemProps>) => r.rerender(<MemoryRouter><SelecaoImagem {...base} {...p} /></MemoryRouter>) }
-  }
-  const texto = (id: string) => screen.getByTestId(id).textContent ?? ''
-
-  it('Descrição muda com a escolha', () => {
-    const { rerender_com } = montar_sel()
-    expect(texto('select-checkpoint')).toContain('Modelo geral, versátil.')
-    rerender_com({ checkpoint: 'realvis.safetensors' })
-    expect(texto('select-checkpoint')).toContain('Fotorrealismo.')
-    expect(texto('select-checkpoint')).not.toContain('Modelo geral')
-  })
-
-  it('emite on_checkpoint ao trocar', async () => {
-    const user = userEvent.setup()
-    const { on_checkpoint } = montar_sel()
-    await user.click(screen.getByRole('combobox', { name: 'Checkpoint' }))
-    await user.click(await screen.findByRole('option', { name: 'RealVisXL' }))
-    expect(on_checkpoint).toHaveBeenCalledWith('realvis.safetensors')
-  })
-
-  it('Sem estilo', () => {
-    montar_sel()
-    expect(texto('select-estilo')).toContain('Sem estilo: a imagem usa só o checkpoint.')
-  })
-
-  it('LoRA do usuário', () => {
-    montar_sel({ estilo: 'meu_estilo.safetensors' })
-    expect(texto('select-estilo')).toContain('LoRA adicionada por você, sem descrição.')
-  })
-
-  it('LoRA do catálogo mostra descrição, licença e gatilho', () => {
-    montar_sel({ estilo: 'anime.safetensors' })
-    expect(texto('select-estilo')).toContain('Traço de anime.')
-    expect(texto('select-estilo')).toContain('Licença: MIT · Palavra-gatilho: anime_style')
-  })
-
-  it('estilo do catálogo aparece pelo nome; LoRA do usuário, pelo arquivo; escolher "Sem estilo" emite null', async () => {
-    const user = userEvent.setup()
-    const { on_estilo } = montar_sel({ estilo: 'anime.safetensors' })
-    await user.click(screen.getByRole('combobox', { name: 'Estilo' }))
-    expect(await screen.findByRole('option', { name: 'Anime' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'meu_estilo.safetensors' })).toBeInTheDocument()
-    await user.click(screen.getByRole('option', { name: 'Sem estilo' }))
-    expect(on_estilo).toHaveBeenCalledWith(null)
-  })
-
-  it('sem checkpoint instalado mostra o aviso com o link', () => {
-    montar_sel({ catalogo: [], checkpoint: null })
-    expect(screen.getByTestId('aviso-sem-checkpoint')).toBeInTheDocument()
-    expect(screen.getByTestId('link-modelos')).toHaveAttribute('href', '/sistema')
-    expect(screen.getByRole('combobox', { name: 'Checkpoint' })).toBeDisabled()
   })
 })
 

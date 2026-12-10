@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { CATALOGO_IMAGEM_FAKE, instalar_kit_imagem } from '../../apoio/kit_imagem_fake'
 import { obter_projeto } from '../../../backend/projetos/projetos'
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import type { FonteRecursos } from '../../../backend/sistema/perfil_recursos'
@@ -17,10 +18,8 @@ const fonte_sem_gpu: FonteRecursos = {
   informar_driver: () => null,
 }
 const TAMANHO = 64
-const modelo: ModeloCatalogo = {
-  id: 'ckpt_teste', nome: 'Checkpoint de teste', tipo: 'checkpoint', arquivo: 'ckpt_teste.safetensors',
-  url: 'http://127.0.0.1:1/x', tamanho_bytes: TAMANHO, sha256: 'x',
-}
+// kits-e-motores · 4.5 · `modelo` = Z-Image do kit `imagem` falso (os 3 arquivos são instalados).
+const modelo: ModeloCatalogo = CATALOGO_IMAGEM_FAKE[0]
 
 let dir: string
 let raiz: string
@@ -35,15 +34,13 @@ const contar_jobs = (): number =>
   (inst.banco.prepare("SELECT COUNT(*) AS n FROM jobs WHERE nome = 'render_imagem'").get() as { n: number }).n
 
 async function preparar(): Promise<void> {
-  const pasta = pasta_modelo(modelo, raiz)
-  mkdirSync(pasta, { recursive: true })
-  writeFileSync(path.join(pasta, modelo.arquivo), Buffer.alloc(TAMANHO, 1))
+  instalar_kit_imagem(raiz)
   inst = criar_servidor({
     caminho_banco: path.join(dir, 'gangoy.sqlite'),
     porta: 0,
     fonte_recursos: fonte_sem_gpu,
     url_comfyui: 'http://127.0.0.1:1',
-    deps_modelos: { raiz, catalogo: [modelo] },
+    deps_modelos: { raiz, catalogo: CATALOGO_IMAGEM_FAKE },
     deps_video: {
       ffmpeg_binario: () => 'ffmpeg-falso',
       executar_ffmpeg: async (args) => { writeFileSync(args[args.length - 1], 'mp4-falso') },

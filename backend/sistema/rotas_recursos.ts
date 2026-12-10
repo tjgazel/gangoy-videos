@@ -6,7 +6,19 @@ import type { Express } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
 import { definir_config, obter_config } from '../nucleo/banco'
 import type { Config } from '../nucleo/config'
-import { gpu_comfyui_configurada, normalizar_gpu_comfyui, normalizar_gpu_voz } from '../fila/agendador_gpu'
+import { gpus_comfyui_efetivas, normalizar_gpu_voz, porta_da_placa, validar_gpus_comfyui } from '../fila/agendador_gpu'
+import { medias_por_placa } from '../fila/tempo_estimado'
+import {
+  encerrar_porta_comfyui,
+  estado_instancias,
+  type Encerrador,
+  type EstadoInstancia,
+} from '../comfyui/processo_comfyui'
+import {
+  ligar_placas_comfyui,
+  porta_comfyui_da_placa,
+  type ProbesAutoLigarComfyUI,
+} from '../comfyui/servico_comfyui'
 import { ErroOperacional } from '../nucleo/erros'
 import {
   fonte_sistema,
@@ -16,7 +28,6 @@ import {
   type Ram,
 } from './perfil_recursos'
 import { sugerir, type SugestaoRecursos } from './matriz_sugestoes'
-import { RESOLUCOES_LTX, resolucao_ltx } from '../comfyui/workflow_movimento'
 
 export interface GpuRecursos {
   nome: string
@@ -47,14 +58,35 @@ export function dados_recursos(fonte: FonteRecursos = fonte_sistema): RecursosAp
   }
 }
 
-// movimento-real-comfyui · D13 · Chave da GPU do ComfyUI na tabela `config`.
-export const CHAVE_GPU_COMFYUI = 'gpu_comfyui'
+// kits-e-motores · 3.1 (D6) · Chave das placas do ComfyUI na tabela `config` (JSON, ex.: ["0","1"]).
+export const CHAVE_GPUS_COMFYUI = 'gpus_comfyui'
 // vozes-gratis · 4.4 · Chave da GPU da voz: vazia ou "auto" = automática; "0", "1"… = essa GPU.
 export const CHAVE_GPU_VOZ = 'gpu_voz'
+
+// kits-e-motores · 3.7 · Linha de `GET /api/recursos/placas` (dado da tela Sistema).
+export interface PlacaRecursos {
+  indice: string
+  nome: string
+  vram_total_gb: number
+  // O ComfyUI roda nela (está na lista efetiva).
+  comfyui: boolean
+  // 8188 + índice da placa (3.8); null fora da lista.
+  porta: number | null
+  estado: EstadoInstancia
+  // Média própria dos últimos jobs concluídos naquela placa (ms); null sem histórico nela.
+  tempo_medio_ms: { render_imagem: number | null; render_movimento: number | null }
+}
 
 export interface OpcoesRecursos {
   banco: DatabaseSync
   config: Pick<Config, 'gpu_comfyui' | 'gpu_comfyui_fixa'>
+  // kits-e-motores · 3.8 (D6) · Instâncias do ComfyUI mexidas pelo PUT das placas (reais no boot,
+  // falsas nos testes). Sem isso, o PUT só grava a lista.
+  comfyui?: {
+    probes: () => ProbesAutoLigarComfyUI
+    encerrador?: Encerrador
+    tempo_limite_ms?: number
+  }
 }
 
 export function registrar_rotas_recursos(
@@ -62,45 +94,84 @@ export function registrar_rotas_recursos(
   fonte: FonteRecursos = fonte_sistema,
   opcoes?: OpcoesRecursos,
 ): void {
-  // GPU efetiva (env > config > "0"); índice que não existe nesta máquina cai para "0".
-  const gpu_efetiva = (total_gpus: number): string => {
-    if (!opcoes) return '0'
-    const salva = obter_config(opcoes.banco, CHAVE_GPU_COMFYUI)
-    return normalizar_gpu_comfyui(gpu_comfyui_configurada(opcoes.config, salva), total_gpus)
-  }
+  // Placas efetivas (env > config válida > padrão por VRAM), ver `gpus_comfyui_efetivas`.
+  const placas_efetivas = (gpus: RecursosApi['gpus']): string[] =>
+    opcoes ? gpus_comfyui_efetivas(opcoes.config, obter_config(opcoes.banco, CHAVE_GPUS_COMFYUI), gpus) : ['0']
 
   app.get('/api/recursos', (_req, res) => {
     const recursos = dados_recursos(fonte)
     res.json({
       recursos,
-      gpu_comfyui: gpu_efetiva(recursos.gpus.length),
-      gpu_comfyui_fixa: opcoes?.config.gpu_comfyui_fixa ?? false,
+      gpus_comfyui: placas_efetivas(recursos.gpus),
+      gpus_comfyui_fixa: opcoes?.config.gpu_comfyui_fixa ?? false,
       gpu_voz: opcoes ? normalizar_gpu_voz(obter_config(opcoes.banco, CHAVE_GPU_VOZ), recursos.gpus.length) : 'auto',
     })
   })
 
   if (!opcoes) return
   const { banco, config } = opcoes
-  app.put('/api/recursos/gpu-comfyui', (req, res) => {
+  // kits-e-motores · 3.1 (D6) · Corpo `{ gpus: string[] }`: índices existentes, sem repetição, ao menos um.
+  // 3.8 (D6): sobe ou encerra só a instância da placa que entrou ou saiu da lista. Encerrar vale só
+  // para a instância que o app lançou (PID registrado); a de fora fica. O encerramento é aguardado;
+  // a subida segue em segundo plano (estado `iniciando` → `ativo`/`erro`, visto em GET /placas).
+  app.put('/api/recursos/gpus-comfyui', async (req, res) => {
     if (config.gpu_comfyui_fixa) {
       throw new ErroOperacional(
-        'A GPU do ComfyUI está fixada pela variável GANGOY_GPU_COMFYUI.',
-        'Remova a variável de ambiente para escolher a GPU pela tela.',
+        'A placa do ComfyUI está fixada pela variável GANGOY_GPU_COMFYUI.',
+        'Remova a variável de ambiente para escolher as placas pela tela.',
         409,
       )
     }
     const total = dados_recursos(fonte).gpus.length
-    const bruto = (req.body as { gpu?: unknown } | undefined)?.gpu
-    const gpu = typeof bruto === 'number' ? String(bruto) : bruto
-    if (typeof gpu !== 'string' || !/^\d+$/.test(gpu) || Number(gpu) >= total) {
+    const gpus = validar_gpus_comfyui((req.body as { gpus?: unknown } | undefined)?.gpus, total)
+    if (!gpus) {
       throw new ErroOperacional(
-        'Essa GPU não existe nesta máquina.',
-        total > 0 ? `Escolha uma GPU de 0 a ${total - 1}.` : 'Nenhuma GPU foi detectada nesta máquina.',
+        'Essa lista de placas não vale nesta máquina.',
+        total > 0
+          ? `Escolha ao menos uma placa, sem repetir, entre 0 e ${total - 1}.`
+          : 'Nenhuma GPU foi detectada nesta máquina.',
         400,
       )
     }
-    definir_config(banco, CHAVE_GPU_COMFYUI, String(Number(gpu)))
-    res.json({ gpu_comfyui: String(Number(gpu)), gpu_comfyui_fixa: false })
+    const antes = placas_efetivas(dados_recursos(fonte).gpus)
+    definir_config(banco, CHAVE_GPUS_COMFYUI, JSON.stringify(gpus))
+    if (opcoes.comfyui) {
+      const { probes, encerrador, tempo_limite_ms } = opcoes.comfyui
+      for (const placa of antes.filter((p) => !gpus.includes(p))) {
+        await encerrar_porta_comfyui(porta_comfyui_da_placa(placa), encerrador)
+      }
+      const novas = gpus.filter((p) => !antes.includes(p))
+      if (novas.length > 0) {
+        void ligar_placas_comfyui(novas, probes(), { tempo_limite_ms }).catch((e: unknown) => {
+          console.error(`[api] Falha ao subir o ComfyUI das placas ${novas.join(', ')}: ${e instanceof Error ? e.message : String(e)}`)
+        })
+      }
+    }
+    res.json({ gpus_comfyui: gpus, gpus_comfyui_fixa: false })
+  })
+
+  // kits-e-motores · 3.7 · Uma linha por GPU do perfil: placa, porta, estado da instância e médias.
+  // A média é só da própria placa (sem o fallback de outras placas usado na escolha da placa).
+  app.get('/api/recursos/placas', (_req, res) => {
+    const gpus = dados_recursos(fonte).gpus
+    const lista = placas_efetivas(gpus)
+    const estados = new Map(estado_instancias().map((e) => [e.porta, e.estado] as const))
+    const nomes = ['render_imagem', 'render_movimento'] as const
+    const placas: PlacaRecursos[] = gpus.map((gpu, i) => {
+      const indice = String(i)
+      const porta = porta_da_placa(indice, lista)
+      const medias = medias_por_placa(banco, nomes, [indice])[indice]
+      return {
+        indice,
+        nome: gpu.nome,
+        vram_total_gb: gpu.vram_total_gb,
+        comfyui: porta !== null,
+        porta,
+        estado: porta === null ? 'parado' : (estados.get(porta) ?? 'parado'),
+        tempo_medio_ms: { render_imagem: medias.render_imagem ?? null, render_movimento: medias.render_movimento ?? null },
+      }
+    })
+    res.json({ placas })
   })
 
   // vozes-gratis · 4.4 · GPU da voz: "auto" ou um índice que existe nesta máquina.
@@ -122,25 +193,5 @@ export function registrar_rotas_recursos(
     }
     definir_config(banco, CHAVE_GPU_VOZ, String(Number(gpu)))
     res.json({ gpu_voz: String(Number(gpu)) })
-  })
-
-  // movimento-real-comfyui · Resolução do LTX (chave `movimento_ltx_resolucao` na tabela `config`).
-  const CHAVE_RESOLUCAO_LTX = 'movimento_ltx_resolucao'
-  const opcoes_ltx = [...RESOLUCOES_LTX]
-  app.get('/api/recursos/resolucao-ltx', (_req, res) => {
-    const { largura, altura } = resolucao_ltx(obter_config(banco, CHAVE_RESOLUCAO_LTX))
-    res.json({ resolucao_ltx: `${largura}x${altura}`, opcoes: opcoes_ltx })
-  })
-  app.put('/api/recursos/resolucao-ltx', (req, res) => {
-    const bruto = (req.body as { resolucao_ltx?: unknown } | undefined)?.resolucao_ltx
-    if (typeof bruto !== 'string' || !(RESOLUCOES_LTX as readonly string[]).includes(bruto)) {
-      throw new ErroOperacional(
-        'Essa resolução não é suportada pelo LTX.',
-        'Escolha 832x480, 960x544 ou 1216x704.',
-        400,
-      )
-    }
-    definir_config(banco, CHAVE_RESOLUCAO_LTX, bruto)
-    res.json({ resolucao_ltx: bruto, opcoes: opcoes_ltx })
   })
 }

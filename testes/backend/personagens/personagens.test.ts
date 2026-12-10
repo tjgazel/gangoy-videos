@@ -98,12 +98,11 @@ describe('F1 T-3 — personagens (C-2)', () => {
   })
 })
 
-describe('F1 T-3 — GET /api/modelos', () => {
-  it('GET /api/modelos: 200 com array (vazio se Ollama não responde)', async () => {
+// kits-e-motores · Os modelos do Ollama saem só de GET /api/ollama/modelos.
+describe('GET /api/modelos removida', () => {
+  it('responde 404', async () => {
     const res = await fetch(`${base}/api/modelos`)
-    expect(res.status).toBe(200)
-    const corpo = (await res.json()) as { modelos: Array<{ nome: string }> }
-    expect(Array.isArray(corpo.modelos)).toBe(true)
+    expect(res.status).toBe(404)
   })
 })
 

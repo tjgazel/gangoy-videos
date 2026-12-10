@@ -628,6 +628,49 @@ describe('baixar_real: opções', () => {
       await rm(pasta, { recursive: true, force: true })
     }
   })
+
+  // kits-e-motores · 5.1: o fetch (undici) do Node 26 baixava ~1 MB/s no Windows; o https nativo, ~40 MB/s.
+  async function com_servidor(trata: (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, porta: number) => void, corpo: (base: string, pasta: string) => Promise<void>) {
+    const http = await import('node:http')
+    let porta = 0
+    const servidor = http.createServer((req, res) => trata(req, res, porta))
+    await new Promise<void>((r) => servidor.listen(0, '127.0.0.1', r))
+    porta = (servidor.address() as { port: number }).port
+    const pasta = await mkdtemp(path.join(os.tmpdir(), 'baixar-'))
+    try {
+      await corpo(`http://127.0.0.1:${porta}`, pasta)
+    } finally {
+      servidor.closeAllConnections()
+      servidor.close()
+      await rm(pasta, { recursive: true, force: true })
+    }
+  }
+
+  it('segue redirecionamento e informa o progresso com o total', async () => {
+    const dados = Buffer.alloc(300_000, 7)
+    await com_servidor((req, res, porta) => {
+      if (req.url === '/a') { res.writeHead(302, { location: `http://127.0.0.1:${porta}/b` }); res.end(); return }
+      res.writeHead(200, { 'content-length': String(dados.length) }); res.end(dados)
+    }, async (base, pasta) => {
+      const destino = path.join(pasta, 'a.bin')
+      const vistos: Array<[number, number | undefined]> = []
+      await deps_reais().baixar(`${base}/a`, destino, (b, t) => vistos.push([b, t]))
+      expect((await readFile(destino)).length).toBe(dados.length)
+      expect(vistos.at(-1)).toEqual([dados.length, dados.length])
+    })
+  })
+
+  it('HTTP de erro vira mensagem em pt-BR e não deixa o download pela metade', async () => {
+    await com_servidor((_req, res) => { res.writeHead(404); res.end('não') }, async (base, pasta) => {
+      await expect(deps_reais().baixar(`${base}/x`, path.join(pasta, 'x.bin'))).rejects.toThrow(/HTTP 404.*Verifique a rede/)
+    })
+  })
+
+  it('estoura o timeout quando o servidor para de mandar dados', async () => {
+    await com_servidor((_req, res) => { res.writeHead(200, { 'content-length': '10' }); res.write('ab') }, async (base, pasta) => {
+      await expect(deps_reais().baixar(`${base}/t`, path.join(pasta, 't.bin'), undefined, { timeout_ms: 300 })).rejects.toThrow()
+    })
+  })
 })
 
 // permissoes-ferramentas · 6.2 (D10): atualizar o ComfyUI preserva os dados do usuário.

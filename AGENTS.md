@@ -27,6 +27,10 @@ Funcionalidade nova ou grande (lógica nova em mais de 1 arquivo, ou mais de 3 t
 - As regras específicas deste projeto (tamanho de tarefa, teste primeiro, resumo por tarefa) estão em `openspec/config.yaml` e já entram nos artefatos e no `apply`.
 - Ao receber "continuar" ou uma ordem de executar, aja na mesma resposta (chame a ferramenta). Nunca encerre o turno só descrevendo o que vai fazer.
 
+## Testes visuais (obrigatório)
+- **Toda verificação na tela usa o Chrome** (Claude in Chrome, a extensão no Chrome do usuário). Não troque por outro navegador nem dê a verificação visual por feita só pela API ou pelos testes automatizados.
+- Se o Chrome não estiver disponível, pare e avise o usuário em vez de usar outro caminho.
+
 ## Mapa do código (Graphify)
 Só vale se existir `graphify-out/graph.json` no projeto (grafo local, sem custo de LLM).
 - Estrutura (onde fica X, quem chama Y, impacto de mudar Z): `graphify query "<pergunta>" --budget 1500`, `graphify path "A" "B"`, `graphify explain "X"`, `graphify affected "X"`. Nomes exatos, rotas e configuração: `grep`.

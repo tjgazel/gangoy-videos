@@ -8,9 +8,11 @@ import path from 'node:path'
 import { config_padrao } from '../nucleo/config'
 import { deps_reais, type DepsInstalarFerramentas } from '../ferramentas/instalar_ferramentas'
 import { ErroOperacional } from '../nucleo/erros'
+// Import circular com `kits.ts`: KITS só é lido dentro de `garantir_kit_imagem`.
+import { KITS } from './kits'
 
-export type TipoModelo = 'checkpoint' | 'diffusion_model' | 'text_encoder' | 'vae' | 'lora'
-export type PacoteMovimento = 'ltx' | 'wan'
+// kits-e-motores · D2: `mmaudio` = pesos do nó ComfyUI-MMAudio (pasta exigida pelo nó).
+export type TipoModelo = 'checkpoint' | 'diffusion_model' | 'text_encoder' | 'vae' | 'lora' | 'mmaudio'
 
 // Pasta (dentro de `models/` do ComfyUI) de cada tipo.
 const PASTA_POR_TIPO: Record<TipoModelo, string> = {
@@ -19,14 +21,13 @@ const PASTA_POR_TIPO: Record<TipoModelo, string> = {
   text_encoder: 'text_encoders',
   vae: 'vae',
   lora: 'loras',
+  mmaudio: 'mmaudio',
 }
 
 export interface ModeloCatalogo {
   id: string
   nome: string
   tipo: TipoModelo
-  // movimento-real-comfyui · D11: pacote de pesos de movimento a que o arquivo pertence.
-  pacote?: PacoteMovimento
   arquivo: string
   url: string
   tamanho_bytes: number
@@ -47,200 +48,206 @@ export interface OpcoesCatalogo {
   catalogo?: readonly ModeloCatalogo[]
 }
 
-// Conferido com `curl -sI` (x-linked-size e x-linked-etag) em 2026-11-20.
+// kits-e-motores · D2 · Só os arquivos dos 4 kits. Tamanho e sha256 da API do Hugging Face
+// (tree e HEAD com x-linked-size/x-linked-etag) em 2026-12-10; batem com os arquivos locais.
 export const CATALOGO: readonly ModeloCatalogo[] = [
+  // Kit imagem · Comfy-Org/Z-Image-Turbo (apache-2.0).
   {
-    id: 'sdxl_base_1_0',
-    nome: 'Stable Diffusion XL Base 1.0',
-    tipo: 'checkpoint',
-    arquivo: 'sd_xl_base_1.0.safetensors',
-    url: 'https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors',
-    tamanho_bytes: 6938078334,
-    sha256: '31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b',
-    descricao: 'Modelo base, versátil e bom ponto de partida, com menos detalhe em rostos e mãos que os ajustados.',
-    licenca: 'openrail++',
-    gatilho: null,
-  },
-  // movimento-real-comfyui · D11 · Pesos de movimento (HEAD do Hugging Face em 2026-11-20).
-  {
-    id: 'ltx_distilled_0_9_6',
-    nome: 'LTX-Video 2B 0.9.6 distilled',
-    tipo: 'checkpoint',
-    pacote: 'ltx',
-    arquivo: 'ltxv-2b-0.9.6-distilled-04-25.safetensors',
-    url: 'https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltxv-2b-0.9.6-distilled-04-25.safetensors',
-    tamanho_bytes: 6340744028,
-    sha256: '94891bd4bd08de30d484befbfc54fdcffe6d1596a131baad700b9baa5e1de86b',
-    descricao: 'Gera o vídeo curto de cada cena a partir da imagem, rápido e leve.',
-    licenca: 'ltxv-open-weights (licença própria da Lightricks)',
-    gatilho: null,
-  },
-  {
-    id: 'ltx_t5xxl_fp8',
-    nome: 'T5-XXL fp8 (codificador de texto do LTX)',
-    tipo: 'text_encoder',
-    pacote: 'ltx',
-    arquivo: 't5xxl_fp8_e4m3fn_scaled.safetensors',
-    url: 'https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn_scaled.safetensors',
-    tamanho_bytes: 5157348688,
-    sha256: 'a498f0485dc9536735258018417c3fd7758dc3bccc0a645feaa472b34955557a',
-    descricao: 'Lê o texto do pedido e o entrega ao LTX-Video.',
-    licenca: 'apache-2.0',
-    gatilho: null,
-  },
-  {
-    id: 'wan_ti2v_5b',
-    nome: 'Wan 2.2 TI2V 5B (fp16)',
+    id: 'z_image_turbo_bf16',
+    nome: 'Z-Image Turbo bf16',
     tipo: 'diffusion_model',
-    pacote: 'wan',
-    arquivo: 'wan2.2_ti2v_5B_fp16.safetensors',
-    url: 'https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors',
-    tamanho_bytes: 9999658848,
-    sha256: '456f901338bd9eadbded3828b819109a9b68e8a525ca5cf8d0049a69fcfeca1e',
-    descricao: 'Gera o vídeo de cada cena a partir da imagem, com movimento mais natural.',
+    arquivo: 'z_image_turbo_bf16.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors',
+    tamanho_bytes: 12309866400,
+    sha256: '2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6',
+    descricao: 'Gera a imagem de cada cena a partir do texto, em 8 passos.',
     licenca: 'apache-2.0',
     gatilho: null,
   },
   {
-    id: 'wan_vae',
-    nome: 'Wan 2.2 VAE',
+    id: 'qwen_3_4b',
+    nome: 'Qwen3 4B (codificador de texto do Z-Image)',
+    tipo: 'text_encoder',
+    arquivo: 'qwen_3_4b.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors',
+    tamanho_bytes: 8044982048,
+    sha256: '6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a',
+    descricao: 'Transforma o texto da cena no condicionamento lido pelo Z-Image.',
+    licenca: 'apache-2.0',
+    gatilho: null,
+  },
+  {
+    id: 'z_image_ae',
+    nome: 'VAE do Z-Image (ae)',
     tipo: 'vae',
-    pacote: 'wan',
-    arquivo: 'wan2.2_vae.safetensors',
-    url: 'https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/vae/wan2.2_vae.safetensors',
-    tamanho_bytes: 1409400960,
-    sha256: 'e40321bd36b9709991dae2530eb4ac303dd168276980d3e9bc4b6e2b75fed156',
-    descricao: 'Converte o resultado do Wan em imagens de vídeo.',
+    arquivo: 'ae.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors',
+    tamanho_bytes: 335304388,
+    sha256: 'afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38',
+    descricao: 'Decodifica o latente do Z-Image na imagem final.',
+    licenca: 'apache-2.0',
+    gatilho: null,
+  },
+  // Kit video_ia · Comfy-Org/Wan-2.2 e Comfy-Org/Wan-2.1 (apache-2.0).
+  {
+    id: 'wan22_i2v_high_noise_14b_fp8',
+    nome: 'Wan 2.2 I2V 14B fp8 (ruído alto)',
+    tipo: 'diffusion_model',
+    arquivo: 'wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors',
+    tamanho_bytes: 14294742832,
+    sha256: '6122e79d55e0f235698d11d657f3b196c5273c830da00b2b013c5a048d5e6a42',
+    descricao: 'Primeiro estágio do vídeo a partir da imagem: define o movimento geral.',
     licenca: 'apache-2.0',
     gatilho: null,
   },
   {
-    id: 'wan_umt5_xxl_fp8',
+    id: 'wan22_i2v_low_noise_14b_fp8',
+    nome: 'Wan 2.2 I2V 14B fp8 (ruído baixo)',
+    tipo: 'diffusion_model',
+    arquivo: 'wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors',
+    tamanho_bytes: 14294742832,
+    sha256: '5471a457b6ac404202a5fbe6c11595a3d5641fc766b00f38763f72303fffc21e',
+    descricao: 'Segundo estágio do vídeo: refina os detalhes de cada quadro.',
+    licenca: 'apache-2.0',
+    gatilho: null,
+  },
+  {
+    id: 'wan22_lightx2v_4steps_high_noise',
+    nome: 'LoRA lightx2v 4 passos (ruído alto)',
+    tipo: 'lora',
+    arquivo: 'wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors',
+    tamanho_bytes: 1226977424,
+    sha256: 'd176c808d6fc461999b68e321efcb7501b20b8c3797523ed0df14f7d1deff11e',
+    descricao: 'Acelera o estágio de ruído alto do Wan para 4 passos.',
+    licenca: 'apache-2.0',
+    gatilho: null,
+  },
+  {
+    id: 'wan22_lightx2v_4steps_low_noise',
+    nome: 'LoRA lightx2v 4 passos (ruído baixo)',
+    tipo: 'lora',
+    arquivo: 'wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors',
+    tamanho_bytes: 1226977424,
+    sha256: '024f21de095bc8fad9809ded3e9e49a2e170dcf27075da8145ba7d60d8aab7f9',
+    descricao: 'Acelera o estágio de ruído baixo do Wan para 4 passos.',
+    licenca: 'apache-2.0',
+    gatilho: null,
+  },
+  {
+    id: 'wan21_vae',
+    nome: 'VAE do Wan 2.1',
+    tipo: 'vae',
+    arquivo: 'wan_2.1_vae.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/vae/wan_2.1_vae.safetensors',
+    tamanho_bytes: 253815318,
+    sha256: '2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b',
+    descricao: 'Codifica a imagem inicial e decodifica os quadros do vídeo do Wan 14B.',
+    licenca: 'apache-2.0',
+    gatilho: null,
+  },
+  {
+    id: 'umt5_xxl_fp8',
     nome: 'UMT5-XXL fp8 (codificador de texto do Wan)',
     tipo: 'text_encoder',
-    pacote: 'wan',
     arquivo: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
     url: 'https://huggingface.co/Comfy-Org/Wan-2.1/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors',
     tamanho_bytes: 6735906897,
     sha256: 'c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68',
-    descricao: 'Lê o texto do pedido e o entrega ao Wan.',
+    descricao: 'Transforma o texto de movimento da cena no condicionamento do Wan.',
     licenca: 'apache-2.0',
     gatilho: null,
   },
-  // Estilos de imagem (checkpoints e LoRAs para SDXL).
+  // Kit base · Comfy-Org/ACE-Step-1.5 (apache-2.0) e Kijai/MMAudio_safetensors (mit).
   {
-    id: 'realvisxl_v5',
-    nome: 'RealVisXL V5',
+    id: 'ace_step_15_turbo_aio',
+    nome: 'ACE-Step 1.5 turbo (tudo em um)',
     tipo: 'checkpoint',
-    arquivo: 'RealVisXL_V5.0_fp16.safetensors',
-    url: 'https://huggingface.co/SG161222/RealVisXL_V5.0/resolve/main/RealVisXL_V5.0_fp16.safetensors',
-    tamanho_bytes: 6938065488,
-    sha256: '6a35a7855770ae9820a3c931d4964c3817b6d9e3c6f9c4dabb5b3a94e5643b80',
-    descricao: 'Realista: pessoas e lugares com aparência de foto.',
-    licenca: 'openrail++',
+    arquivo: 'ace_step_1.5_turbo_aio.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/ACE-Step-1.5/resolve/main/checkpoints/ace_step_1.5_turbo_aio.safetensors',
+    tamanho_bytes: 10025478736,
+    sha256: '67b0f43aa5c51c840bd0228e6a935d8ff416ec87e5df2fc0637da17a561252bc',
+    descricao: 'Gera a trilha musical do vídeo a partir do texto.',
+    licenca: 'apache-2.0',
     gatilho: null,
   },
   {
-    id: 'juggernaut_xl_v9',
-    nome: 'Juggernaut XL v9',
-    tipo: 'checkpoint',
-    arquivo: 'Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors',
-    url: 'https://huggingface.co/RunDiffusion/Juggernaut-XL-v9/resolve/main/Juggernaut-XL_v9_RunDiffusionPhoto_v2.safetensors',
-    tamanho_bytes: 7105348188,
-    sha256: 'c9e3e68f89b8e38689e1097d4be4573cf308de4e3fd044c64ca697bdb4aa8bca',
-    descricao: 'Fotográfico e cinematográfico, com luz dramática.',
-    licenca: 'creativeml-openrail-m',
+    id: 'mmaudio_clip_dfn5b_fp16',
+    nome: 'CLIP DFN5B ViT-H/14 384 fp16 (MMAudio)',
+    tipo: 'mmaudio',
+    arquivo: 'apple_DFN5B-CLIP-ViT-H-14-384_fp16.safetensors',
+    url: 'https://huggingface.co/Kijai/MMAudio_safetensors/resolve/main/apple_DFN5B-CLIP-ViT-H-14-384_fp16.safetensors',
+    tamanho_bytes: 1973509450,
+    sha256: 'd8ad903a79adc2b29bacfeedabfa3d78b03d36d3b4dcb885c0649fe8c5d763cb',
+    descricao: 'Lê o conteúdo visual dos quadros para o MMAudio gerar o som da cena.',
+    licenca: 'mit',
     gatilho: null,
   },
   {
-    id: 'animagine_xl_4',
-    nome: 'Animagine XL 4.0',
-    tipo: 'checkpoint',
-    arquivo: 'animagine-xl-4.0-opt.safetensors',
-    url: 'https://huggingface.co/cagliostrolab/animagine-xl-4.0/resolve/main/animagine-xl-4.0-opt.safetensors',
-    tamanho_bytes: 6938350040,
-    sha256: '6327eca98bfb6538dd7a4edce22484a1bbc57a8cff6b11d075d40da1afb847ac',
-    descricao: 'Anime; funciona melhor com prompts curtos em tags.',
-    licenca: 'openrail++',
+    id: 'mmaudio_large_44k_v2_fp16',
+    nome: 'MMAudio large 44k v2 fp16',
+    tipo: 'mmaudio',
+    arquivo: 'mmaudio_large_44k_v2_fp16.safetensors',
+    url: 'https://huggingface.co/Kijai/MMAudio_safetensors/resolve/main/mmaudio_large_44k_v2_fp16.safetensors',
+    tamanho_bytes: 2061198424,
+    sha256: 'a61378951ba4e8bfde2e977c0ad8211a7e02e1e92fd6a5b1c258a6464c1d102f',
+    descricao: 'Gera os efeitos sonoros sincronizados com o vídeo da cena.',
+    licenca: 'mit',
     gatilho: null,
   },
   {
-    id: 'lora_render_3d',
-    nome: 'Render 3D',
-    tipo: 'lora',
-    arquivo: '3d_render_style_xl.safetensors',
-    url: 'https://huggingface.co/goofyai/3d_render_style_xl/resolve/main/3d_render_style_xl.safetensors',
-    tamanho_bytes: 85450700,
-    sha256: '393de3e04d956b13ac1a41c3a932e196330ad03d7a70abc2a174d911376ec397',
-    descricao: 'Personagens e cenários com aparência de animação 3D.',
+    id: 'mmaudio_synchformer_fp16',
+    nome: 'Synchformer fp16 (MMAudio)',
+    tipo: 'mmaudio',
+    arquivo: 'mmaudio_synchformer_fp16.safetensors',
+    url: 'https://huggingface.co/Kijai/MMAudio_safetensors/resolve/main/mmaudio_synchformer_fp16.safetensors',
+    tamanho_bytes: 474981098,
+    sha256: 'b8d05128c76da6ee88720a89d25a5f86c603589883d02b53f563c3c66afe3581',
+    descricao: 'Extrai o ritmo do movimento para alinhar o som aos quadros.',
+    licenca: 'mit',
+    gatilho: null,
+  },
+  {
+    id: 'mmaudio_vae_44k_fp16',
+    nome: 'VAE de áudio 44k fp16 (MMAudio)',
+    tipo: 'mmaudio',
+    arquivo: 'mmaudio_vae_44k_fp16.safetensors',
+    url: 'https://huggingface.co/Kijai/MMAudio_safetensors/resolve/main/mmaudio_vae_44k_fp16.safetensors',
+    tamanho_bytes: 610966060,
+    sha256: '2598189f081bd10c86975106e5b6e2490168667429a75b52d77671283f245649',
+    descricao: 'Decodifica o latente do MMAudio no áudio de 44 kHz.',
+    licenca: 'mit',
+    gatilho: null,
+  },
+  // Kit upscale · Comfy-Org/SeedVR2 (apache-2.0).
+  {
+    id: 'seedvr2_3b_int8',
+    nome: 'SeedVR2 3B int8',
+    tipo: 'diffusion_model',
+    arquivo: 'seedvr2_3b_int8_convrot.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/diffusion_models/seedvr2_3b_int8_convrot.safetensors',
+    tamanho_bytes: 3458259704,
+    sha256: 'c3dec8bcc5916843a8a858572970597462e1f2dc598d6dfd818f6cd40f53a157',
+    descricao: 'Aumenta a resolução e a nitidez de imagens e vídeos.',
     licenca: 'apache-2.0',
-    gatilho: '3d style, 3d render',
+    gatilho: null,
   },
   {
-    id: 'lora_aquarela',
-    nome: 'Aquarela',
-    tipo: 'lora',
-    arquivo: 'watercolor_v1_sdxl.safetensors',
-    url: 'https://huggingface.co/ostris/watercolor_style_lora_sdxl/resolve/main/watercolor_v1_sdxl.safetensors',
-    tamanho_bytes: 11860808,
-    sha256: 'd375ae7e68e1377305c168b0550a0fda33925421f570f87870fb19278786e9ac',
-    descricao: 'Pintura em aquarela, com cores suaves e bordas manchadas.',
+    id: 'seedvr2_ema_vae_fp16',
+    nome: 'VAE do SeedVR2 fp16',
+    tipo: 'vae',
+    arquivo: 'seedvr2_ema_vae_fp16.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/SeedVR2/resolve/main/vae/seedvr2_ema_vae_fp16.safetensors',
+    tamanho_bytes: 501324814,
+    sha256: '20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1',
+    descricao: 'Codifica e decodifica os quadros no upscale do SeedVR2.',
     licenca: 'apache-2.0',
-    gatilho: 'watercolor painting',
-  },
-  {
-    id: 'lora_pixel_art',
-    nome: 'Pixel art',
-    tipo: 'lora',
-    arquivo: 'pixel-art-xl.safetensors',
-    url: 'https://huggingface.co/nerijs/pixel-art-xl/resolve/main/pixel-art-xl.safetensors',
-    tamanho_bytes: 170543052,
-    sha256: '4234637cb80c998f41e348e6a6cb6bc20d8d038b2b0f256b6129b3b5e353eef7',
-    descricao: 'Visual de jogo antigo, com pixels grandes.',
-    licenca: 'creativeml-openrail-m',
-    gatilho: 'pixel art',
-  },
-  {
-    id: 'lora_papercut',
-    nome: 'Recorte de papel',
-    tipo: 'lora',
-    arquivo: 'papercut.safetensors',
-    url: 'https://huggingface.co/TheLastBen/Papercut_SDXL/resolve/main/papercut.safetensors',
-    tamanho_bytes: 340786114,
-    sha256: '98f1729d858e7bf719283797e45661337ce915941b83260026e157d94963c402',
-    descricao: 'Figuras de papel recortado em camadas.',
-    licenca: 'creativeml-openrail-m',
-    gatilho: 'papercut',
-  },
-  {
-    id: 'lora_giz_de_cera',
-    nome: 'Giz de cera',
-    tipo: 'lora',
-    arquivo: 'crayons_v1_sdxl.safetensors',
-    url: 'https://huggingface.co/ostris/crayon_style_lora_sdxl/resolve/main/crayons_v1_sdxl.safetensors',
-    tamanho_bytes: 48101644,
-    sha256: 'f620948d05bc064567a73adf6c2decab184ddbae3fb9602fb3fcb1136dbda93b',
-    descricao: 'Desenho infantil com giz de cera.',
-    licenca: 'apache-2.0',
-    gatilho: 'crayon drawing',
-  },
-  {
-    id: 'lora_cute_cartoon',
-    nome: 'Desenho animado (Cute Cartoon)',
-    tipo: 'lora',
-    arquivo: 'CuteCartoonRedmond-CuteCartoon-CuteCartoonAF.safetensors',
-    url: 'https://huggingface.co/artificialguybr/CuteCartoonRedmond-V2/resolve/main/CuteCartoonRedmond-CuteCartoon-CuteCartoonAF.safetensors',
-    tamanho_bytes: 170540036,
-    sha256: 'a0d1360609bfc7bdb19e1180fd36f762d9e8765bf7accabff36f627c5414d7b9',
-    descricao: 'Desenho animado 2D, traço limpo e cores vivas.',
-    licenca: 'creativeml-openrail-m',
-    gatilho: 'CuteCartoonAF, Cute Cartoon',
+    gatilho: null,
   },
 ]
-
-export function pasta_checkpoints(raiz: string = config_padrao().raiz_app): string {
-  return path.join(raiz, 'ferramentas', 'comfyui', 'models', 'checkpoints')
-}
 
 export function pasta_modelo(modelo: ModeloCatalogo, raiz: string = config_padrao().raiz_app): string {
   return path.join(raiz, 'ferramentas', 'comfyui', 'models', PASTA_POR_TIPO[modelo.tipo])
@@ -266,12 +273,8 @@ export async function estado_modelo(id: string, opcoes: OpcoesCatalogo = {}): Pr
 }
 
 // ---------------------------------------------------------------------------
-// 3.2 (D3) · Checkpoint do projeto e pesos exigidos pelo render (síncrono: valida antes do 202).
+// kits-e-motores · 4.5 (D4) · Pesos da imagem pelo kit `imagem` (síncrono: valida antes do 202).
 // ---------------------------------------------------------------------------
-
-export function pasta_loras(raiz: string = config_padrao().raiz_app): string {
-  return path.join(raiz, 'ferramentas', 'comfyui', 'models', 'loras')
-}
 
 function arquivo_existe(caminho: string, tamanho?: number): boolean {
   try {
@@ -282,63 +285,24 @@ function arquivo_existe(caminho: string, tamanho?: number): boolean {
   }
 }
 
-// `arquivo` de cada item `checkpoint` do catálogo, na ordem do catálogo.
-export function arquivos_checkpoint(opcoes: OpcoesCatalogo = {}): string[] {
-  return (opcoes.catalogo ?? CATALOGO).filter((m) => m.tipo === 'checkpoint' && !m.pacote).map((m) => m.arquivo)
-}
+const KIT_IMAGEM = 'imagem'
 
-// Item do catálogo pelo nome do arquivo, ou null.
-export function item_por_arquivo(arquivo: string | null, opcoes: OpcoesCatalogo = {}): ModeloCatalogo | null {
-  if (!arquivo) return null
-  return (opcoes.catalogo ?? CATALOGO).find((m) => m.arquivo === arquivo) ?? null
-}
-
-// Palavra de ativação da LoRA de estilo `arquivo`; null se não for LoRA do catálogo.
-export function gatilho_do_estilo(arquivo: string | null, opcoes: OpcoesCatalogo = {}): string | null {
-  const m = item_por_arquivo(arquivo, opcoes)
-  return m && m.tipo === 'lora' ? (m.gatilho ?? null) : null
-}
-
-// Primeiro checkpoint do catálogo instalado (arquivo com o tamanho do catálogo), ou null.
-export function primeiro_checkpoint_instalado(opcoes: OpcoesCatalogo = {}): string | null {
+// kits-e-motores · 4.8 · Confere, antes de enfileirar o render, os arquivos do kit `imagem` (com o
+// tamanho do catálogo). Não devolve pesos: o grafo lê o Z-Image do catálogo e não há LoRA (o estilo
+// vai por texto no prompt). Faltando arquivo: ErroOperacional (422) citando o kit e a tela Modelos.
+export function garantir_kit_imagem(opcoes: OpcoesCatalogo = {}): void {
   const catalogo = opcoes.catalogo ?? CATALOGO
-  const achado = catalogo.find(
-    (m) =>
-      m.tipo === 'checkpoint' &&
-      !m.pacote &&
-      arquivo_existe(path.join(pasta_modelo(m, opcoes.raiz), m.arquivo), m.tamanho_bytes),
-  )
-  return achado?.arquivo ?? null
-}
-
-export interface PesosRender {
-  checkpoint: string
-  lora: string | null
-}
-
-// Confere, antes de enfileirar o render, que o checkpoint (o do projeto ou, se nulo, o primeiro
-// instalado) e o LoRA (`estilo`) existem nas pastas do ComfyUI. Falha com ErroOperacional (422).
-export function resolver_pesos_render(
-  projeto: { checkpoint: string | null; estilo?: string | null },
-  opcoes: OpcoesCatalogo = {},
-): PesosRender {
-  const SUGESTAO_CHECKPOINT = 'instale em Sistema › Modelos'
-  const checkpoint = projeto.checkpoint ?? primeiro_checkpoint_instalado(opcoes)
-  if (!checkpoint) {
-    throw new ErroOperacional('Nenhum checkpoint de imagem está instalado.', SUGESTAO_CHECKPOINT)
-  }
-  const pasta = pasta_checkpoints(opcoes.raiz)
-  if (!arquivo_existe(path.join(pasta, checkpoint))) {
-    throw new ErroOperacional(`O checkpoint "${checkpoint}" não está instalado.`, SUGESTAO_CHECKPOINT)
-  }
-  const lora = projeto.estilo ?? null
-  if (lora && !arquivo_existe(path.join(pasta_loras(opcoes.raiz), lora))) {
+  const kit = KITS.find((k) => k.id === KIT_IMAGEM)!
+  const faltam = kit.modelos.filter((id) => {
+    const m = catalogo.find((x) => x.id === id)
+    return !m || !arquivo_existe(path.join(pasta_modelo(m, opcoes.raiz), m.arquivo), m.tamanho_bytes)
+  })
+  if (faltam.length > 0) {
     throw new ErroOperacional(
-      `O estilo (LoRA) "${lora}" não está na pasta de LoRAs do ComfyUI.`,
-      'Copie o arquivo para ferramentas/comfyui/models/loras ou troque o estilo do projeto.',
+      `O kit ${kit.nome} não está instalado (faltam: ${faltam.join(', ')}).`,
+      `Instale o kit ${kit.nome} pela tela Modelos.`,
     )
   }
-  return { checkpoint, lora }
 }
 // ---------------------------------------------------------------------------
 // 1.2 (D2) · Instalação com `.part`, sha256 e progresso.

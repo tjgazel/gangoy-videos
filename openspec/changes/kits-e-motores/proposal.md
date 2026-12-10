@@ -10,7 +10,7 @@ Os testes de 09–10/12/2026 escolheram os motores novos da reformulação (Z-Im
 - **Motor de imagem novo:** `render_imagem` passa a gerar com o Z-Image Turbo. O estilo de cada visual vira texto no prompt. **BREAKING:** saem do catálogo o SDXL Base, RealVisXL, Juggernaut, Animagine e as LoRAs SDXL.
 - **Motor de vídeo novo:** `render_movimento` passa a usar o Wan 2.2 14B I2V em 832x480 com as LoRAs de 4 passos (dois estágios, ruído alto e baixo). **BREAKING:** saem o LTX-Video (e a configuração de resolução do LTX) e o Wan 2.2 5B.
 - **Visuais:** os quatro visuais continuam (`desenho_2d`, `animacao_3d`, `realista`, `livro_ilustrado`), apontando para o kit `imagem` e, quando usam movimento por IA, para o `video_ia`.
-- **Duas GPUs:** o app sobe uma instância do ComfyUI por placa escolhida (porta 8188 na 1ª, 8189 na 2ª…). Os jobs de imagem e de vídeo de IA ficam num grupo comum e cada placa livre pega o próximo, desde que ela termine antes do que a outra terminaria, pelo tempo médio que cada placa levou nos últimos jobs do mesmo tipo.
+- **Duas GPUs:** o app sobe uma instância do ComfyUI por placa escolhida (porta 8188 na GPU 0, 8189 na GPU 1…). Os jobs de imagem e de vídeo de IA ficam num grupo comum e cada placa livre pega o próximo, desde que ela termine antes do que a outra terminaria, pelo tempo médio que cada placa levou nos últimos jobs do mesmo tipo.
 - **Telas:** Modelos lista por kit (o que cada visual usa, instalar e remover kit). Sistema deixa de repetir os modelos e mostra as placas: em quais roda o ComfyUI, porta, estado e tempo médio por tipo de job.
 
 **Fora do escopo:**

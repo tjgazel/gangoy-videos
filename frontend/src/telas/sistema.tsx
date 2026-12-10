@@ -1,13 +1,13 @@
-// Tela Sistema: "Recursos e fila" (hardware e contagens), "Ferramentas" (com GPU e vozes nos cartões) e modelos.
+// Tela Sistema: "Recursos e fila" (hardware e contagens) e "Ferramentas" (placas do ComfyUI, GPU e vozes nos cartões).
+// kits-e-motores · 4.2 · Os modelos saíram daqui (ficam na tela Modelos).
 import { useEffect, useState } from 'react'
-import { definir_gpu_comfyui, definir_gpu_voz, obter_gpu_comfyui, obter_gpu_voz } from '@/api'
+import { definir_gpu_voz, definir_gpus_comfyui, listar_placas, obter_gpu_voz, obter_gpus_comfyui } from '@/api'
 import { CabecalhoPagina } from '@/componentes/comum/cabecalho_pagina'
 import { EstadoTela } from '@/componentes/comum/estado_tela'
-import { SecaoModelos } from '@/componentes/modelos/secao_modelos'
 import { CartaoFila } from '@/componentes/sistema/cartao_fila'
 import { CartaoRecursos } from '@/componentes/sistema/cartao_recursos'
 import { PainelFerramentas } from '@/componentes/sistema/painel_ferramentas'
-import { SeletorGpuComfyui } from '@/componentes/sistema/seletor_gpu_comfyui'
+import { PlacasComfyui } from '@/componentes/sistema/placas_comfyui'
 import { SeletorGpuVoz } from '@/componentes/sistema/seletor_gpu_voz'
 import { CriarVoz } from '@/componentes/voz/criar_voz'
 import { GerenciarVozes } from '@/componentes/voz/gerenciar_vozes'
@@ -50,7 +50,9 @@ export default function Sistema() {
       <PainelFerramentas
         className="mb-8"
         render_extra={(item) => {
-          if (item.nome === 'comfyui') return <SeletorGpuComfyui carregar={obter_gpu_comfyui} gravar={definir_gpu_comfyui} />
+          if (item.nome === 'comfyui') {
+            return <PlacasComfyui carregar={listar_placas} carregar_config={obter_gpus_comfyui} gravar={definir_gpus_comfyui} />
+          }
           if (item.nome !== 'voxcpm') return null
           return (
             <>
@@ -73,7 +75,6 @@ export default function Sistema() {
       {criando_voz && <CriarVoz escolher_modelo on_salva={() => {}} on_fechar={() => set_criando_voz(false)} />}
       {gerenciando_vozes && <GerenciarVozes on_fechar={() => set_gerenciando_vozes(false)} on_vozes_alteradas={() => {}} />}
 
-      <SecaoModelos />
     </div>
   )
 }

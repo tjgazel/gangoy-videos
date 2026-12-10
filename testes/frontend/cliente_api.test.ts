@@ -6,10 +6,8 @@ import {
   atualizar_projeto,
   criar_projeto,
   definir_tema,
-  listar_loras,
   listar_vozes,
   obter_ferramentas,
-  renderizar_tudo,
   obter_montagem,
   sintetizar_vozes,
   atualizar_voz_personagem,
@@ -248,55 +246,6 @@ describe('Ferramentas (obter / ação)', () => {
     expect((capturado as ErroApi).message).toBe(
       'Ferramenta desconhecida. Use um dos nomes: ffmpeg, ollama, python, comfyui.',
     );
-  });
-});
-
-// Tarefa 6.1 · LoRAs — listar_loras()
-describe('LoRAs (listar_loras)', () => {
-  it('listar_loras() resolve string[] e chama GET /api/loras sem corpo', async () => {
-    const fetchMock = mockarFetch({ loras: ['estilo-a', 'estilo-b'] }, true, 200);
-    await expect(listar_loras()).resolves.toEqual(['estilo-a', 'estilo-b']);
-    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/loras`, undefined);
-  });
-
-  it('listar_loras() resolve [] quando o backend responde { loras: [] }', async () => {
-    mockarFetch({ loras: [] }, true, 200);
-    await expect(listar_loras()).resolves.toEqual([]);
-  });
-});
-
-// Tarefa 7.1 · Render — renderizar_tudo()
-describe('Render (renderizar_tudo)', () => {
-  it('renderizar_tudo() com opcoes envia POST com body JSON e resolve { jobs } (202)', async () => {
-    const fetchMock = mockarFetch({ jobs: [{ id: 'j1', referencia: 'imagem:p1:cena_1' }] }, true, 202);
-    await expect(renderizar_tudo('p1', { estilo: 'anime', duracao_s: 8 })).resolves.toEqual({
-      jobs: [{ id: 'j1', referencia: 'imagem:p1:cena_1' }],
-    });
-    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/render/p1`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ estilo: 'anime', duracao_s: 8 }),
-    });
-  });
-
-  it('renderizar_tudo() sem opcoes envia POST com apenas { method: POST }', async () => {
-    const fetchMock = mockarFetch({ jobs: [] }, true, 202);
-    await expect(renderizar_tudo('p1')).resolves.toEqual({ jobs: [] });
-    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/render/p1`, { method: 'POST' });
-  });
-
-  it('renderizar_tudo() rejeita com ErroApi (erro + sugestao) quando a resposta é 422', async () => {
-    mockarFetch(
-      { erro: 'Cena 2 — falhou', sugestao: 'Rode de novo.', interrompida_na_cena: 2 },
-      false,
-      422,
-      'Unprocessable Entity',
-    );
-    let capturado: unknown;
-    await renderizar_tudo('p1').then(() => null, (e) => (capturado = e));
-    expect(capturado).toBeInstanceOf(ErroApi);
-    expect((capturado as ErroApi).message).toBe('Cena 2 — falhou');
-    expect((capturado as ErroApi).sugestao).toBe('Rode de novo.');
   });
 });
 

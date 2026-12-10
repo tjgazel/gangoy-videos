@@ -7,7 +7,6 @@ import { type DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import type { ProjetoCriacao } from './esquema_projeto'
 import { VISUAIS } from '../modelos/visuais'
-import { obter_modelo } from '../modelos/catalogo_modelos'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 import { assegurar_voz_narrador_livre } from '../personagens/personagens'
 import { ErroOperacional } from '../nucleo/erros'
@@ -39,7 +38,6 @@ export interface Projeto extends Omit<ProjetoCriacao, 'max_min_episodio' | 'modo
   id: string
   alias: string
   enredo: string | null
-  checkpoint: string | null
   // estudio-base · 1.5 · canal da série (null em projeto sem canal) e o nome dele (LEFT JOIN canais).
   canal_id: string | null
   canal_nome: string | null
@@ -78,7 +76,6 @@ function mapear(linha: Record<string, unknown>): Projeto {
     titulo: linha.titulo as string,
     descricao: linha.descricao as string,
     modelo: linha.modelo as string,
-    estilo: linha.estilo as string | null,
     resolucao: linha.resolucao as '720p' | '1080p',
     duracao_cena_s: linha.duracao_cena_s as number,
     num_cenas: linha.num_cenas as number,
@@ -90,11 +87,8 @@ function mapear(linha: Record<string, unknown>): Projeto {
     voz_narrador: (linha.voz_narrador ?? VOZ_NARRADOR_PADRAO) as string,
     // video-ken-burns · coluna da migration 011 (DEFAULT 'ken_burns').
     modo_video: (linha.modo_video ?? 'ken_burns') as 'ken_burns' | 'movimento',
-    // movimento-real-comfyui · D1 · colunas da migration 014 (DEFAULT 'ltx' e 1).
-    modelo_movimento: (linha.modelo_movimento ?? 'ltx') as 'ltx' | 'wan',
+    modelo_movimento: linha.modelo_movimento as 'wan',
     fallback_ken_burns: (linha.fallback_ken_burns ?? 1) === 1,
-    // imagem-real-por-cena · D3 · coluna da migration 010 (nula até o checkpoint ser escolhido).
-    checkpoint: (linha.checkpoint ?? null) as string | null,
     // episodios-e-documento · 2.1 · migration 015; o texto do documento nunca sai daqui.
     max_min_episodio: (linha.max_min_episodio ?? 5) as number,
     documento_nome: (linha.documento_nome ?? null) as string | null,
@@ -113,15 +107,13 @@ function mapear(linha: Record<string, unknown>): Projeto {
   }
 }
 
-// Campos do visual como o projeto os guarda (nomes de arquivo do catálogo; sem LoRA → estilo null).
+// Campos do visual como o projeto os guarda: o modo de vídeo e o motor de movimento (Wan).
 function campos_do_visual(id: string) {
   const v = VISUAIS.find((x) => x.id === id)
   if (!v) return null
   return {
-    checkpoint: obter_modelo(v.checkpoint).arquivo,
-    estilo: v.lora ? obter_modelo(v.lora).arquivo : null,
     modo_video: v.modo_video,
-    modelo_movimento: v.modelo_movimento ?? 'ltx',
+    modelo_movimento: v.modelo_movimento ?? ('wan' as const),
   }
 }
 
@@ -137,24 +129,22 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
   }
   banco.prepare(`
     INSERT INTO projetos
-      (id, titulo, descricao, modelo, estilo, resolucao, duracao_cena_s, num_cenas,
-       alias, enredo, modo_voz, voz_narrador, checkpoint, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, canal_id, criado_em, atualizado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, titulo, descricao, modelo, resolucao, duracao_cena_s, num_cenas,
+       alias, enredo, modo_voz, voz_narrador, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, canal_id, criado_em, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     dados.titulo,
     dados.descricao,
     dados.modelo,
-    campos ? campos.estilo : (dados.estilo ?? null),
     dados.resolucao,
     dados.duracao_cena_s,
     dados.num_cenas,
     alias,
     dados.modo_voz,
     dados.voz_narrador,
-    campos ? campos.checkpoint : (dados.checkpoint ?? null),
     campos ? campos.modo_video : (dados.modo_video ?? 'ken_burns'),
-    campos ? campos.modelo_movimento : (dados.modelo_movimento ?? 'ltx'),
+    campos ? campos.modelo_movimento : (dados.modelo_movimento ?? 'wan'),
     (dados.fallback_ken_burns ?? true) ? 1 : 0,
     dados.max_min_episodio ?? 5,
     dados.modo_documento ?? 'resumo',
@@ -201,23 +191,21 @@ export function atualizar_projeto(
   if (dados.voz_narrador !== existente.voz_narrador) assegurar_voz_narrador_livre(banco, id, dados.voz_narrador)
   const agora = Date.now()
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
-  const estilo = campos ? campos.estilo : (dados.estilo ?? null)
-  const checkpoint = campos ? campos.checkpoint : dados.checkpoint === undefined ? existente.checkpoint : dados.checkpoint
   const modo_video = campos ? campos.modo_video : (dados.modo_video ?? existente.modo_video)
   const modelo_movimento = campos ? campos.modelo_movimento : (dados.modelo_movimento ?? existente.modelo_movimento)
   let visual: string | null = dados.visual ?? existente.visual
   if (!campos && visual) {
     // Sem visual novo: campos diferentes dos do visual gravado = ajuste à mão.
     const g = campos_do_visual(visual)
-    if (g && (g.checkpoint !== checkpoint || g.estilo !== estilo || g.modo_video !== modo_video || g.modelo_movimento !== modelo_movimento)) {
+    if (g && (g.modo_video !== modo_video || g.modelo_movimento !== modelo_movimento)) {
       visual = 'personalizado'
     }
   }
   banco.prepare(`
     UPDATE projetos SET
-      titulo = ?, descricao = ?, modelo = ?, estilo = ?,
+      titulo = ?, descricao = ?, modelo = ?,
       resolucao = ?, duracao_cena_s = ?, num_cenas = ?,
-      modo_voz = ?, voz_narrador = ?, checkpoint = ?, modo_video = ?,
+      modo_voz = ?, voz_narrador = ?, modo_video = ?,
       modelo_movimento = ?, fallback_ken_burns = ?, max_min_episodio = ?,
       modo_documento = ?, nivel_resumo = ?, visual = ?, atualizado_em = ?
     WHERE id = ?
@@ -225,14 +213,11 @@ export function atualizar_projeto(
     dados.titulo,
     dados.descricao,
     dados.modelo,
-    estilo,
     dados.resolucao,
     dados.duracao_cena_s,
     dados.num_cenas,
     dados.modo_voz,
     dados.voz_narrador,
-    // Campo ausente preserva o checkpoint atual; `null` explícito limpa.
-    checkpoint,
     modo_video,
     modelo_movimento,
     (dados.fallback_ken_burns ?? existente.fallback_ken_burns) ? 1 : 0,

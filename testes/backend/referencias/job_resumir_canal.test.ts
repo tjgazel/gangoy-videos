@@ -55,7 +55,7 @@ function deps_base(extra: Partial<DepsResumirCanal> = {}): DepsResumirCanal {
 }
 
 function apoio(): ApoioJob {
-  return { job: { id: 'j1' } as Job, parametros: { referencia_id: ref_id }, signal: new AbortController().signal, reportar: vi.fn() }
+  return { job: { id: 'j1' } as Job, parametros: { referencia_id: ref_id }, signal: new AbortController().signal, url_comfyui: null, reportar: vi.fn() }
 }
 
 function estudar_tres(): void {

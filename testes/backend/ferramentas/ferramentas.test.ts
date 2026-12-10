@@ -432,3 +432,39 @@ describe('T-2 — instalar-ferramentas: ações instalar de verdade no painel', 
     expect(eventos.find((e) => e.dados.fase === 'extraindo')).toBeDefined()
   })
 })
+
+// kits-e-motores · 3.3 · O chip do ComfyUI detalha a detecção por placa.
+describe('kits-e-motores 3.3 — ComfyUI no painel por placa', () => {
+  it('placa 0 respondendo e 1 parada → ok, mensagem "Ativo na placa 0; parado na placa 1"', async () => {
+    const probes = {
+      ...probes_fixas(null, null, null, false, true, true),
+      comfyui_saude_placas: async () => ({
+        geral: 'presente' as const,
+        placas: [
+          { placa: '0', porta: 1, status: 'presente' as const },
+          { placa: '1', porta: 2, status: 'ausente' as const },
+        ],
+      }),
+    }
+    const r = await verificar_ferramenta(probes, 'comfyui')
+    expect(r?.estado).toBe('ok')
+    expect(r?.mensagem).toContain('respondendo')
+    expect(r?.mensagem).toContain('Ativo na placa 0; parado na placa 1')
+  })
+
+  it('nenhuma placa respondendo → mensagem de pronto para iniciar, com o detalhe "parado nas placas 0, 1"', async () => {
+    const probes = {
+      ...probes_fixas(null, null, null, true, true, true), // o booleano antigo é ignorado quando há detalhe
+      comfyui_saude_placas: async () => ({
+        geral: 'ausente' as const,
+        placas: [
+          { placa: '0', porta: 1, status: 'ausente' as const },
+          { placa: '1', porta: 2, status: 'ausente' as const },
+        ],
+      }),
+    }
+    const r = await verificar_ferramenta(probes, 'comfyui')
+    expect(r?.mensagem).toContain('carregamento')
+    expect(r?.mensagem).toContain('Parado nas placas 0, 1')
+  })
+})

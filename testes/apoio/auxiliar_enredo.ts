@@ -34,7 +34,6 @@ export function projeto_de_teste(banco: DatabaseSync, num_cenas = 5, canal_id?: 
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'projeto de teste',
     modelo: 'modelo-fake',
-    estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas,

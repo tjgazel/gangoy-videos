@@ -1,9 +1,9 @@
-// Dados da tela do episódio: episódios, estado de voz e render, prévia, uso de vozes e pacotes de movimento.
+// Dados da tela do episódio: episódios, estado de voz e render, prévia, uso de vozes e kits de modelos.
 // `recarregar_estados` busca tudo em paralelo (uma falha não derruba as outras); `recarregar_tudo` recarrega
 // antes o projeto atual. Recarrega ao trocar de episódio e quando um job do projeto muda de status.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  listar_episodios, listar_pacotes_movimento, listar_vozes, obter_estado_render, obter_estado_voz,
+  listar_episodios, listar_kits, listar_vozes, obter_estado_render, obter_estado_voz,
   obter_previa_episodio, uso_vozes,
   type EpisodioApi, type EstadoRender, type EstadoVoz, type PreviaCena, type UsoVoz, type Voz,
 } from '@/api'
@@ -17,7 +17,7 @@ export interface EstadosEpisodio {
   previas: PreviaCena[]
   uso: UsoVoz[]
   vozes: Voz[]
-  pacotes: Array<{ id: string; estado: string }>
+  kits: Array<{ id: string; estado: string }>
   recarregar_estados: () => Promise<void>
   recarregar_tudo: () => Promise<void>
 }
@@ -29,7 +29,7 @@ export function use_estados_episodio(id: string, n: number): EstadosEpisodio {
   const [previas, setPrevias] = useState<PreviaCena[]>([])
   const [uso, setUso] = useState<UsoVoz[]>([])
   const [vozes, setVozes] = useState<Voz[]>([])
-  const [pacotes, setPacotes] = useState<Array<{ id: string; estado: string }>>([])
+  const [kits, setKits] = useState<Array<{ id: string; estado: string }>>([])
   // Projeto e episódio atuais, para descartar respostas atrasadas depois de uma troca.
   const atual = useRef({ id, n, vozes })
   atual.current = { id, n, vozes }
@@ -41,7 +41,7 @@ export function use_estados_episodio(id: string, n: number): EstadosEpisodio {
       obter_estado_render(alvo),
       listar_episodios(alvo),
       uso_vozes(alvo),
-      listar_pacotes_movimento(),
+      listar_kits(),
       ja_tem.length > 0 ? Promise.resolve(ja_tem) : listar_vozes(),
       obter_previa_episodio(alvo, ep),
     ])
@@ -51,7 +51,7 @@ export function use_estados_episodio(id: string, n: number): EstadosEpisodio {
     if (r.status === 'fulfilled') setRender(r.value)
     if (e.status === 'fulfilled') setEpisodios(e.value.episodios)
     if (u.status === 'fulfilled') setUso(u.value)
-    if (p.status === 'fulfilled') setPacotes(p.value)
+    if (p.status === 'fulfilled') setKits(p.value)
     if (pv.status === 'fulfilled' && ep === atual.current.n) setPrevias(pv.value.cenas)
   }, [])
 
@@ -79,5 +79,5 @@ export function use_estados_episodio(id: string, n: number): EstadosEpisodio {
     void recarregar_estados()
   }, [assinatura_jobs, recarregar_estados])
 
-  return { episodios, voz, render, previas, uso, vozes, pacotes, recarregar_estados, recarregar_tudo }
+  return { episodios, voz, render, previas, uso, vozes, kits, recarregar_estados, recarregar_tudo }
 }

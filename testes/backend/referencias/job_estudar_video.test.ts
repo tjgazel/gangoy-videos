@@ -105,7 +105,7 @@ function deps_base(extra: Partial<DepsEstudarVideo> = {}): DepsEstudarVideo & { 
 }
 
 function apoio(parametros: unknown): ApoioJob {
-  return { job: { id: 'j1' } as Job, parametros, signal: new AbortController().signal, reportar: vi.fn() }
+  return { job: { id: 'j1' } as Job, parametros, signal: new AbortController().signal, url_comfyui: null, reportar: vi.fn() }
 }
 
 const pasta_ref = () => path.join(workspace, 'referencias', ref_id)

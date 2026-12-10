@@ -196,7 +196,7 @@ describe('vozes-gratis 2.4 — job de voz', () => {
     const projeto = criar_projeto(banco, {
       canal_id: canal_semente(banco),
       titulo: `VoxCPM ${Math.random().toString(36).slice(2, 8)}`,
-      descricao: 'teste', modelo: 'llama-3.2', estilo: null, resolucao: '720p',
+      descricao: 'teste', modelo: 'llama-3.2', resolucao: '720p',
       duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/abc',
     })
     banco

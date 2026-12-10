@@ -3,7 +3,6 @@
 //  - enviar_prompt:   POST /prompt com workflow → prompt_id (ou null);
 //  - aguardar:        GET /history/{id} até status.completed (polling; aceita signal,
 //                     relogio e ao_poll — executor-jobs D-9);
-//  - listar_loras:    GET /api/object_info/LoraLoader → nomes (ou [] em falha).
 // As funções aceitam `url_base` para injeção (testes usam servidor fake em
 // porta efêmera — nenhum mock de fetch, padrão F0 T-12 com Ollama).
 // O ComfyUI é detectado, nunca instalado (ferramentas-ollama spec, C-5).
@@ -11,7 +10,14 @@
 export const URL_COMFYUI_PADRAO = config_padrao().url_comfyui
 
 import { readFile } from 'node:fs/promises'
-import { config_padrao } from '../nucleo/config'
+import { config_padrao, PORTA_BASE_COMFYUI } from '../nucleo/config'
+import {
+  definir_estado_instancia,
+  encerrar_porta_comfyui,
+  pid_da_porta,
+  registrar_pid_comfyui,
+  type Encerrador,
+} from './processo_comfyui'
 import type { ClasseMovimento } from '../sistema/matriz_sugestoes'
 import { ErroOperacional } from '../nucleo/erros'
 import { parece_portugues } from '../traducao/ingles'
@@ -31,6 +37,30 @@ async function ler_json(url: string, timeout_ms = 3000): Promise<unknown> {
 // Retorna true quando o ComfyUI responde em /system_stats, false caso contrário.
 export async function verificar_saude(url_base: string = URL_COMFYUI_PADRAO): Promise<boolean> {
   return (await ler_json(`${url_base}/system_stats`, 2000)) !== null
+}
+
+// kits-e-motores · 3.3 · Detecção do ComfyUI por placa (render-comfyui spec): cada placa da
+// lista sonda a porta do seu índice (PORTA_BASE_COMFYUI + índice, 3.8); o geral é "presente" quando
+// ao menos uma instância responde. `saude_porta` é injetável (testes).
+export type StatusInstancia = 'presente' | 'ausente'
+export interface SaudePlacasComfyUI {
+  geral: StatusInstancia
+  placas: { placa: string; porta: number; status: StatusInstancia }[]
+}
+
+export async function verificar_saude_placas(
+  placas: readonly string[],
+  saude_porta: (porta: number) => Promise<boolean> = (porta) => verificar_saude(`http://127.0.0.1:${porta}`),
+  porta_base: number = PORTA_BASE_COMFYUI,
+): Promise<SaudePlacasComfyUI> {
+  const resultado = await Promise.all(
+    placas.map(async (placa) => {
+      const porta = porta_base + Number(placa)
+      const status: StatusInstancia = (await saude_porta(porta)) ? 'presente' : 'ausente'
+      return { placa, porta, status }
+    }),
+  )
+  return { geral: resultado.some((p) => p.status === 'presente') ? 'presente' : 'ausente', placas: resultado }
 }
 
 // Textos de prompt do workflow: todo `inputs.text` string (CLIPTextEncode, imagem e vídeo).
@@ -239,78 +269,182 @@ export function extrair_arquivo(
   return null
 }
 
-// GET /api/object_info/LoraLoader → lista de nomes de LoRAs (ou [] em falha). O nó do ComfyUI é
-// `LoraLoader` (o mesmo do workflow de imagem); `LoadLoRA` não existe e devolvia sempre vazio.
-export async function listar_loras(url_base: string = URL_COMFYUI_PADRAO): Promise<string[]> {
-  const corpo = (await ler_json(`${url_base}/api/object_info/LoraLoader`, 5000)) as
-    | { LoraLoader?: { input?: { required?: { lora_name?: unknown } } } }
-    | null
-  if (!corpo || typeof corpo !== 'object') return []
-  const lista = corpo.LoraLoader?.input?.required?.lora_name
-  const array = Array.isArray(lista) ? lista[0] : lista
-  if (!Array.isArray(array)) return []
-  return (array as unknown[]).filter((l): l is string => typeof l === 'string')
-}
-
 // ── auto-abrir-comfyui · T-1.1 (design D-2, D-5) ───────────────────────────
-// Probes injetáveis: saude (GET /system_stats via verificar_saude),
+// Probes injetáveis: saude (GET /system_stats na porta, via verificar_saude),
 // repo_presente/deps_ok (probes já existentes em ferramentas.ts),
-// iniciar_processo (spawn do main.py — tarefas 2.x) e aguardar_ms (espera
+// iniciar_processo (spawn do main.py; devolve o PID) e aguardar_ms (espera
 // injetável; fakes resolvem imediato). Padrão do projeto: fakes, sem mock.
+// kits-e-motores · 3.2 (D6): uma instância por placa da lista efetiva (`placas`), porta = 8188 + posição.
 export interface ProbesAutoLigarComfyUI {
-  saude(): Promise<boolean>
+  saude(porta: number): Promise<boolean>
   repo_presente(): Promise<boolean>
   deps_ok(): Promise<boolean>
   // D-7: classe de movimento sugerida pela matriz (sem GPU utilizável → 'indisponivel').
   classe_movimento(): Promise<ClasseMovimento | 'indisponivel'>
-  iniciar_processo(args: string[], opts: Record<string, unknown>): void
+  // Devolve o PID do processo lançado (undefined quando não lançou).
+  iniciar_processo(args: string[], opts: Record<string, unknown>): number | undefined | void
   aguardar_ms(ms: number): Promise<void>
-  // movimento-real-comfyui · D9/D13: GPU efetiva do ComfyUI, lida a cada início (padrão "0").
-  gpu?(): Promise<string>
+  // kits-e-motores · D6: lista efetiva de placas, lida a cada início (padrão ["0"]).
+  placas?(): Promise<string[]>
+}
+
+export type ResultadoPlacaComfyUI = 'lancado' | 'ja_ativo' | 'falhou' | 'sem_repo'
+
+export interface InstanciaAutoLigada {
+  placa: string
+  porta: number
+  resultado: ResultadoPlacaComfyUI
+  erro?: 'timeout' | 'sem_gpu'
 }
 
 export interface ResultadoAutoLigarComfyUI {
-  ligado: boolean
-  motivo?: 'repo' | 'sem_gpu' | 'timeout'
+  instancias: InstanciaAutoLigada[]
 }
 
-// D-2: health check antes do spawn, sem lockfile — respondendo em :8188 é a
+// D-2: health check antes do spawn, sem lockfile — respondendo na porta é a
 // instância ativa (no-op). D-4: só lança quando repo + deps pip passam.
-// T-2.1 (D-4, D-5, D-6): lançar main.py --cache-none uma única vez (iniciar_processo,
-// chamado exatamente 1x — o spawn real detached/unref/stdignore/cwd vem na 3.1)
-// e aguardar até saude() virar true. O tempo total é contado somando os ms
-// pedidos em cada aguardar_ms (tempo virtual): fakes resolvem imediato e no
-// tempo real o setTimeout faz o papel. Timeout de 60 s (injetável via opcoes).
+// T-2.1 (D-4, D-5, D-6): lança main.py --cache-none uma única vez por placa e
+// aguarda saude() virar true. O tempo é contado somando os ms pedidos em cada
+// aguardar_ms (tempo virtual). Timeout de 60 s por placa (injetável via opcoes).
+// D6: as placas sobem em série (o 2º lançamento só depois de o 1º responder ou estourar o timeout).
 const TEMPO_LIMITE_MS_PADRAO = 60_000
 const INTERVALO_ESPERA_MS = 500
+
+// kits-e-motores · 3.8 (D6) · Porta da instância de uma placa: 8188 + índice da placa.
+export function porta_comfyui_da_placa(placa: string): number {
+  return PORTA_BASE_COMFYUI + Number(placa)
+}
 
 export async function auto_ligar_comfyui(
   probes: ProbesAutoLigarComfyUI,
   opcoes?: { tempo_limite_ms?: number },
 ): Promise<ResultadoAutoLigarComfyUI> {
-  if (await probes.saude()) return { ligado: true }
-  if (!(await probes.repo_presente()) || !(await probes.deps_ok())) {
-    return { ligado: false, motivo: 'repo' }
+  return ligar_placas_comfyui((await probes.placas?.()) ?? ['0'], probes, opcoes)
+}
+
+// Sobe as instâncias das placas dadas, em série (auto-início e placas que entraram pelo PUT).
+export async function ligar_placas_comfyui(
+  placas: readonly string[],
+  probes: ProbesAutoLigarComfyUI,
+  opcoes?: { tempo_limite_ms?: number },
+): Promise<ResultadoAutoLigarComfyUI> {
+  const instancias: InstanciaAutoLigada[] = []
+  // Pré-requisitos comuns, checados uma vez (só se alguma porta não responde).
+  let prereq: Promise<'ok' | 'sem_repo' | 'sem_gpu'> | null = null
+  const checar_prereq = async (): Promise<'ok' | 'sem_repo' | 'sem_gpu'> => {
+    if (!(await probes.repo_presente()) || !(await probes.deps_ok())) return 'sem_repo'
+    // D-7: sem GPU utilizável → não abrir: rodaria em CPU e competiria com o Ollama.
+    return (await probes.classe_movimento()) === 'indisponivel' ? 'sem_gpu' : 'ok'
   }
-  // D-7: sem GPU utilizável (indisponivel) → não abrir o ComfyUI: ele rodaria
-  // em CPU e competiria com o Ollama (LLM local) por CPU/RAM.
-  if ((await probes.classe_movimento()) === 'indisponivel') {
-    return { ligado: false, motivo: 'sem_gpu' }
+  for (const placa of placas) {
+    const porta = porta_comfyui_da_placa(placa)
+    instancias.push(await ligar_placa(probes, placa, porta, () => (prereq ??= checar_prereq()), opcoes))
   }
-  // D-6: --cache-none desliga o cache de modelo entre prompts — a VRAM precisa
-  // liberar após cada render (regra D-6: ComfyUI e Ollama não usam GPU junto).
-  // movimento-real-comfyui · D9: --cuda-device com a GPU efetiva; PCI_BUS_ID alinha o índice ao nvidia-smi.
-  const gpu = (await probes.gpu?.()) ?? '0'
-  probes.iniciar_processo(['main.py', '--cache-none', '--cuda-device', gpu], {
-    env: { CUDA_DEVICE_ORDER: 'PCI_BUS_ID' },
-  })
+  return { instancias }
+}
+
+async function ligar_placa(
+  probes: ProbesAutoLigarComfyUI,
+  placa: string,
+  porta: number,
+  prereq: () => Promise<'ok' | 'sem_repo' | 'sem_gpu'>,
+  opcoes?: { tempo_limite_ms?: number },
+): Promise<InstanciaAutoLigada> {
+  if (await probes.saude(porta)) {
+    definir_estado_instancia(porta, 'ativo')
+    return { placa, porta, resultado: 'ja_ativo' }
+  }
+  const pre = await prereq()
+  if (pre === 'sem_repo') {
+    definir_estado_instancia(porta, 'parado')
+    return { placa, porta, resultado: 'sem_repo' }
+  }
+  if (pre === 'sem_gpu') {
+    definir_estado_instancia(porta, 'erro', 'sem_gpu')
+    return { placa, porta, resultado: 'falhou', erro: 'sem_gpu' }
+  }
+  // D-6: --cache-none libera a VRAM após cada render. D9: --cuda-device com a placa;
+  // PCI_BUS_ID alinha o índice ao nvidia-smi. D6 (3.8): --port do índice da placa.
+  definir_estado_instancia(porta, 'iniciando')
+  const pid = probes.iniciar_processo(
+    ['main.py', '--cache-none', '--cuda-device', placa, '--port', String(porta)],
+    { env: { CUDA_DEVICE_ORDER: 'PCI_BUS_ID' } },
+  )
+  if (typeof pid === 'number') registrar_pid_comfyui(porta, pid)
 
   const limite = opcoes?.tempo_limite_ms ?? TEMPO_LIMITE_MS_PADRAO
   let decorrido_ms = 0
   for (;;) {
     await probes.aguardar_ms(INTERVALO_ESPERA_MS)
     decorrido_ms += INTERVALO_ESPERA_MS
-    if (await probes.saude()) return { ligado: true }
-    if (decorrido_ms >= limite) return { ligado: false, motivo: 'timeout' }
+    if (await probes.saude(porta)) {
+      definir_estado_instancia(porta, 'ativo')
+      return { placa, porta, resultado: 'lancado' }
+    }
+    if (decorrido_ms >= limite) {
+      definir_estado_instancia(porta, 'erro', 'timeout')
+      return { placa, porta, resultado: 'falhou', erro: 'timeout' }
+    }
+  }
+}
+
+// ── kits-e-motores · 3.7 · Reinício após instalar nó ───────────────────────
+// Percorre a lista efetiva de placas (porta = 8188 + índice da placa): a porta com PID registrado
+// (lançada por esta API) é encerrada e só aquela placa é relançada, com a mesma lógica do
+// auto-início; a porta que responde sem PID registrado é de fora: não é tocada, só vira aviso.
+export interface ResultadoReinicioComfyUI {
+  reiniciadas: InstanciaAutoLigada[]
+  de_fora: { placa: string; porta: number }[]
+}
+
+export async function reiniciar_instancias_lancadas(
+  probes: ProbesAutoLigarComfyUI,
+  opcoes?: { encerrador?: Encerrador; tempo_limite_ms?: number },
+): Promise<ResultadoReinicioComfyUI> {
+  const placas = (await probes.placas?.()) ?? ['0']
+  const resultado: ResultadoReinicioComfyUI = { reiniciadas: [], de_fora: [] }
+  // Pré-requisitos já valeram no lançamento original; ainda assim checados uma vez se preciso.
+  let prereq: Promise<'ok' | 'sem_repo' | 'sem_gpu'> | null = null
+  const checar_prereq = async (): Promise<'ok' | 'sem_repo' | 'sem_gpu'> => {
+    if (!(await probes.repo_presente()) || !(await probes.deps_ok())) return 'sem_repo'
+    return (await probes.classe_movimento()) === 'indisponivel' ? 'sem_gpu' : 'ok'
+  }
+  for (const placa of placas) {
+    const porta = porta_comfyui_da_placa(placa)
+    if (pid_da_porta(porta) !== null) {
+      await encerrar_porta_comfyui(porta, opcoes?.encerrador)
+      resultado.reiniciadas.push(await ligar_placa(probes, placa, porta, () => (prereq ??= checar_prereq()), opcoes))
+    } else if (await probes.saude(porta)) {
+      resultado.de_fora.push({ placa, porta })
+    }
+  }
+  return resultado
+}
+
+// Ponto do `apos_instalar_no` (rotas de kits): reinicia o que a API lançou e devolve o aviso
+// para as instâncias de fora (undefined quando não há nenhuma). Falha no reinício vira aviso.
+export async function aviso_apos_instalar_no(
+  no: { nome: string },
+  probes: ProbesAutoLigarComfyUI,
+  opcoes?: { encerrador?: Encerrador; tempo_limite_ms?: number },
+): Promise<string | undefined> {
+  try {
+    const { reiniciadas, de_fora } = await reiniciar_instancias_lancadas(probes, opcoes)
+    const avisos: string[] = []
+    if (de_fora.length > 0) {
+      const portas = de_fora.map((i) => i.porta).join(', ')
+      const plural = de_fora.length > 1
+      avisos.push(
+        `Reinicie o ComfyUI para usar o nó ${no.nome}: ${plural ? 'as instâncias das portas' : 'a instância da porta'} ${portas} não ${plural ? 'foram abertas' : 'foi aberta'} pelo app.`,
+      )
+    }
+    const falhas = reiniciadas.filter((i) => i.resultado === 'falhou' || i.resultado === 'sem_repo')
+    if (falhas.length > 0) {
+      avisos.push(`O ComfyUI da porta ${falhas.map((i) => i.porta).join(', ')} não voltou depois do reinício. Veja a tela Sistema.`)
+    }
+    return avisos.length > 0 ? avisos.join(' ') : undefined
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    return `Não foi possível reiniciar o ComfyUI depois de instalar o nó ${no.nome} (${msg}). Reinicie o ComfyUI para usar o nó.`
   }
 }

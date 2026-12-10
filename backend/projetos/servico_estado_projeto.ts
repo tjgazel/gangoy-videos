@@ -13,7 +13,6 @@ import { ORDEM_ETAPAS, type Etapa, type IdEtapa, type Pipeline } from '../../com
 import { pasta_cena, pasta_projeto } from '../nucleo/caminhos'
 import { episodio_com_linha_desatualizada } from '../linha_do_tempo/linhas_do_tempo'
 import { agrupar_episodios, audio_exigido, estado_final_episodio } from '../montagem/montagem'
-import { primeiro_checkpoint_instalado, type OpcoesCatalogo } from '../modelos/catalogo_modelos'
 import { assinatura_imagem_atual, assinatura_video_atual, assinatura_voz_atual } from '../midia/assinatura_cena'
 
 // Parte do projeto que o serviço precisa (um `Projeto` completo também serve).
@@ -68,18 +67,13 @@ function anterior_a_cena(caminho: string, criado_em: number | null): boolean {
 
 // imagem.png / video.mp4 de cada cena (1..num_cenas) no workspace. Com o `banco`, também compara as
 // assinaturas gravadas com as atuais; sem ele, os campos de desatualização ficam `false`.
-// Pesos da imagem como no job (`resolver_pesos_render`), sem lançar erro: checkpoint nulo do projeto
-// cai no primeiro instalado (`opcoes`); se nenhum, fica nulo; `lora` = estilo do projeto.
+// A assinatura da imagem é só o prompt montado (kits-e-motores · 4.8): sem modelo nem LoRA.
 export function estado_render_cenas(
   projeto: ProjetoEstado,
   workspace: string,
   banco?: DatabaseSync,
-  opcoes: OpcoesCatalogo = {},
 ): EstadoRenderCena[] {
   const completo = banco ? obter_projeto(banco, projeto.id) : null
-  const pesos = completo
-    ? { checkpoint: completo.checkpoint ?? primeiro_checkpoint_instalado(opcoes), lora: completo.estilo ?? null }
-    : null
   return Array.from({ length: projeto.num_cenas }, (_, i) => {
     const ordem = i + 1
     const dir = pasta_cena(workspace, projeto.alias, ordem)
@@ -89,8 +83,8 @@ export function estado_render_cenas(
     const video = existsSync(caminho_video)
     const gravadas = banco && completo ? assinaturas_gravadas(banco, projeto.id, ordem) : null
     const imagem_desatualizada =
-      imagem && !!gravadas && !!pesos &&
-      (gravadas.imagem !== null ? gravadas.imagem !== assinatura_imagem_atual(banco!, completo!, ordem, pesos) : anterior_a_cena(caminho_imagem, gravadas.criado_em))
+      imagem && !!gravadas &&
+      (gravadas.imagem !== null ? gravadas.imagem !== assinatura_imagem_atual(banco!, completo!, ordem) : anterior_a_cena(caminho_imagem, gravadas.criado_em))
     const video_desatualizado =
       video && !!gravadas &&
       (gravadas.video !== null ? gravadas.video !== assinatura_video_atual(banco!, completo!, ordem, workspace) : anterior_a_cena(caminho_video, gravadas.criado_em))

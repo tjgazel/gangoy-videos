@@ -8,8 +8,7 @@ import { computar_seed_cena } from '../roteiro/enredo'
 import type { ParametrosRenderVideo } from './job_video_ken_burns'
 import { prompt_da_cena } from './prompt_cena'
 import { assegurar_vozes } from '../voz/pendencias_voz'
-import { obter_config } from '../nucleo/banco'
-import { NEGATIVO_MOVIMENTO, RESOLUCOES_LTX, RESOLUCAO_LTX_PADRAO } from '../comfyui/workflow_movimento'
+import { NEGATIVO_MOVIMENTO } from '../comfyui/workflow_movimento'
 
 // movimento-real-comfyui · D12 · sufixo fixo do prompt de movimento.
 export const SUFIXO_MOVIMENTO = 'subtle natural motion, gentle camera movement'
@@ -44,8 +43,6 @@ export function enfileirar_video_cena(
   if (projeto.modo_video === 'movimento') {
     const montado = prompt_da_cena(banco, projeto, ordem)
     const movimento = (linha?.prompt_movimento ?? '').trim()
-    const bruta = obter_config(banco, 'movimento_ltx_resolucao') ?? ''
-    const resolucao_ltx = (RESOLUCOES_LTX as readonly string[]).includes(bruta) ? bruta : RESOLUCAO_LTX_PADRAO
     const job = executor.enfileirar({
       nome: 'render_movimento',
       prioridade,
@@ -56,7 +53,6 @@ export function enfileirar_video_cena(
         modelo: projeto.modelo_movimento,
         prompt: movimento !== '' ? `${movimento}, ${montado.positivo}` : `${montado.positivo}, ${SUFIXO_MOVIMENTO}`,
         negativo: NEGATIVO_MOVIMENTO,
-        resolucao_ltx,
         fallback_ken_burns: projeto.fallback_ken_burns,
       },
     })

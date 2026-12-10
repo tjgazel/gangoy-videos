@@ -7,7 +7,8 @@ import path from 'node:path'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
-import { pasta_modelo, type ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import type { ModeloCatalogo } from '../../../backend/modelos/catalogo_modelos'
+import { CATALOGO_IMAGEM_FAKE, instalar_kit_imagem } from '../../apoio/kit_imagem_fake'
 import { criar_projeto, obter_projeto, type Projeto } from '../../../backend/projetos/projetos'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
@@ -17,7 +18,7 @@ import type { RespostaJobs } from '../../apoio/aguardar_jobs'
 import { criar_manipuladores } from '../../../backend/fila/manipuladores_jobs'
 import { relogio_real } from '../../../backend/nucleo/relogio'
 import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
-import { rodar_job } from '../../apoio/rodar_job'
+import { na_url, rodar_job } from '../../apoio/rodar_job'
 import { criar_personagem } from '../../../backend/personagens/personagens'
 import { canal_semente } from '../../apoio/canal_semente'
 
@@ -27,9 +28,8 @@ const fonte_sem_gpu: FonteRecursos = {
   informar_ram: () => ({ total_gb: 16, livre_gb: 8 }),
   informar_driver: () => null,
 }
-const catalogo: ModeloCatalogo[] = [
-  { id: 'ckpt_teste', nome: 'Checkpoint', tipo: 'checkpoint', arquivo: 'ckpt_teste.safetensors', url: 'http://127.0.0.1:1/x', tamanho_bytes: 8, sha256: 'x' },
-]
+// kits-e-motores · 4.5 · catalogo[0] = Z-Image do kit `imagem` falso.
+const catalogo: ModeloCatalogo[] = CATALOGO_IMAGEM_FAKE
 const nada = async (): Promise<void> => undefined
 
 let dir: string
@@ -41,8 +41,7 @@ let base: string
 async function subir(instalar_checkpoint = true): Promise<void> {
   raiz = path.join(dir, 'raiz')
   if (instalar_checkpoint) {
-    mkdirSync(pasta_modelo(catalogo[0], raiz), { recursive: true })
-    writeFileSync(path.join(pasta_modelo(catalogo[0], raiz), catalogo[0].arquivo), Buffer.alloc(8, 1))
+    instalar_kit_imagem(raiz, catalogo)
   }
   inst = criar_servidor({
     caminho_banco: path.join(dir, 'gangoy.sqlite'),
@@ -69,8 +68,8 @@ function arquivo(projeto: Projeto, ordem: number, nome: string): void {
 function montar(): Projeto {
   const criado = criar_projeto(inst.banco, {
     canal_id: canal_semente(inst.banco),
-    titulo: 'Episódio mídia', descricao: 'd', modelo: 'm', estilo: null, resolucao: '720p', duracao_cena_s: 5,
-    num_cenas: 4, modo_voz: 'narrado', voz_narrador: 'pf_dora', checkpoint: catalogo[0].arquivo,
+    titulo: 'Episódio mídia', descricao: 'd', modelo: 'm', resolucao: '720p', duracao_cena_s: 5,
+    num_cenas: 4, modo_voz: 'narrado', voz_narrador: 'pf_dora',
   })
   const ins = inst.banco.prepare(
     'INSERT INTO cenas (id, projeto_id, ordem, descricao, prompt_visual, texto_fala, falante, seed, criado_em, episodio) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -79,12 +78,11 @@ function montar(): Projeto {
     ins.run(`c${o}`, criado.id, o, `Cena ${o}`, `Scene ${o} at the beach`, `Fala ${o}`, 'narrador', `abcdef012345678${o}`, Date.now(), o === 4 ? 2 : 1)
   }
   const projeto = obter_projeto(inst.banco, criado.id)!
-  const pesos = { checkpoint: catalogo[0].arquivo, lora: null }
   for (let o = 1; o <= 4; o++) {
     for (const nome of ['audio.wav', 'imagem.png', 'video.mp4']) arquivo(projeto, o, nome)
     inst.banco
       .prepare('UPDATE cenas SET assinatura_voz = ?, assinatura_imagem = ? WHERE projeto_id = ? AND ordem = ?')
-      .run(assinatura_voz_atual(inst.banco, projeto, o), assinatura_imagem_atual(inst.banco, projeto, o, pesos), projeto.id, o)
+      .run(assinatura_voz_atual(inst.banco, projeto, o), assinatura_imagem_atual(inst.banco, projeto, o), projeto.id, o)
     inst.banco
       .prepare('UPDATE cenas SET assinatura_video = ? WHERE projeto_id = ? AND ordem = ?')
       .run(assinatura_video_atual(inst.banco, projeto, o, workspace), projeto.id, o)
@@ -122,7 +120,11 @@ describe('episodio-editavel 2.4 — POST /api/projetos/:id/episodios/:n/midia', 
     const jobs = listar_jobs(inst.banco)
     expect(jobs.map((j) => j.nome).sort()).toEqual(['render_imagem', 'sintetizar_voz'])
     const imagem = jobs.find((j) => j.nome === 'render_imagem')!
-    expect(JSON.parse(imagem.parametros as string)).toMatchObject({ ordem: 3, checkpoint: catalogo[0].arquivo })
+    const parametros = JSON.parse(imagem.parametros as string)
+    expect(parametros).toMatchObject({ ordem: 3 })
+    // kits-e-motores · 4.8 · o grafo lê o Z-Image do catálogo: o job não leva checkpoint nem LoRA.
+    expect(parametros).not.toHaveProperty('checkpoint')
+    expect(parametros).not.toHaveProperty('lora')
     expect(imagem.prioridade).toBe('batch')
   })
 
@@ -178,9 +180,9 @@ describe('episodio-editavel 2.4 — POST /api/projetos/:id/episodios/:n/midia', 
       const executor = { enfileirar: (x: PedidoJob) => (pedidos.push(x), { id: `j${pedidos.length}` }) } as unknown as ExecutorJobs
       const registro = criar_manipuladores({
         banco: inst.banco, relogio: relogio_real, url_ollama: 'http://127.0.0.1:1',
-        url_comfyui: `http://127.0.0.1:${(comfy.address() as AddressInfo).port}`, obter_executor: () => executor,
+        obter_executor: () => executor,
       })
-      const final = await rodar_job(inst.banco, 'render_imagem', registro.render_imagem!, parametros, { projeto_id: p.id })
+      const final = await rodar_job(inst.banco, 'render_imagem', na_url(`http://127.0.0.1:${(comfy.address() as AddressInfo).port}`, registro.render_imagem!), parametros, { projeto_id: p.id })
       expect(final.status).toBe('concluido')
       expect(pedidos).toEqual([])
     } finally {

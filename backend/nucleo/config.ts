@@ -26,6 +26,9 @@ export interface Config {
 // Nome do executável do Python embutido (única definição; use em vez de repetir o literal).
 export const NOME_PYTHON_EXE = 'python.exe'
 
+// kits-e-motores · 3.1 (D6) · Porta da primeira placa do ComfyUI; a placa na posição N usa esta + N.
+export const PORTA_BASE_COMFYUI = 8188
+
 export const ORIGENS_DEV = ['http://localhost:5173', 'http://127.0.0.1:5173', 'app://gangoy']
 
 type Ambiente = Record<string, string | undefined>
@@ -42,7 +45,7 @@ export function carregar_config(env: Ambiente, cwd: string): Config {
   return {
     porta_api: 8787,
     url_ollama: 'http://127.0.0.1:11434',
-    url_comfyui: 'http://127.0.0.1:8188',
+    url_comfyui: `http://127.0.0.1:${PORTA_BASE_COMFYUI}`,
     gpu_comfyui: valor(env, 'GANGOY_GPU_COMFYUI') ?? '0',
     gpu_comfyui_fixa: valor(env, 'GANGOY_GPU_COMFYUI') !== undefined,
     raiz_app,

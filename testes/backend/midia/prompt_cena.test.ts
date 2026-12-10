@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { montar_prompt_cena, seed_de_hex, type PersonagemPrompt } from '../../../backend/midia/prompt_cena'
 import { computar_seed_cena } from '../../../backend/roteiro/enredo'
+import { VISUAIS } from '../../../backend/modelos/visuais'
 
 const ana: PersonagemPrompt = {
   nome: 'Ana',
@@ -63,11 +64,12 @@ describe('prompt_cena', () => {
     expect(s.seed).toBe(seed_de_hex(computar_seed_cena('p1', 1)))
   })
 
-  it('720p e 1080p geram 1344x768', () => {
-    for (const resolucao of ['720p', '1080p'] as const) {
-      const r = montar_prompt_cena({ cena: cena('x'), personagens: [], resolucao })
-      expect([r.largura, r.altura]).toEqual([1344, 768])
-    }
+  // kits-e-motores · 5.1 · O Z-Image gera na resolução do projeto (latente em múltiplos de 16).
+  it('720p gera 1280x720 e 1080p gera 1920x1088', () => {
+    const r720 = montar_prompt_cena({ cena: cena('x'), personagens: [], resolucao: '720p' })
+    expect([r720.largura, r720.altura]).toEqual([1280, 720])
+    const r1080 = montar_prompt_cena({ cena: cena('x'), personagens: [], resolucao: '1080p' })
+    expect([r1080.largura, r1080.altura]).toEqual([1920, 1088])
   })
 
   it('negativo não vazio e positivo até 1200 caracteres', () => {
@@ -77,9 +79,10 @@ describe('prompt_cena', () => {
     expect(r.positivo.length).toBeLessThanOrEqual(1200)
   })
 
-  it('devolve o estilo como lora', () => {
-    const r = montar_prompt_cena({ cena: cena('x'), personagens: [], estilo: 'anime.safetensors', resolucao: '720p' })
-    expect(r.lora).toBe('anime.safetensors')
+  // kits-e-motores · 4.8 · sem LoRA: a saída do prompt não traz `lora`.
+  it('a saída não traz lora', () => {
+    const r = montar_prompt_cena({ cena: cena('x'), personagens: [], resolucao: '720p' })
+    expect(r).not.toHaveProperty('lora')
   })
 
   // projetos-e-cast · 3.2b · prompt_visual (inglês, vindo do modelo) é a base do positivo.
@@ -137,28 +140,28 @@ describe('prompt_cena', () => {
     }
   })
 
-  // gatilho-lora · a palavra de ativação da LoRA do catálogo abre o positivo.
-  it('Estilo com gatilho: o positivo começa pelo gatilho da LoRA do catálogo', () => {
+  // kits-e-motores · 2.2 · o positivo termina com o texto de estilo do visual do projeto.
+  it('Estilo do visual: o positivo termina com o estilo_prompt do visual', () => {
+    const desenho = VISUAIS.find((v) => v.id === 'desenho_2d')!
     const r = montar_prompt_cena({
       cena: cena('paisagem', { prompt_visual: 'girl on the beach' }),
       personagens: [],
-      estilo: '3d_render_style_xl.safetensors',
+      estilo_visual: desenho.estilo_prompt,
       resolucao: '720p',
     })
-    expect(r.positivo.startsWith('3d style')).toBe(true)
     expect(r.positivo).toContain('girl on the beach')
+    expect(r.positivo.endsWith(desenho.estilo_prompt)).toBe(true)
   })
 
-  it('LoRA do usuário: fora do catálogo, o positivo é igual ao sem estilo', () => {
+  it('Sem visual: o positivo não ganha texto de estilo', () => {
     const base = {
       cena: cena('Ana corre', { prompt_visual: 'woman running' }),
       personagens: [ana],
       resolucao: '720p' as const,
     }
-    const com = montar_prompt_cena({ ...base, estilo: 'meu_estilo.safetensors' })
-    const sem = montar_prompt_cena({ ...base, estilo: null })
-    expect(com.positivo).toBe(sem.positivo)
-    expect(com.lora).toBe('meu_estilo.safetensors')
+    const sem = montar_prompt_cena({ ...base, estilo_visual: null })
+    expect(sem.positivo).toBe(montar_prompt_cena(base).positivo)
+    for (const v of VISUAIS) expect(sem.positivo).not.toContain(v.estilo_prompt)
   })
 
   // roteiro-e-objetos · 1.5 · fichas de objeto e cenário (D5).
