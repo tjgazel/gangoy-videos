@@ -35,15 +35,19 @@ Abaixo das cenas, a tela SHALL mostrar o resumo do episódio, a seção "Vozes d
 - **THEN** "Marcar como concluído" fica desabilitado com "Exporte o vídeo final do episódio"
 
 ### Requirement: Vídeo final do episódio
-No fim da página, a tela SHALL ter a linha do tempo das cenas do episódio (miniatura, duração, indicador de áudio), "Exportar episódio" com o progresso, a lista do que falta quando a exportação é recusada, o player do vídeo final com o aviso de desatualizado, os arquivos `.srt`, `.vtt` e `.m4a` e "Abrir pasta" no Electron.
+O Estúdio SHALL ter "Exportar episódio" com o progresso, a lista do que falta quando a exportação é recusada, o player do vídeo final com o aviso de desatualizado, os arquivos `.srt`, `.vtt` e `.m4a`, a loudness medida e "Abrir pasta" no Electron.
 
 #### Scenario: Exportar com falta (teste automatizado)
-- **WHEN** a exportação do episódio é recusada porque a cena 4 não tem vídeo
-- **THEN** a seção lista a cena 4 e o que falta nela
+- **WHEN** a exportação do episódio é recusada porque a linha do tempo está desatualizada
+- **THEN** a seção lista a falta e oferece "Remontar linha do tempo"
+
+#### Scenario: Final com volume medido (teste automatizado)
+- **WHEN** o estado da montagem traz o final do episódio com `lufs: -14.1`
+- **THEN** a seção mostra o player do final e "-14,1 LUFS"
 
 #### Scenario: Página na tela larga (verificação na tela)
-- **WHEN** o usuário abre o episódio 1 do Gênesis numa tela de 1920 px
-- **THEN** as cenas aparecem em 4 ou 5 colunas, e o vídeo final fica no fim da página
+- **WHEN** o usuário abre o episódio 1 de uma série numa tela de 1920 px
+- **THEN** a seção do vídeo final fica no Estúdio, abaixo da linha do tempo, com o player do final e os arquivos ao lado
 
 ### Requirement: Card de cena simples
 As cenas SHALL aparecer numa grade fluida (largura mínima de 440 px). Cada card SHALL mostrar a duração, um selo único de estado ("Pronta", "Falta gerar", "Desatualizada", "Gerando" com progresso ou "Erro" com a mensagem), o player da cena, a fala (legenda) e quem fala, editáveis, com "Salvar", "Gerar cena" e "Pedir à IA". Em "Avançado", recolhido, SHALL ficar o resto: os pares Imagem e Movimento em português e inglês com a tradução, a duração e "Gerar voz", "Gerar imagem" e "Gerar vídeo".
@@ -79,12 +83,12 @@ O play do card SHALL tocar o vídeo da cena (ou a imagem, sem vídeo) junto com 
 - **THEN** a tela chama a rota com `refazer: true`; cancelar não chama nada
 
 ### Requirement: Assistir episódio
-"Assistir episódio" SHALL abrir um player que toca as cenas do episódio em sequência, cada uma com o vídeo (ou a imagem), a voz e as legendas da prévia. Cena sem vídeo nem imagem SHALL aparecer como uma tela de espera com "Cena N ainda não gerada", pela duração da cena. O player SHALL ter play, pausa, cena anterior e seguinte, e mostrar "Cena N de M".
+"Assistir episódio" SHALL tocar o episódio no player do Estúdio a partir da linha do tempo, com as cenas, a narração e a legenda palavra a palavra exatamente como no render final. Cena com visual `espera` SHALL aparecer como uma tela de espera com "Cena N ainda não gerada", pelo tempo da cena. O player SHALL ter play, pausa, cena anterior e seguinte, e mostrar "Cena N de M" pela cena sob a agulha.
 
 #### Scenario: Sequência com cena faltando (teste automatizado)
-- **WHEN** o episódio tem 3 cenas e a 2 não tem imagem
-- **THEN** o player toca a 1, mostra a espera "Cena 2 ainda não gerada" e passa para a 3
+- **WHEN** a linha do tempo tem 3 cenas e a 2 tem visual `espera`
+- **THEN** o player mostra a espera "Cena 2 ainda não gerada" no intervalo da cena 2 e "Cena 3 de 3" depois dele
 
 #### Scenario: Assistir antes de exportar (verificação na tela)
-- **WHEN** o usuário clica em "Assistir episódio" no episódio 1 do Gênesis
-- **THEN** as cenas tocam em sequência, com voz e legenda, sem ele ter exportado nada
+- **WHEN** o usuário clica em "Assistir episódio" no episódio 1 de uma série com linha do tempo montada
+- **THEN** as cenas tocam em sequência, cortando na fala, com voz e legenda queimada, sem ele ter exportado nada
