@@ -2,7 +2,7 @@
 // da API. Depois de confirmar (PUT /api/workspace) o diálogo fecha e não se repete. Sem props: ele
 // mesmo decide abrir quando o workspace ainda não foi definido.
 import { useEffect, useState } from 'react'
-import { FolderOpen, FolderPlus, Loader2, TriangleAlert } from 'lucide-react'
+import { FolderOpen, Loader2, TriangleAlert } from 'lucide-react'
 import { aguardar_api_e_recarregar, MENSAGEM_API_NAO_VOLTOU } from '@/lib/aguardar_api'
 import { definir_workspace, obter_workspace, type EstadoWorkspace } from '@/api'
 import { CampoFormulario } from '@/componentes/comum/campo_formulario'
@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import simbolo from '@/marca/simbolo.svg'
 
 type Falha = NonNullable<EstadoWorkspace['gravacao']>
 
@@ -105,7 +106,7 @@ export default function PrimeiroUso() {
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3">
-            <FolderPlus className="size-7 text-primary" data-testid="icone-primeiro-uso" />
+            <img src={simbolo} alt="" className="size-8 rounded-md" data-testid="icone-primeiro-uso" />
             Bem-vindo ao Gangoy Vídeos
           </DialogTitle>
           <DialogDescription>

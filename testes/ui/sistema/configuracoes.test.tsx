@@ -169,6 +169,7 @@ describe('primeiro_uso', () => {
     api.definir_workspace.mockImplementation(async (caminho: string) => ({ pronto: true, caminho, sugestao: caminho }))
     render(<PrimeiroUso />)
     await screen.findByText('Bem-vindo ao Gangoy Vídeos')
+    expect(screen.getByTestId('icone-primeiro-uso').getAttribute('src')).toMatch(/simbolo\.svg|^data:image\/svg/)
     expect(api.obter_workspace).toHaveBeenCalled()
     const campo = screen.getByTestId('workspace-caminho') as HTMLInputElement
     expect(campo.value).toBe('C:\\ws\\GangoyVideosWorkspace')

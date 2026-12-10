@@ -59,6 +59,9 @@ describe('barra_lateral', () => {
     expect(within(rodape).getByTestId('barra-configuracoes')).toHaveAttribute('href', '/configuracoes')
     expect(within(rodape).getByTestId('alternar-tema')).toHaveAttribute('aria-label')
     expect(screen.getByTestId('barra-lateral')).toHaveTextContent('Gangoy Vídeos')
+    // Marca do site: o símbolo faz o G, "angoy" em pixels (máscara na cor do tema) e "Vídeos".
+    expect(screen.getByTestId('marca-simbolo').getAttribute('src')).toMatch(/simbolo\.svg|^data:image\/svg/)
+    expect(screen.getByTestId('marca-angoy')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('Série marca Canais: em /projetos/abc/plano o item Canais fica ativo', async () => {

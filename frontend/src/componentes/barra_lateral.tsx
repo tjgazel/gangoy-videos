@@ -3,8 +3,10 @@
 // Recebe o conteúdo da página como filhos, porque o SidebarProvider precisa envolver a barra e o SidebarInset.
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Boxes, Clapperboard, Compass, House, ListChecks, Moon, PanelLeft, Settings, Sun, Tv, Wrench } from 'lucide-react'
+import { Boxes, Compass, House, ListChecks, Moon, PanelLeft, Settings, Sun, Tv, Wrench } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import simbolo from '@/marca/simbolo.svg'
+import angoy from '@/marca/angoy.svg'
 import {
   Sidebar,
   SidebarContent,
@@ -117,9 +119,17 @@ export function BarraLateral({ children }: { children?: ReactNode }) {
         <SidebarHeader>
           <SidebarMenu>
             <SidebarMenuItem className="flex items-center gap-1">
-              <div className="flex h-10 min-w-0 flex-1 items-center gap-2 px-2 group-data-[collapsible=icon]:hidden">
-                <Clapperboard className="size-5 shrink-0 text-sidebar-primary" aria-hidden="true" />
-                <span className="truncate text-sm font-semibold">Gangoy Vídeos</span>
+              <div className="flex h-10 min-w-0 flex-1 items-center gap-1.5 px-2 group-data-[collapsible=icon]:hidden">
+                {/* Marca do site (gangoy-videos-site): o símbolo faz o G e "angoy" vem em pixels, pintado pela cor do tema. */}
+                <img src={simbolo} alt="" className="size-5 shrink-0 rounded-[4px]" data-testid="marca-simbolo" />
+                <span className="sr-only">Gangoy Vídeos</span>
+                <span
+                  aria-hidden="true"
+                  data-testid="marca-angoy"
+                  className="-ml-1 h-2.5 w-[58px] shrink-0 bg-sidebar-foreground"
+                  style={{ mask: `url(${angoy}) no-repeat center / contain`, WebkitMask: `url(${angoy}) no-repeat center / contain` }}
+                />
+                <span aria-hidden="true" className="shrink-0 text-sm font-semibold">Vídeos</span>
               </div>
               <SidebarMenuButton
                 className="w-8 shrink-0 justify-center"
