@@ -41,3 +41,20 @@ Extrair de novo pede confirmação e substitui só os fatos destravados. O níve
 - **Falso positivo na conferência:** nomes derivados ("egípcios" no texto e "Egito" na fala) e palavras com maiúscula no meio da frase. O custo é uma tentativa a mais e um aviso, nunca um bloqueio.
 - **Importância subjetiva:** o modelo local pode marcar quase tudo como essencial. O usuário ajusta na lista, e o teste real com a bíblia vai dizer se o prompt precisa de exemplos.
 - **Contexto do modelo:** as páginas como fonte, mais os fatos, ficam abaixo de 12.000 caracteres por bloco na maioria dos casos. Acima disso, vale o `num_ctx` que já existe.
+
+## Verificação na tela (5.1)
+
+Feita com `biblia-sagrada.pdf`, páginas 3 a 5 do arquivo (as páginas 1 e 2 são capa e índice; o Gênesis capítulos 1 a 3 começa na 3), modelo `qwen3.5:9b`, 5 min por episódio.
+
+- **Wizard:** Integral, Resumo fiel (marcado) e Inspiração; o nível aparece só no Resumo fiel.
+- **Extração:** 52 fatos em ~72 s, todos com página e importância.
+- **Estimativa:** Equilibrado 52 fatos ≈ 5 episódios (21,7 min); Essencial 36 ≈ 3; tirando um fato, 35 ≈ 3 (14,6 min). "Gerar episódios" criou 3 episódios (12, 12 e 11 fatos), e o fato tirado não entrou nos blocos.
+- **25 s por fato:** o episódio 1 (12 fatos) saiu com 20 cenas e 178 s, ~15 s por fato. A estimativa ficou ~40% acima do real; fica como está (é estimativa e erra para mais episódios curtos, não para cortes).
+- **Narração:** 1032 caracteres narrados contra 7705 do trecho-fonte (~13%), com outras palavras e 0 termos sem fonte.
+- **Ressalva:** o modelo narrou um fato tirado ("A terra estava informe e vazia"), vindo do trecho-fonte que acompanha o prompt. A conferência invertida não pega isso (não é nome nem número novo). Fica como limitação conhecida do modelo pequeno.
+
+Bugs achados e corrigidos na verificação:
+- Criar a série no Resumo fiel gerava o enredo na hora (o job falhava com "Não há fatos marcados"): agora a criação extrai os fatos e abre o Plano.
+- Trocar o nível dava "Dados inválidos": o PUT do projeto valida o projeto inteiro e o Plano mandava só `nivel_resumo`. O corpo completo sai de `frontend/src/corpo_projeto.ts`, usado também pela troca do narrador (que deixava de fora o modo do documento, o nível e o visual).
+- Cenas do narrador sem fala passavam no modo resumo (2 de 23 cenas com fala): o resumo recusa narrador vazio e pede de novo uma vez; se ainda vier vazio, a cena narra a própria descrição; nova tentativa fora do esquema fica com a primeira resposta válida.
+

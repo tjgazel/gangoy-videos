@@ -11,6 +11,12 @@ Com documento e `modo_documento` `"resumo"`, o job `extrair_fatos` SHALL ler o r
 - **WHEN** o job é cancelado depois do primeiro de dois lotes
 - **THEN** a lista de fatos anterior continua igual
 
+Criar uma série com documento no modo `resumo` SHALL enfileirar a extração dos fatos, e não o enredo, e SHALL abrir a aba Plano; o enredo só sai do "Gerar episódios".
+
+#### Scenario: Criação no Resumo fiel (teste automatizado)
+- **WHEN** o wizard cria uma série com um PDF no Resumo fiel
+- **THEN** o documento é enviado, a extração dos fatos é enfileirada, o enredo não é pedido e a tela abre o Plano
+
 ### Requirement: Validação dos fatos
 Uma resposta de lote inválida ou com fato de página fora do lote SHALL ter uma única nova tentativa, com os erros no prompt; se falhar de novo, o job SHALL falhar sem gravar nada.
 
@@ -60,6 +66,20 @@ No modo `resumo`, o prompt da fase 2 de cada bloco SHALL listar os fatos do bloc
 #### Scenario: Prompt do resumo fiel (teste automatizado)
 - **WHEN** o bloco 1 de um episódio em modo resumo é gerado com um Ollama fake
 - **THEN** o prompt contém os fatos do bloco, o trecho das páginas e as instruções de recontar sem inventar e de não narrar o trecho inteiro
+
+Toda cena do narrador SHALL ter fala. Cena do narrador com `texto_fala` vazio SHALL provocar uma nova tentativa, que pede a narração; se ainda vier vazia, a cena SHALL narrar a própria descrição. Se a nova tentativa vier fora do esquema e a primeira era válida, o bloco SHALL ser gravado com a primeira.
+
+#### Scenario: Narrador sem fala é pedido de novo (teste automatizado)
+- **WHEN** a primeira resposta traz uma cena do narrador com fala vazia e a segunda narra todas
+- **THEN** o segundo prompt pede a narração das cenas do narrador, e as cenas gravadas são as da segunda resposta
+
+#### Scenario: Narrador ainda sem fala (teste automatizado)
+- **WHEN** as duas respostas trazem a mesma cena do narrador sem fala
+- **THEN** a cena é gravada com a própria descrição como fala
+
+#### Scenario: Nova tentativa inválida (teste automatizado)
+- **WHEN** a primeira resposta é válida com um narrador sem fala e a segunda vem fora do esquema
+- **THEN** o bloco é gravado com a primeira resposta, com a descrição na cena sem fala
 
 ### Requirement: Conferência invertida
 No modo `resumo`, depois de cada bloco o servidor SHALL extrair das falas os nomes próprios (palavras com inicial maiúscula fora do começo da frase) e os números escritos com algarismos, e SHALL conferir se cada um aparece no recorte do projeto, comparando sem diferenças de maiúsculas e de acentos. Os termos sem fonte SHALL provocar uma nova tentativa, que os lista. Se ainda sobrar algum, o bloco SHALL ser gravado e o episódio SHALL somar os termos em `termos_sem_fonte`.

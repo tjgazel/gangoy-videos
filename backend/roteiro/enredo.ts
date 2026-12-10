@@ -1703,6 +1703,10 @@ export async function gerar_cenas_bloco(
       const erros = termos.length > 0
         ? [`termos sem fonte no documento: ${termos.map((t) => `"${t}"`).join(' | ')}. Use só nomes e números que aparecem no trecho-fonte`]
         : []
+      // O resumo é narrado: cena do narrador sem fala deixaria o fato sem voz nem legenda.
+      if (cenas.some((c) => narrador_sem_fala(c))) {
+        erros.push('cenas do narrador sem "texto_fala": cada uma deve recontar, com outras palavras, o fato que ilustra')
+      }
       return { frases: [], termos, erros }
     }
     if (!conferir) return { frases: [], termos: [], erros: [] }
@@ -1725,11 +1729,16 @@ export async function gerar_cenas_bloco(
 A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
       'Corrija e devolva o JSON completo.'
     const pedido_novo = pedido_das_fases(projeto.modelo, prompt_novo)
+    const anterior = validacao
     validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido_novo, signal), rotulo, teto, limite_s, faixa)
+    // Nova tentativa fora do esquema: se a primeira era válida (só faltou narração ou sobrou termo), fica com ela.
+    if (!validacao.valido && anterior.valido) validacao = anterior
     if (!validacao.valido) throw validacao.falha
     narracao = conferir_narracao(validacao.valor.cenas)
   }
   const resposta = validacao.valor
+  // Resumo: narrador ainda sem fala depois da nova tentativa narra a descrição da cena (o fato recontado).
+  if (resumo) for (const c of resposta.cenas) if (narrador_sem_fala(c)) c.texto_fala = c.descricao
 
   // Os personagens novos do bloco entram no cast (visual, gênero e voz) antes das cenas.
   const fonte = { personagens: resposta.personagens, cenas: resposta.cenas }
@@ -1818,4 +1827,10 @@ export async function gerar_cenas_episodio(
     total += r.cenas
     if (!r.proximo) return { cenas: total, proximo: ler_episodio(banco, projeto_id, n + 1) !== undefined }
   }
+}
+
+// Cena do narrador (falante vazio ou "narrador") com a fala vazia ou só de espaços.
+function narrador_sem_fala(c: { texto_fala?: string | null; falante?: string | null }): boolean {
+  const falante = (c.falante ?? '').trim().toLowerCase()
+  return (falante === '' || falante === 'narrador') && !(c.texto_fala ?? '').trim()
 }

@@ -5,6 +5,7 @@ import { atualizar_projeto, extrair_fatos, listar_fatos } from '@/api'
 import type { NivelResumo, RespostaFatos } from '@/api'
 import { useFilaStore } from '@/stores/fila'
 import { job_fatos, useProjetoAtualStore } from '@/stores/projeto_atual'
+import { corpo_projeto } from '@/corpo_projeto'
 import type { ListaFatosRef } from '../lista_fatos'
 import { SUGESTAO_PADRAO, type ErroEnvio, type ErroGeracao } from './use_erro_envio'
 
@@ -73,10 +74,11 @@ export function use_fatos_plano(projeto_id: string | null, gerando: boolean, err
 
   // Trocar o nível salva `nivel_resumo` (o servidor remarca os fatos) e recarrega a lista.
   async function trocar_nivel(nivel: NivelResumo): Promise<void> {
-    if (!projeto_id) return
+    if (!projeto_id || !projeto) return
     erro.limpar()
     try {
-      await atualizar_projeto(projeto_id, { nivel_resumo: nivel })
+      await atualizar_projeto(projeto_id, corpo_projeto(projeto, { nivel_resumo: nivel }))
+      await useProjetoAtualStore.getState().recarregar()
       await Promise.all([carregar(), lista_ref.current?.recarregar()])
     } catch (e: unknown) {
       erro.registrar(e, 'Falha ao trocar o nível do resumo.')

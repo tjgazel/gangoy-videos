@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   criar_projeto: vi.fn(),
   criar_personagem: vi.fn(),
   gerar_enredo: vi.fn(),
+  extrair_fatos: vi.fn(),
   enviar_documento: vi.fn(),
   analisar_documento: vi.fn(),
   listar_modelos_ollama: vi.fn(),
@@ -95,6 +96,7 @@ function abrir(canal = 'c1') {
       { path: '/canais/:id/series', element: <div data-testid="pagina-series" /> },
       { path: '/canais/:id/series/nova', element: <NovoProjeto /> },
       { path: '/projetos/:id/roteiro', element: <div data-testid="pagina-roteiro" /> },
+      { path: '/projetos/:id/plano', element: <div data-testid="pagina-plano" /> },
     ],
     { initialEntries: [`/canais/${canal}/series/nova`] },
   )
@@ -112,6 +114,7 @@ describe('novo_projeto (tela)', () => {
     api.criar_projeto.mockResolvedValue({ id: 'p9' })
     api.criar_personagem.mockResolvedValue({})
     api.gerar_enredo.mockResolvedValue({ jobs: [{ id: 'j1', referencia: 'enredo:p9:final' }] })
+    api.extrair_fatos.mockResolvedValue({ jobs: [{ id: 'j2', referencia: 'fatos:p9' }] })
     api.ler_canal.mockImplementation(async (id: string) => {
       if (id !== 'c1') throw Object.assign(new Error('Canal não encontrado.'), { status: 404 })
       return { id: 'c1', nome: 'Gangoy Bíblia', referencias: [] }
@@ -184,7 +187,7 @@ describe('novo_projeto (tela)', () => {
 
   it('Wizard com documento: 7 minutos, documento enviado antes do enredo e rota ao roteiro', async () => {
     const arquivo = new File(['# História'], 'historia.md', { type: 'text/markdown' })
-    extra.ideia = { documento: arquivo }
+    extra.ideia = { documento: arquivo, modo_documento: 'integral' }
     extra.tecnica = { max_min_episodio: 7 }
     api.enviar_documento.mockResolvedValue({ nome: 'historia.md', caracteres: 10 })
     const user = userEvent.setup()
@@ -205,10 +208,24 @@ describe('novo_projeto (tela)', () => {
     const user = userEvent.setup()
     const router = abrir()
     await preencher_e_criar(user)
-    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/plano'))
 
     expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ modo_documento: 'resumo', nivel_resumo: 'detalhado' })
     expect(api.enviar_documento).toHaveBeenCalledWith('p9', arquivo, { pagina_inicio: '5', pagina_fim: '52' })
+  })
+
+  it('Resumo fiel: extrai os fatos (sem gerar o enredo) e abre o Plano', async () => {
+    const arquivo = new File(['%PDF'], 'livro.pdf', { type: 'application/pdf' })
+    extra.ideia = { documento: arquivo }
+    api.enviar_documento.mockResolvedValue({ nome: 'livro.pdf', caracteres: 10 })
+    const user = userEvent.setup()
+    const router = abrir()
+    await preencher_e_criar(user)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/plano'))
+
+    expect(api.extrair_fatos).toHaveBeenCalledWith('p9')
+    expect(api.gerar_enredo).not.toHaveBeenCalled()
+    expect(api.enviar_documento.mock.invocationCallOrder[0]).toBeLessThan(api.extrair_fatos.mock.invocationCallOrder[0])
   })
 
   it('Padrão conforme o elenco: com semente "Uma voz por personagem"; sem semente "Um narrador"', async () => {

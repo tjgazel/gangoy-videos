@@ -1,5 +1,6 @@
 // Vozes de um episódio: um seletor por dono que fala nas cenas, com o uso de vozes do projeto (alerta de
 // continuidade). A troca do narrador grava o projeto; a de um personagem, o personagem; depois recarrega.
+import { corpo_projeto } from '@/corpo_projeto'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   atualizar_projeto, atualizar_voz_personagem, listar_vozes, uso_vozes,
@@ -72,12 +73,7 @@ export function use_vozes_episodio(projeto_id: string, cenas_do_ep: Cena[]) {
       if (chave === 'narrador') {
         const p = projeto
         if (!p) return
-        await atualizar_projeto(projeto_id, {
-          titulo: p.titulo, descricao: p.descricao, modelo: p.modelo, estilo: p.estilo, resolucao: p.resolucao,
-          duracao_cena_s: p.duracao_cena_s, num_cenas: p.num_cenas, modo_voz: p.modo_voz, voz_narrador: nova,
-          checkpoint: p.checkpoint, modo_video: p.modo_video, modelo_movimento: p.modelo_movimento,
-          fallback_ken_burns: p.fallback_ken_burns, max_min_episodio: p.max_min_episodio,
-        })
+        await atualizar_projeto(projeto_id, corpo_projeto(p, { voz_narrador: nova }))
       } else {
         await atualizar_voz_personagem(projeto_id, chave, nova)
       }

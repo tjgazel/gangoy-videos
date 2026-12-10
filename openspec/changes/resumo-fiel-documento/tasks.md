@@ -28,4 +28,4 @@
 
 ## 5. Verificação
 
-- [ ] 5.1 Rodar a suíte completa e o typecheck, conferir os cenários automatizados pela spec e fazer a verificação na tela com o usuário: um projeto com a bíblia (páginas 1 a 3) em Resumo fiel, a extração, a troca de nível, um fato tirado e "Gerar episódios". Registrar no design a contagem real de fatos, os episódios e se os 25 s por fato bateram.
+- [x] 5.1 Rodar a suíte completa e o typecheck, conferir os cenários automatizados pela spec e fazer a verificação na tela com o usuário: um projeto com a bíblia (páginas 1 a 3) em Resumo fiel, a extração, a troca de nível, um fato tirado e "Gerar episódios". Registrar no design a contagem real de fatos, os episódios e se os 25 s por fato bateram.

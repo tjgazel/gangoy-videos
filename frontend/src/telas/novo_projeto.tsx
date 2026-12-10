@@ -1,12 +1,12 @@
 // Tela "Nova série": wizard de 2 passos (Ideia e Técnica), em /canais/:id/series/nova. Lê o canal da
 // rota, mostra o nome no topo e cria a série nele. Ao criar: projeto → documento (se houver) →
-// personagens-semente (só o nome) → enredo enfileirado → etapa Roteiro, onde a geração aparece ao
+// personagens-semente (só o nome) → enredo enfileirado → etapa Roteiro (no Resumo fiel: extração de fatos → Plano), onde a geração aparece ao
 // vivo. Se as sementes ou o enredo falharem depois de criar o projeto, navega mesmo assim para o
 // Roteiro, onde há "Gerar de novo". Canal inexistente mostra a mensagem e o link para /canais.
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, Loader2 } from 'lucide-react'
-import { criar_personagem, criar_projeto, enviar_documento, gerar_enredo } from '@/api'
+import { criar_personagem, criar_projeto, enviar_documento, extrair_fatos, gerar_enredo } from '@/api'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { IndicadorPassos } from '@/componentes/serie/nova/indicador_passos'
 import { PassoIdeia } from '@/componentes/serie/nova/passo_ideia'
@@ -114,13 +114,16 @@ export default function NovoProjeto() {
         // a semente pode ser adicionada depois na etapa Personagens
       }
     }
+    // Resumo fiel: primeiro a IA extrai os fatos; o enredo só sai do "Gerar episódios" no Plano.
+    const resumo = !!ideia.documento && (ideia.modo_documento ?? 'resumo') === 'resumo'
     try {
-      await gerar_enredo(id)
+      if (resumo) await extrair_fatos(id)
+      else await gerar_enredo(id)
     } catch {
-      // o Roteiro oferece "Gerar de novo"
+      // o Plano oferece "Extrair fatos" e o Roteiro, "Gerar de novo"
     }
     set_enviando(false)
-    void navigate(`/projetos/${id}/roteiro`)
+    void navigate(`/projetos/${id}/${resumo ? 'plano' : 'roteiro'}`)
   }
 
   return (

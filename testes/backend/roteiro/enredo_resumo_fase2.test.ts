@@ -33,7 +33,9 @@ function chat_fake(respostas: string[][]): { chat: FuncaoChatOllama; pedidos: Pe
     const numeros = [...conteudo(pedido).matchAll(/=== EPISÓDIO (\d+) ===/g)].map((m) => Number(m[1]))
     const corpo = numeros.length > 0
       ? { ok: true, enredo: 'Enredo.', personagens: [], episodios: numeros.map((n) => ({ numero: n, titulo: `Ep ${n}`, resumo: `Resumo ${n}` })) }
-      : {
+      : respostas[Math.min(proxima, respostas.length - 1)][0] === 'INVALIDA'
+        ? (proxima++, { ok: true, cenas: [{ ordem: 1 }] })
+        : {
           ok: true,
           cenas: respostas[Math.min(proxima++, respostas.length - 1)].map((fala, i) => ({
             ordem: i + 1, descricao: `Cena ${i + 1}`, texto_fala: fala, falante: 'narrador', prompt_visual: 'a quiet scene', duracao_s: 5,
@@ -123,5 +125,24 @@ describe('gerar_cenas_bloco · modo resumo', () => {
     await gerar_cenas_bloco(r.banco, r.id, 1, 1, { chat: fake.chat })
     const ep = r.banco.prepare('SELECT termos_sem_fonte FROM episodios WHERE projeto_id = ? AND numero = 1').get(r.id) as { termos_sem_fonte: number }
     expect(ep.termos_sem_fonte).toBe(0)
+  })
+
+  it('cena do narrador sem fala leva a uma nova tentativa que pede a narração', async () => {
+    const r = await gerar([['Então Ana achou um mapa.', ''], FIEL])
+    expect(r.pedidos).toHaveLength(2)
+    expect(conteudo(r.pedidos[1])).toContain('cenas do narrador sem "texto_fala"')
+    expect(r.falas).toEqual(FIEL)
+  })
+
+  it('narrador ainda sem fala depois da nova tentativa: a cena narra a própria descrição', async () => {
+    const r = await gerar([['Então Ana achou um mapa.', ''], ['Então Ana achou um mapa.', '  ']])
+    expect(r.pedidos).toHaveLength(2)
+    expect(r.falas).toEqual(['Então Ana achou um mapa.', 'Cena 2'])
+  })
+
+  it('nova tentativa inválida depois de uma resposta válida: grava a primeira, com a descrição no narrador vazio', async () => {
+    const r = await gerar([['Então Ana achou um mapa.', ''], ['INVALIDA']])
+    expect(r.pedidos).toHaveLength(2)
+    expect(r.falas).toEqual(['Então Ana achou um mapa.', 'Cena 2'])
   })
 })
