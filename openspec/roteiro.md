@@ -1,0 +1,29 @@
+# Roteiro da reconstrução
+
+Fonte única da ordem das changes do app novo. Toda change nova sai daqui, na ordem. Mudou a ordem, atualize este arquivo no mesmo commit da change que a motivou.
+
+Premissas: reconstrução do zero, sem compatibilidade com o antigo; tudo local (Ollama, ComfyUI, VoxCPM2), API externa só se estritamente necessária; hierarquia Canal → Série (= playlist) → Episódio.
+
+**Regra de ordem:** construir na ordem em que os dados correm no uso do app, para que cada etapa já encontre pronto o que consome:
+descobrir nicho e canais → estudar referências → formato → pacote (título e promessa) → referências visuais → cenas → revisão → publicação → treinador.
+Exceção só por dependência real (o treinador precisa de vídeos publicados).
+
+| # | Change | Estado | Resumo |
+|---|--------|--------|--------|
+| 1 | estudio-base, frontend-react, estudar-referencias, resumo-fiel-documento | feito | Base de dados, telas, estudo de referências e resumo fiel do documento |
+| 2 | narracao-primeiro | feito | Voz → palavras com tempo (whisper) → cenas; linha do tempo JSON renderizada no Remotion |
+| 3 | kits-e-motores | feito | Kits de modelos, Z-Image Turbo, Wan 2.2 14B, ACE-Step, MMAudio, um ComfyUI por placa |
+| 4 | descobrir-canais | feito (verificada no Chrome; a arquivar) | Entrada: nicho/tema → canais de referência encontrados e avaliados → estudo de referências |
+| 5 | **modelo-padrao** | **a planejar (próxima)** | Um modelo do Ollama só, com visão, escolhido na tela Sistema e usado por todos os jobs de IA; sai a escolha por projeto e as regras de fallback espalhadas, para o Ollama não trocar de modelo na GPU |
+| 6 | formatos | planejada (ajustar: delta de esquema-banco conta as tabelas do radar) | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
+| 7 | pacote-publicacao | a planejar | Título, promessa e capa definidos antes do roteiro; descrição, tags |
+| 8 | referencias-visuais | a planejar | Personagens e cenários com imagem de referência aprovada; cena gerada consultando as referências |
+| 9 | tipos-de-cena | planejada (ajustar) | Gráficos, imagem animada e vídeo IA por cena; música e efeitos. Ajustar ao formato e às referências visuais |
+| 10 | checagens-e-revisao | a planejar | Checagens automáticas e painel Aprovar/Reprovar do episódio pronto |
+| 11 | esteira-e-publicacao | a planejar | Produção em lote, shorts, publicação agendada no YouTube |
+| 12 | treinador | a planejar | Análise dos resultados do próprio canal e recomendações |
+
+## Pendências transversais
+- **Site público** (política de privacidade, termos, início): repositório separado em `D:\Projects\gangoy-videos-site-github` (GitHub Pages, `<usuario>.github.io`). Exigido pelo Google para publicar o app OAuth e pela auditoria dos YouTube API Services.
+- **Prazo de 30 dias dos dados da API do YouTube:** a política do site promete exclusão em até 30 dias; o app cumpre desde a tarefa 8.1 da descobrir-canais (limpeza ao subir a API e a cada 24 h; referências estudadas ficam).
+- **Auditoria dos YouTube API Services:** sem ela, vídeos enviados pela API ficam privados. Pedir quando a publicação estiver pronta.

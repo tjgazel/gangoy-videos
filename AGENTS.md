@@ -20,6 +20,7 @@ O modelo roda no Ollama local, com a GPU quase toda ocupada pelo modelo e pelo K
 
 ## Desenvolvimento com OpenSpec
 Funcionalidade nova ou grande (lógica nova em mais de 1 arquivo, ou mais de 3 tarefas) segue o OpenSpec, com artefatos em `openspec/changes/<nome>/` (proposal, specs, design, tasks). Correção pequena não precisa: corrija e teste.
+- **Roteiro:** a ordem das changes da reconstrução fica em `openspec/roteiro.md`. Antes de propor, confira ali qual é a próxima; ao propor, arquivar ou reordenar, atualize o arquivo.
 - Fluxo: `propose` (planejar) → `apply` (implementar) → `archive` (arquivar). `explore` é para pensar antes de planejar; `update` e `sync` ajustam a change e as specs.
 - Como chamar: Claude Code `/opsx:propose`; opencode `/opsx-propose`; dsh pela skill `openspec-propose`. Os demais seguem o mesmo padrão (`apply`, `archive`, `explore`, `update`, `sync`).
 - No opencode, rode os comandos `/opsx-*` no agente `build`: o agente `plan` só grava em `~/.opencode/plan/`, nunca em `openspec/`. Se o plano já estiver lá, **mova-o** com `mv` (nunca reescreva o conteúdo) para `openspec/changes/<nome>/` e confira que `~/.opencode/plan/` ficou sem os arquivos.
