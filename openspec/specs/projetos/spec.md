@@ -35,21 +35,6 @@ servirá como nome da pasta `projetos/<alias>/` no workspace.
 - **WHEN** um segundo projeto é criado com o mesmo título "Minha Série Aventura"
 - **THEN** o segundo recebe `alias: "minha-serie-aventura-2"`
 
-### Requirement: Checkpoint do projeto
-O contrato de projeto SHALL incluir `checkpoint` (arquivo do checkpoint SDXL ou `null`).
-Na criação sem `checkpoint`, o servidor SHALL gravar o primeiro checkpoint instalado na
-ordem do catálogo, ou `null` se não houver. Com `checkpoint` nulo, o render SHALL usar o
-primeiro instalado no envio. Projetos anteriores à migration SHALL ficar com `null`.
-
-#### Scenario: Padrão no primeiro instalado (teste automatizado)
-- **WHEN** um projeto é criado sem `checkpoint` e o checkpoint SDXL do catálogo está instalado
-- **THEN** a resposta traz `checkpoint` igual ao arquivo desse checkpoint; sem nenhum
-  instalado, traz `null`
-
-#### Scenario: Migration preserva projetos antigos (teste automatizado)
-- **WHEN** a migration `010` roda num banco com projetos já criados
-- **THEN** os projetos continuam legíveis e com `checkpoint` nulo
-
 ### Requirement: Validação do checkpoint na atualização
 `PUT /api/projetos/:id` SHALL aceitar `checkpoint` só com o `arquivo` de um item `checkpoint`
 do catálogo, ou `null`; outro valor SHALL responder `400` citando o campo.
@@ -58,29 +43,8 @@ do catálogo, ou `null`; outro valor SHALL responder `400` citando o campo.
 - **WHEN** o projeto é atualizado com `checkpoint: "qualquer.safetensors"` fora do catálogo
 - **THEN** a resposta é `400` com mensagem em pt-BR citando `checkpoint`
 
-### Requirement: Modo de vídeo por projeto
-O contrato de projeto SHALL incluir `modo_video` (`"ken_burns"` | `"movimento"`, default
-`"ken_burns"`), `modelo_movimento` (`"ltx"` | `"wan"`, default `"ltx"`) e `fallback_ken_burns`
-(booleano, default `true`). Projetos criados antes dos campos SHALL ler os defaults. Valor fora
-da lista SHALL ser rejeitado citando o campo.
-
-#### Scenario: Default e persistência (teste automatizado)
-- **WHEN** um projeto é criado sem os campos e depois atualizado com `modo_video: "movimento"`,
-  `modelo_movimento: "wan"` e `fallback_ken_burns: false`
-- **THEN** a primeira leitura devolve `"ken_burns"`, `"ltx"` e `true`, e a segunda devolve os
-  valores atualizados
-
-#### Scenario: Valor inválido (teste automatizado)
-- **WHEN** um projeto é atualizado com `modo_video: "slideshow"` ou `modelo_movimento: "sora"`
-- **THEN** a resposta é 400 citando o campo inválido
-
-#### Scenario: Migração de projeto existente (teste automatizado)
-- **WHEN** as migrations `011` e `014` rodam num banco com projetos já gravados
-- **THEN** todos ficam com `modo_video = "ken_burns"`, `modelo_movimento = "ltx"` e
-  `fallback_ken_burns = 1`, e rodar a migração de novo não falha
-
 ### Requirement: Máximo de minutos por episódio
-O projeto SHALL ter `max_min_episodio`, a duração alvo do episódio em minutos (tolerância de ±1), um inteiro de 3 a 10 com padrão 5, aceito na criação e no PUT. A migration 017 SHALL levar para 5 os valores antigos fora dessa faixa. Um PUT sem o campo SHALL manter o valor atual, e um valor fora da faixa SHALL dar 400. `num_cenas` SHALL aceitar qualquer total maior ou igual a 0, sem o teto antigo de 30.
+O projeto SHALL ter `max_min_episodio`, a duração alvo do episódio em minutos (tolerância de ±1), um inteiro de 3 a 10 com padrão 5, aceito na criação e no PUT. Um PUT sem o campo SHALL manter o valor atual, e um valor fora da faixa SHALL dar 400. `num_cenas` SHALL aceitar qualquer total maior ou igual a 0, sem o teto antigo de 30.
 
 #### Scenario: Padrão e atualização (teste automatizado)
 - **WHEN** um projeto é criado sem `max_min_episodio` e depois recebe um PUT com 7
@@ -127,9 +91,29 @@ O projeto SHALL ter `modo_documento` (`"integral"` | `"resumo"` | `"inspiracao"`
 - **WHEN** o usuário envia um PDF no wizard do projeto novo
 - **THEN** o modo aparece com as opções Integral, Resumo fiel e Inspiração, com Resumo fiel marcado, e o nível de resumo aparece só com o Resumo fiel
 
-### Requirement: Migração do modo
-A migration SHALL gravar `"integral"` nos projetos que tinham `seguir_documento` ligado e `"inspiracao"` nos que o tinham desligado.
+### Requirement: Checkpoint padrão do projeto
+O contrato de projeto SHALL incluir `checkpoint` (arquivo do checkpoint SDXL ou `null`).
+Na criação sem `checkpoint`, o servidor SHALL gravar o primeiro checkpoint instalado na
+ordem do catálogo, ou `null` se não houver. Com `checkpoint` nulo, o render SHALL usar o
+primeiro instalado no envio.
 
-#### Scenario: Projetos antigos mantêm o comportamento (teste automatizado)
-- **WHEN** a migration roda num banco com um projeto com `seguir_documento` 1 e outro com 0
-- **THEN** o primeiro fica com `modo_documento` `"integral"` e o segundo com `"inspiracao"`
+#### Scenario: Padrão no primeiro instalado (teste automatizado)
+- **WHEN** um projeto é criado sem `checkpoint` e o checkpoint SDXL do catálogo está instalado
+- **THEN** a resposta traz `checkpoint` igual ao arquivo desse checkpoint; sem nenhum
+  instalado, traz `null`
+
+### Requirement: Modo de vídeo do projeto
+O contrato de projeto SHALL incluir `modo_video` (`"ken_burns"` | `"movimento"`, default
+`"ken_burns"`), `modelo_movimento` (`"ltx"` | `"wan"`, default `"ltx"`) e `fallback_ken_burns`
+(booleano, default `true`). Valor fora
+da lista SHALL ser rejeitado citando o campo.
+
+#### Scenario: Default e persistência (teste automatizado)
+- **WHEN** um projeto é criado sem os campos e depois atualizado com `modo_video: "movimento"`,
+  `modelo_movimento: "wan"` e `fallback_ken_burns: false`
+- **THEN** a primeira leitura devolve `"ken_burns"`, `"ltx"` e `true`, e a segunda devolve os
+  valores atualizados
+
+#### Scenario: Valor inválido (teste automatizado)
+- **WHEN** um projeto é atualizado com `modo_video: "slideshow"` ou `modelo_movimento: "sora"`
+- **THEN** a resposta é 400 citando o campo inválido

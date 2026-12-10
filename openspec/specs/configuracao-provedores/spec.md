@@ -16,11 +16,17 @@ O app SHALL ter uma página "Configurações", aberta pelo rail, com as seções
 - **WHEN** o usuário clica em Configurações no rail do app rodando
 - **THEN** a página abre com o cartão YouTube e a pasta de trabalho atual
 
-### Requirement: Credenciais cifradas e nunca devolvidas
+### Requirement: Credenciais OAuth do YouTube
+O cartão do YouTube SHALL guardar o Client ID (não secreto) e o Client Secret (secreto) de um app OAuth do Google Cloud, com as mesmas regras de cifra e máscara, e SHALL mostrar o estado "Conta não conectada", já que a conexão da conta fica para uma change futura.
+
+#### Scenario: Salvar credenciais do YouTube (teste automatizado)
+- **WHEN** Client ID e Client Secret são salvos
+- **THEN** a resposta traz o Client ID inteiro, o Client Secret só com o final e o estado "Conta não conectada"
+
+### Requirement: Segredos de provedor cifrados e mascarados
 O backend SHALL guardar no banco do app os campos secretos de cada provedor (hoje, o Client Secret do YouTube) cifrados com a proteção de dados do usuário do Windows, nunca em texto puro.
 - Nenhuma resposta da API SHALL conter o valor de um campo secreto. O backend SHALL devolver só se ele está preenchido e os seus quatro últimos caracteres.
 - Campos não secretos SHALL ser guardados e devolvidos sem cifra.
-- A migration 038 SHALL apagar as linhas do ElevenLabs, com a chave cifrada, a cota, o preço e o câmbio.
 
 #### Scenario: Banco sem texto puro (teste automatizado)
 - **WHEN** o Client Secret `segredo_123456abcd` é salvo pelo endpoint do YouTube
@@ -38,17 +44,6 @@ O backend SHALL guardar no banco do app os campos secretos de cada provedor (hoj
 - **WHEN** o usuário remove o Client Secret do YouTube
 - **THEN** o campo deixa de estar configurado
 
-#### Scenario: Chave antiga do ElevenLabs apagada (teste automatizado)
-- **WHEN** a migration 038 roda num banco com a chave do ElevenLabs salva
-- **THEN** a tabela `provedores` não tem mais linha `elevenlabs`, e as linhas do YouTube seguem iguais
-
 #### Scenario: Falha de cifra (teste automatizado)
 - **WHEN** a cifra do Windows falha ao salvar
 - **THEN** o backend responde com erro em pt-BR, não grava nada e não registra o segredo em log
-
-### Requirement: Credenciais OAuth do YouTube
-O cartão do YouTube SHALL guardar o Client ID (não secreto) e o Client Secret (secreto) de um app OAuth do Google Cloud, com as mesmas regras de cifra e máscara, e SHALL mostrar o estado "Conta não conectada", já que a conexão da conta fica para uma change futura.
-
-#### Scenario: Salvar credenciais do YouTube (teste automatizado)
-- **WHEN** Client ID e Client Secret são salvos
-- **THEN** a resposta traz o Client ID inteiro, o Client Secret só com o final e o estado "Conta não conectada"

@@ -170,17 +170,6 @@ O dock de jobs SHALL mostrar o job em execução com o componente `progresso_job
 - **WHEN** há 60 jobs `concluido` e 3 em `erro` e o cliente pede `status=erro`
 - **THEN** a resposta traz só os 3 com erro e `total` 3
 
-### Requirement: Momento de término do job
-O job SHALL ter `finalizado_em`, gravado pelo relógio do servidor quando passa a `concluido`, `erro` ou `interrompido`, e nulo enquanto está `pendente` ou `executando`. Retomar SHALL limpar o campo. A migration SHALL preencher os jobs já finalizados com `cancelado_em` ou, sem ele, `criado_em`.
-
-#### Scenario: Término gravado e limpo (teste automatizado)
-- **WHEN** com um relógio falso em T, um job conclui; outro falha e depois é retomado
-- **THEN** o primeiro tem `finalizado_em` T, e o segundo tem `finalizado_em` T após a falha e nulo após a retomada
-
-#### Scenario: Migration preenche os antigos (teste automatizado)
-- **WHEN** a migration roda num banco com um job `concluido`, um `interrompido` com `cancelado_em` e um `pendente`
-- **THEN** o concluído fica com `finalizado_em` igual a `criado_em`, o interrompido igual a `cancelado_em` e o pendente nulo
-
 ### Requirement: Limpeza do histórico por idade
 No boot e a cada 24 horas, o servidor SHALL apagar os jobs `concluido` com `finalizado_em` de mais de 7 dias e os `erro` ou `interrompido` de mais de 30 dias. Jobs `pendente` ou `executando` SHALL ficar sempre. Um job `erro` SHALL ficar enquanto for o mais recente da sua `referencia`. A remoção SHALL ser anunciada aos clientes como as demais.
 
@@ -240,3 +229,10 @@ Cada linha da tela Jobs SHALL ter uma caixa de seleção, e o cabeçalho SHALL t
 #### Scenario: Ações em lote na tela (verificação na tela)
 - **WHEN** o usuário marca alguns jobs com erro e clica em "Descartar (N)"
 - **THEN** eles somem da lista, o alerta do dock diminui na mesma quantidade e "Limpar concluídos" continua no lugar
+
+### Requirement: Término do job registrado
+O job SHALL ter `finalizado_em`, gravado pelo relógio do servidor quando passa a `concluido`, `erro` ou `interrompido`, e nulo enquanto está `pendente` ou `executando`. Retomar SHALL limpar o campo.
+
+#### Scenario: Término gravado e limpo (teste automatizado)
+- **WHEN** com um relógio falso em T, um job conclui; outro falha e depois é retomado
+- **THEN** o primeiro tem `finalizado_em` T, e o segundo tem `finalizado_em` T após a falha e nulo após a retomada

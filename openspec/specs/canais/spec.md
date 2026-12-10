@@ -40,10 +40,3 @@ A `marca` SHALL ter `cor_principal` e `cor_destaque` (hex `#RRGGBB`), `fonte_tit
 #### Scenario: Vincular referências (teste automatizado)
 - **WHEN** duas referências são vinculadas ao canal e depois uma delas é excluída
 - **THEN** a leitura do canal traz primeiro as duas e, depois da exclusão, só a restante
-
-### Requirement: Recomeço do banco
-A migration 041 SHALL apagar todos os projetos e o que depende deles (episódios, cenas, personagens e fichas), mantendo as referências, as vozes e as configurações. Os arquivos de mídia dos projetos apagados não precisam ser removidos do disco.
-
-#### Scenario: Projetos de teste apagados (teste automatizado)
-- **WHEN** a migration roda num banco com 2 projetos, 1 referência e 1 voz salva
-- **THEN** sobram 0 projetos, 0 episódios e 0 cenas, e a referência e a voz continuam

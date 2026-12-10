@@ -80,32 +80,6 @@ O enredo SHALL devolver os personagens que falam (`nome`, `descricao_visual`, `g
 - **WHEN** o enredo é gerado de novo e o modelo devolve um personagem já existente, com visual editado, usando um visual diferente, e mais um personagem novo
 - **THEN** o visual editado é mantido e o personagem novo é o único criado
 
-### Requirement: Fichas de objetos e cenários
-Cada ficha do projeto SHALL ter um tipo: `personagem` (padrão, inclusive nas fichas existentes), `objeto` ou `cenario`. Objetos e cenários SHALL ter nome, `descricao_visual`, `descricao_visual_en`, seed e origem, sem gênero nem voz. O nome SHALL ser único no projeto entre todos os tipos. A API de personagens SHALL devolver o tipo e aceitá-lo na criação.
-
-#### Scenario: Fichas antigas viram personagem (teste automatizado)
-- **WHEN** a migration roda num banco com personagens já cadastrados
-- **THEN** todos ficam com tipo `personagem`, com gênero e voz como estavam
-
-#### Scenario: Criar objeto pela API (teste automatizado)
-- **WHEN** o cliente cria a ficha "Ovo" com tipo `objeto` e visual
-- **THEN** a resposta traz o tipo `objeto`, sem gênero nem voz, e o objeto não entra na escolha automática de voz
-
-#### Scenario: Nome repetido entre tipos (teste automatizado)
-- **WHEN** já existe o personagem "Léo" e o cliente cria o cenário "Léo"
-- **THEN** a API responde 409 citando o nome repetido
-
-### Requirement: Faixa etária do personagem
-A ficha de tipo `personagem` SHALL ter `faixa_etaria` (`crianca`, `adulto`, `idoso` ou nula, tratada como adulto). A API de personagens SHALL devolvê-la e aceitá-la na criação e na edição; objetos e cenários SHALL ficar sem faixa. Mudar a faixa SHALL não trocar a voz já escolhida.
-
-#### Scenario: Fichas existentes sem faixa (teste automatizado)
-- **WHEN** a migration roda num banco com personagens cadastrados
-- **THEN** todos ficam com `faixa_etaria` nula e com a voz que tinham
-
-#### Scenario: Editar a faixa (teste automatizado)
-- **WHEN** o cliente edita o personagem "Léo" com `faixa_etaria: "crianca"`
-- **THEN** a resposta traz a faixa nova e a voz continua a mesma
-
 ### Requirement: Voz automática do personagem pelo VoxCPM2
 Todo personagem criado ou completado pelo enredo sem voz SHALL receber uma voz do VoxCPM2 pela regra "Voz exclusiva e adequada do personagem". Sem voz livre adequada, SHALL ficar sem voz. O banco SHALL ser o das vozes do VoxCPM2 do workspace, mesmo com o motor desligado no momento. O campo `provedor_elenco` SHALL deixar de existir no contrato do projeto.
 
@@ -128,3 +102,21 @@ Todo personagem criado ou completado pelo enredo sem voz SHALL receber uma voz d
 #### Scenario: Banco vazio (teste automatizado)
 - **WHEN** o workspace não tem nenhuma voz do VoxCPM2
 - **THEN** o personagem é criado sem voz
+
+### Requirement: Tipos de ficha
+Cada ficha do projeto SHALL ter um tipo: `personagem` (padrão), `objeto` ou `cenario`. Objetos e cenários SHALL ter nome, `descricao_visual`, `descricao_visual_en`, seed e origem, sem gênero nem voz. O nome SHALL ser único no projeto entre todos os tipos. A API de personagens SHALL devolver o tipo e aceitá-lo na criação.
+
+#### Scenario: Criar objeto pela API (teste automatizado)
+- **WHEN** o cliente cria a ficha "Ovo" com tipo `objeto` e visual
+- **THEN** a resposta traz o tipo `objeto`, sem gênero nem voz, e o objeto não entra na escolha automática de voz
+
+#### Scenario: Nome repetido entre tipos (teste automatizado)
+- **WHEN** já existe o personagem "Léo" e o cliente cria o cenário "Léo"
+- **THEN** a API responde 409 citando o nome repetido
+
+### Requirement: Faixa etária da ficha de personagem
+A ficha de tipo `personagem` SHALL ter `faixa_etaria` (`crianca`, `adulto`, `idoso` ou nula, tratada como adulto). A API de personagens SHALL devolvê-la e aceitá-la na criação e na edição; objetos e cenários SHALL ficar sem faixa. Mudar a faixa SHALL não trocar a voz já escolhida.
+
+#### Scenario: Editar a faixa (teste automatizado)
+- **WHEN** o cliente edita o personagem "Léo" com `faixa_etaria: "crianca"`
+- **THEN** a resposta traz a faixa nova e a voz continua a mesma

@@ -145,21 +145,6 @@ A normalização SHALL descartar campos desconhecidos de cada cena. Quando a val
 - **WHEN** a primeira resposta tem uma cena sem `descricao` e a segunda está correta
 - **THEN** o episódio é gravado com a segunda resposta, e o segundo prompt cita o erro
 
-### Requirement: Aprovação do plano
-O projeto SHALL ter `plano_aprovado_em` (nulo até a aprovação). Gravar um plano novo SHALL zerar esse campo. `POST /api/projetos/:id/plano/aprovar` SHALL gravar o momento da aprovação e enfileirar só o bloco 1 do episódio 1, respondendo `202 { jobs }`. Sem plano SHALL dar 422; com job de enredo pendente ou executando, 409. Aprovar um plano já aprovado SHALL responder 200 sem criar job.
-
-#### Scenario: Aprovar gera só o episódio 1 (teste automatizado)
-- **WHEN** um plano com 3 episódios é aprovado e o Ollama fake responde
-- **THEN** `plano_aprovado_em` fica preenchido, só o episódio 1 ganha cenas, e os episódios 2 e 3 ficam pendentes
-
-#### Scenario: Plano novo pede aprovação de novo (teste automatizado)
-- **WHEN** um projeto aprovado gera o plano outra vez
-- **THEN** `plano_aprovado_em` volta a nulo e nenhum job de episódio é enfileirado
-
-#### Scenario: Projetos antigos (teste automatizado)
-- **WHEN** a migration roda num banco com um projeto que já tem cenas e outro só com plano
-- **THEN** o primeiro fica com `plano_aprovado_em` preenchido e o segundo com nulo
-
 ### Requirement: Edição do plano
 `PUT /api/projetos/:id/plano` SHALL aceitar `enredo` e `episodios[]` (`numero`, `titulo`, `resumo` e, sem documento, `momentos` de 1 a 8). Título e resumo SHALL ter pelo menos 1 caractere. Sem documento, a lista SHALL poder ganhar ou perder episódios (renumerados de 1 a N, até 20) desde que os episódios com cenas fiquem com o mesmo número e na mesma posição; com documento, os números SHALL ser os mesmos de antes. Mudar a lista fora dessas regras SHALL dar 409. Dados inválidos SHALL dar 400. As cenas SHALL ficar intactas.
 
@@ -223,3 +208,14 @@ O job `memoria_episodio` (referência `memoria:<id>:ep_<n>`) SHALL mandar ao mod
 #### Scenario: Projeto com documento (teste automatizado)
 - **WHEN** um projeto com documento pede o replanejamento
 - **THEN** a resposta é 409, e nenhum job é criado
+
+### Requirement: Aprovação do plano de episódios
+O projeto SHALL ter `plano_aprovado_em` (nulo até a aprovação). Gravar um plano novo SHALL zerar esse campo. `POST /api/projetos/:id/plano/aprovar` SHALL gravar o momento da aprovação e enfileirar só o bloco 1 do episódio 1, respondendo `202 { jobs }`. Sem plano SHALL dar 422; com job de enredo pendente ou executando, 409. Aprovar um plano já aprovado SHALL responder 200 sem criar job.
+
+#### Scenario: Aprovar gera só o episódio 1 (teste automatizado)
+- **WHEN** um plano com 3 episódios é aprovado e o Ollama fake responde
+- **THEN** `plano_aprovado_em` fica preenchido, só o episódio 1 ganha cenas, e os episódios 2 e 3 ficam pendentes
+
+#### Scenario: Plano novo pede aprovação de novo (teste automatizado)
+- **WHEN** um projeto aprovado gera o plano outra vez
+- **THEN** `plano_aprovado_em` volta a nulo e nenhum job de episódio é enfileirado
