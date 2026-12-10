@@ -7,12 +7,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import { ErroOperacional } from '../nucleo/erros'
-import { calcular_num_ctx, construir_pedido_chat, escolher_modelo_visao, type PedidoChatOllama } from '../ollama/servico_ollama'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
+import { calcular_num_ctx, construir_pedido_chat, type PedidoChatOllama } from '../ollama/servico_ollama'
 import { criar_referencias, type Referencias } from './referencias'
-import { conteudo_json, modelo_texto_padrao } from './job_estudar_video'
+import { conteudo_json } from './job_estudar_video'
 import { listar_jobs, type Job } from '../fila/fila_jobs'
 import type { ExecutorJobs } from '../fila/executor_jobs'
-import { obter_config } from '../nucleo/banco'
 import type { FichaCanal, FichaVideo, Referencia } from '../../compartilhado/contratos/referencias'
 
 export const NOME_JOB_RESUMIR_CANAL = 'resumir_canal'
@@ -24,20 +24,18 @@ export interface ParametrosResumirCanal {
 export interface DepsResumirCanal {
   referencias: Pick<Referencias, 'obter' | 'gravar_ficha_canal' | 'definir_estado'>
   chat: (pedido: PedidoChatOllama, signal?: AbortSignal) => Promise<unknown>
-  // D11 · Config `ollama_modelo_texto`, senão o modelo do projeto mais recente, senão o de visão.
-  modelo_texto: () => Promise<string | null>
+  // modelo-padrao · D3 · O modelo do sistema; sem ele lança o erro de D8.
+  modelo: () => string
 }
 
 export function deps_resumir_canal_padrao(o: {
   banco: DatabaseSync
-  url_ollama: string
   chat: DepsResumirCanal['chat']
 }): DepsResumirCanal {
   return {
     referencias: criar_referencias({ banco: o.banco }),
     chat: o.chat,
-    modelo_texto: async () =>
-      modelo_texto_padrao(o.banco) ?? (await escolher_modelo_visao(obter_config(o.banco, 'ollama_modelo_visao'), o.url_ollama)),
+    modelo: () => modelo_do_sistema(o.banco),
   }
 }
 
@@ -131,8 +129,7 @@ export function criar_manipulador_resumir_canal(deps: DepsResumirCanal): Manipul
       }
       reportar(10, 'Calculando as médias')
       const medias = calcular_medias(fichas)
-      const modelo = await deps.modelo_texto()
-      if (!modelo) throw new ErroOperacional('Nenhum modelo de texto do Ollama foi encontrado.', 'Instale um modelo no Ollama e estude de novo.')
+      const modelo = deps.modelo()
       reportar(30, 'Escrevendo a ficha do canal')
       const d = await pedir_descritos(deps, modelo, montar_prompt(fichas, medias), signal)
       signal.throwIfAborted()

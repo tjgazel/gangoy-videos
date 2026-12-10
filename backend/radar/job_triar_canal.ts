@@ -9,12 +9,12 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { esquema_triagem, type Triagem } from '../../compartilhado/contratos/radar'
 import type { ManipuladorJob } from '../fila/ciclo_job'
-import { obter_config } from '../nucleo/banco'
 import { pasta_radar_tema } from '../nucleo/caminhos'
 import { ErroOperacional } from '../nucleo/erros'
-import { construir_pedido_chat, escolher_modelo_visao } from '../ollama/servico_ollama'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
+import { construir_pedido_chat } from '../ollama/servico_ollama'
 import { conteudo_json } from '../referencias/job_estudar_video'
-import { MSG_SEM_MODELO_VISAO, TAMANHO_LOTE_QUADROS } from '../referencias/descrever_quadros'
+import { TAMANHO_LOTE_QUADROS } from '../referencias/descrever_quadros'
 import type { ChatTexto } from './pedir_json'
 import { criar_radar, type Radar } from './radar'
 
@@ -31,7 +31,8 @@ export interface DepsTriarCanal {
   radar: Pick<Radar, 'obter_candidato' | 'gravar_triagem'>
   resolver_workspace: () => string
   chat: ChatTexto
-  modelo_visao: () => Promise<string | null>
+  // modelo-padrao · D3 · O modelo do sistema; sem ele lança o erro de D8.
+  modelo: () => string
   // Baixa a imagem de `url` para o arquivo `destino` (injetável para testar sem rede).
   baixar: (url: string, destino: string, signal?: AbortSignal) => Promise<void>
 }
@@ -46,14 +47,13 @@ export async function baixar_arquivo(url: string, destino: string, signal?: Abor
 export function deps_triar_canal_padrao(o: {
   banco: DatabaseSync
   resolver_workspace: () => string
-  url_ollama: string
   chat: DepsTriarCanal['chat']
 }): DepsTriarCanal {
   return {
     radar: criar_radar({ banco: o.banco, resolver_workspace: o.resolver_workspace }),
     resolver_workspace: o.resolver_workspace,
     chat: o.chat,
-    modelo_visao: () => escolher_modelo_visao(obter_config(o.banco, 'ollama_modelo_visao'), o.url_ollama),
+    modelo: () => modelo_do_sistema(o.banco),
     baixar: baixar_arquivo,
   }
 }
@@ -114,8 +114,7 @@ export function criar_manipulador_triar_canal(deps: DepsTriarCanal): Manipulador
     const { candidato_id } = ler_parametros(parametros)
     const candidato = deps.radar.obter_candidato(candidato_id)
     if (!candidato) throw new ErroOperacional('O candidato não foi encontrado.', 'Atualize a lista do radar.')
-    const modelo = await deps.modelo_visao()
-    if (!modelo) throw new ErroOperacional(MSG_SEM_MODELO_VISAO, 'Instale um modelo com visão no Ollama e peça a triagem de novo.')
+    const modelo = deps.modelo()
 
     reportar(5, 'Baixando as thumbnails')
     const pasta = path.join(pasta_radar_tema(deps.resolver_workspace(), candidato.tema_id), 'thumbs', candidato.canal_yt_id)

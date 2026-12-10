@@ -8,6 +8,9 @@ import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { randomUUID } from 'node:crypto'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { canal_padrao } from '../../apoio/canal_padrao'
 
@@ -42,6 +45,7 @@ beforeEach(async () => {
     url_comfyui: 'http://127.0.0.1:1',
     seguranca: { token: TOKEN, origens: [] },
   })
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
   workspace = path.join(dir, 'ws')
@@ -55,7 +59,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Replano', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
+    body: JSON.stringify({ titulo: 'Projeto Replano', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id
@@ -163,5 +167,25 @@ describe('episodio-concluido-e-continuacao 1.8 — replanejar', () => {
     const t = tabela()
     expect(t).toHaveLength(20)
     expect(t.at(-1)?.titulo).toBe('Novo 19')
+  })
+})
+
+describe('modelo-padrao 2.4 — o replano usa o modelo do sistema', () => {
+  it('o pedido leva o modelo do sistema, não o do projeto', async () => {
+    preparar()
+    definir_config(inst.banco, 'ollama_modelo', 'modelo-do-sistema')
+    const job = ((await (await replanejar()).json()) as { jobs: Array<{ id: string }> }).jobs[0]
+    expect((await inst.executor.aguardar(job.id)).status).toBe('concluido')
+    expect((JSON.parse(recebidos[0]) as { model: string }).model).toBe('modelo-do-sistema')
+  })
+
+  it('sem modelo gravado: o job termina em erro com a sugestão e nenhum pedido sai', async () => {
+    preparar()
+    definir_config(inst.banco, 'ollama_modelo', '')
+    const job = ((await (await replanejar()).json()) as { jobs: Array<{ id: string }> }).jobs[0]
+    const final = await inst.executor.aguardar(job.id)
+    expect(final.status).toBe('erro')
+    expect(final).toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
+    expect(recebidos).toHaveLength(0)
   })
 })

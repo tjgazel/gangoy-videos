@@ -2,6 +2,7 @@
 import type { JobResposta } from '@/api'
 import { rotulo_referencia } from '@/rotulos'
 import { ChipStatus } from '@/componentes/comum/chip_status'
+import { SugestaoErro } from '@/componentes/comum/sugestao_erro'
 import { Checkbox } from '@/components/ui/checkbox'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { AcoesJob } from './acoes_job'
@@ -36,7 +37,7 @@ export function LinhaJob({ job, projeto, selecionado, on_selecionar, ...acoes }:
         {job.status === 'erro' && (
           <div className="mt-1 text-sm">
             {job.mensagem && <div className="text-destructive">{job.mensagem}</div>}
-            {job.sugestao && <div>{job.sugestao}</div>}
+            {job.sugestao && <div><SugestaoErro sugestao={job.sugestao} /></div>}
           </div>
         )}
       </TableCell>

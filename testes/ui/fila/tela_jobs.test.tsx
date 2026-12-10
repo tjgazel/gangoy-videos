@@ -17,6 +17,7 @@ vi.mock('@/api', () => {
   return { ErroApi, ...api }
 })
 
+import { SUGESTAO_SEM_MODELO_IA } from '@compartilhado/contratos/modelo_ia'
 import Jobs from '@/telas/jobs'
 import { reiniciar_fila, useFilaStore } from '@/stores/fila'
 import type { JobFila } from '@/stores/fila'
@@ -83,6 +84,17 @@ afterEach(() => {
 })
 
 describe('tela jobs', () => {
+  it('modelo-padrao 5.3: job com a sugestão de sem modelo tem link para /sistema; outro não tem', async () => {
+    todos.push(job('j-sem-modelo', 'erro', { mensagem: 'Nenhum modelo de IA foi escolhido.', sugestao: SUGESTAO_SEM_MODELO_IA }))
+    try {
+      await montar_tela()
+      expect(within(linha('j-sem-modelo')).getByRole('link', { name: 'Abrir Sistema' })).toHaveAttribute('href', '/sistema')
+      expect(within(linha('j-erro')).queryByRole('link', { name: 'Abrir Sistema' })).not.toBeInTheDocument()
+    } finally {
+      todos.pop()
+    }
+  })
+
   it('lista e filtro: só os com erro, com mensagem e sugestão', async () => {
     const { container, user } = await montar_tela()
     expect(api.historico_jobs).toHaveBeenCalledWith(1, undefined)

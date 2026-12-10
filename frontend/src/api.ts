@@ -60,6 +60,7 @@ import type {
   Tema as TemaRadar,
   TemaEntrada,
 } from '@compartilhado/contratos/radar';
+import type { ListaModelosIa } from '@compartilhado/contratos/modelo_ia';
 import { API_BASE, obter_token } from './config';
 
 type ProblemaErro = NonNullable<Erro['problemas']>[number];
@@ -328,11 +329,19 @@ export async function listar_visuais(): Promise<Visual[]> {
   return visuais;
 }
 
-// projetos-e-cast · 4.1 · Modelos instalados no Ollama (GET /api/ollama/modelos).
+// modelo-padrao · 5.1 · Modelos com visão instalados no Ollama e o modelo do sistema (GET /api/ollama/modelos).
 // Com o Ollama desligado a API responde 503 e o request lança ErroApi com a sugestao.
-export async function listar_modelos_ollama(): Promise<Array<{ nome: string; tamanho_bytes: number | null }>> {
-  const { modelos } = await request<{ modelos: Array<{ nome: string; tamanho_bytes: number | null }> }>('/api/ollama/modelos');
-  return modelos;
+export async function listar_modelos_ollama(): Promise<ListaModelosIa> {
+  return request<ListaModelosIa>('/api/ollama/modelos');
+}
+
+// modelo-padrao · 5.1 · Grava o modelo do sistema (PUT /api/ollama/modelo); 422 se não tem visão ou não está instalado.
+export async function definir_modelo_ollama(modelo: string): Promise<ListaModelosIa> {
+  return request<ListaModelosIa>('/api/ollama/modelo', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ modelo }),
+  });
 }
 
 // executor-jobs · Render de uma cena (POST /api/render/:id/cena/:ordem → 202 { jobs }).

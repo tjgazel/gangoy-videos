@@ -8,6 +8,8 @@ import type { Job } from '../../../backend/fila/fila_jobs'
 import { criar_manipulador_extrair_fatos } from '../../../backend/documento/job_extrair_fatos'
 import { gravar_fatos, listar_fatos } from '../../../backend/documento/fatos_documento'
 import { ErroOperacional } from '../../../backend/nucleo/erros'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
@@ -153,5 +155,28 @@ describe('job extrair_fatos', () => {
     const chat: FuncaoChatOllama = async () => { throw new Error('não deveria chamar') }
     await expect(criar_manipulador_extrair_fatos({ banco: tmp.banco, chat })(apoio(id)))
       .rejects.toThrow(/documento/i)
+  })
+
+  it('pede o modelo do sistema, não o do projeto', async () => {
+    tmp = banco_temporario()
+    const id = projeto_com_paginas(3, 1, 3)
+    definir_config(tmp.banco, 'ollama_modelo', 'modelo-do-sistema')
+    const pedidos: PedidoChatOllama[] = []
+    const chat: FuncaoChatOllama = async (pedido) => {
+      pedidos.push(pedido)
+      return lote([{ texto: 'Um fato.', pagina: 1, importancia: 'essencial' }])
+    }
+    await criar_manipulador_extrair_fatos({ banco: tmp.banco, chat })(apoio(id))
+    expect(pedidos.length).toBeGreaterThan(0)
+    expect(new Set(pedidos.map((p) => p.model))).toEqual(new Set(['modelo-do-sistema']))
+  })
+
+  it('sem modelo gravado: erro com a sugestão e nenhum pedido sai', async () => {
+    tmp = banco_temporario()
+    const id = projeto_com_paginas(3, 1, 3)
+    definir_config(tmp.banco, 'ollama_modelo', '')
+    const chat: FuncaoChatOllama = async () => { throw new Error('não deveria chamar') }
+    await expect(criar_manipulador_extrair_fatos({ banco: tmp.banco, chat })(apoio(id)))
+      .rejects.toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
   })
 })

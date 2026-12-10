@@ -61,7 +61,7 @@ function arquivo(projeto: Projeto, ordem: number, nome: string): void {
 function montar(): Projeto {
   const criado = criar_projeto(inst.banco, {
     canal_id: canal_semente(inst.banco),
-    titulo: 'Episódio mídia', descricao: 'd', modelo: 'm', resolucao: '720p', duracao_cena_s: 5,
+    titulo: 'Episódio mídia', descricao: 'd', resolucao: '720p', duracao_cena_s: 5,
     num_cenas: 4, modo_voz: 'narrado', voz_narrador: 'pf_dora',
   })
   const ins = inst.banco.prepare(

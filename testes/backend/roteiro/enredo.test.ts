@@ -12,7 +12,7 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { abrir_banco } from '../../../backend/nucleo/banco'
+import { abrir_banco, definir_config } from '../../../backend/nucleo/banco'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import {
   computar_seed_cena,
@@ -22,6 +22,7 @@ import {
   type FuncaoChatOllama,
 } from '../../../backend/roteiro/enredo'
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 // episodios-e-documento · 4.4 · espera a cadeia do enredo (plano + episódios).
 import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
@@ -81,6 +82,7 @@ beforeAll(async () => {
     fonte_sistema,
     ollama_fake.url,
   )
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
   dir_mod = mkdtempSync(path.join(tmpdir(), 'gangoy-f1-enredo-mod-'))
@@ -115,7 +117,6 @@ describe('F1 T-4 — montar_prompt', () => {
     const projeto = {
       titulo: 'Meu Filme',
       descricao: 'Uma aventura mágica',
-      modelo: 'llama3:8b',
       num_cenas: 5,
     }
     const personagens = [
@@ -139,7 +140,7 @@ describe('F1 T-4 — enredo válido (C-3 happy path)', () => {
     const res_proj = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Enredo', modelo: 'modelo-ok', num_cenas: 3, canal_id: await canal_padrao(base) }),
+      body: JSON.stringify({ titulo: 'Projeto Enredo', num_cenas: 3, canal_id: await canal_padrao(base) }),
     })
     expect(res_proj.status, 'criar_projeto deve devolver 201').toBe(201)
     const { projeto } = (await res_proj.json()) as { projeto: { id: string } }
@@ -192,10 +193,11 @@ describe('F1 T-4 — enredo válido (C-3 happy path)', () => {
 
 describe('F1 T-4 — enredo inválido (C-4 error path)', () => {
   it('enredo_invalido_retorna_erro: Ollama fake JSON sem "cenas" → 422 com `erro` + `sugestao`', async () => {
+    definir_config(inst!.banco, 'ollama_modelo', 'modelo-erro')
     const res_proj = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Erro', modelo: 'modelo-erro', canal_id: await canal_padrao(base) }),
+      body: JSON.stringify({ titulo: 'Projeto Erro', canal_id: await canal_padrao(base) }),
     })
     expect(res_proj.status).toBe(201)
     const { projeto } = (await res_proj.json()) as { projeto: { id: string } }

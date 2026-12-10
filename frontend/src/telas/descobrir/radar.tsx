@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { CabecalhoPagina } from '@/componentes/comum/cabecalho_pagina'
 import { EstadoTela } from '@/componentes/comum/estado_tela'
+import { SugestaoErro } from '@/componentes/comum/sugestao_erro'
 import { FormularioTema } from '@/componentes/radar/formulario_tema'
 import { ListaTemas } from '@/componentes/radar/lista_temas'
 import { TemaAberto } from '@/componentes/radar/tema_aberto'
@@ -59,7 +60,7 @@ export default function Radar() {
         </Alert>
       )}
       <AlertaErro erro={r.erro?.mensagem ?? null} testid="erro-radar">
-        {r.erro?.sugestao && <p className="text-sm">{r.erro.sugestao}</p>}
+        {r.erro?.sugestao && <p className="text-sm"><SugestaoErro sugestao={r.erro.sugestao} /></p>}
       </AlertaErro>
 
       {r.carregando && <EstadoTela estado="carregando" />}

@@ -70,9 +70,6 @@ export interface CorpoPreviaVozLocal {
   descricao: string
   texto?: string // até 300 caracteres; ausente = frase padrão
   semente?: number // inteiro ≥ 0; ausente = sorteada
-  // vozes-padrao · 4.10 · Modelo do Ollama (o do projeto) que traduz a descrição em português.
-  // Sem ele, descrição em português → 400 sugerindo escrever em inglês.
-  modelo?: string
 }
 
 export interface RespostaPreviaVozLocal {

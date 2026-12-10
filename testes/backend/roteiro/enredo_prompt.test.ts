@@ -7,7 +7,7 @@ import { abrir_banco, definir_config } from '../../../backend/nucleo/banco'
 import { montar_prompt, montar_prompt_lote_documento, montar_prompt_plano, ler_teto_cenas } from '../../../backend/roteiro/enredo'
 import type { Personagem } from '../../../backend/personagens/personagens'
 
-const projeto = { titulo: 'Filme', descricao: 'Uma aventura', modelo: 'm', num_cenas: 5 }
+const projeto = { titulo: 'Filme', descricao: 'Uma aventura', num_cenas: 5 }
 
 function pers(nome: string, descricao_visual: string): Personagem {
   return { id: nome, projeto_id: 'p', nome, descricao_visual, seed: 'x'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario', criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false }

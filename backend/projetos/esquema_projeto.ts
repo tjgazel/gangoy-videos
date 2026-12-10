@@ -9,7 +9,6 @@ export const esquema_projeto = z
   .object({
     titulo:         z.string().min(2),
     descricao:      z.string().default(""),
-    modelo:         z.string().min(1),
     resolucao:      z.enum(['720p', '1080p']).default('720p'),
     // F2 · T-1 · Ranges revisados (design D-7): clipe 3-6 s, até 120 cenas.
     duracao_cena_s: z.number().int().min(3).max(6).default(5),

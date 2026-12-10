@@ -73,7 +73,6 @@ function criar_projeto_teste(opcoes?: { modo_voz?: 'narrado' | 'personagens'; vo
     canal_id: canal_semente(banco),
     titulo: `Projeto F3 ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'projeto de teste',
-    modelo: 'llama-3.2',
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 1,

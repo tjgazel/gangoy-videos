@@ -79,7 +79,7 @@ export async function criar_projeto_com_cenas(amb: Ambiente, cenas: CenaFalsa[])
   const res = await fetch(`${amb.base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Linha', modelo: 'm', num_cenas: cenas.length, canal_id: await canal_padrao(amb.base) }),
+    body: JSON.stringify({ titulo: 'Projeto Linha', num_cenas: cenas.length, canal_id: await canal_padrao(amb.base) }),
   })
   const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }
   const insere = amb.inst.banco.prepare(

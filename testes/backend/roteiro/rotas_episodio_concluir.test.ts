@@ -38,7 +38,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Concluir', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
+    body: JSON.stringify({ titulo: 'Projeto Concluir', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id

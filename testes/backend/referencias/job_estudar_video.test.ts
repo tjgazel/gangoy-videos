@@ -8,13 +8,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import { criar_referencias, type Referencias } from '../../../backend/referencias/referencias'
 import { FILTRO_CENAS, FILTRO_SOM } from '../../../backend/referencias/analise_midia'
-import { MSG_SEM_MODELO_VISAO } from '../../../backend/referencias/descrever_quadros'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { modelo_do_sistema } from '../../../backend/ollama/modelo_sistema'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import type { Transcritor } from '../../../backend/voz/transcritor'
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
 import type { Job } from '../../../backend/fila/fila_jobs'
-import { criar_manipulador_estudar_video, type DepsEstudarVideo } from '../../../backend/referencias/job_estudar_video'
+import { criar_manipulador_estudar_video, deps_estudar_video_padrao, type DepsEstudarVideo } from '../../../backend/referencias/job_estudar_video'
 
 const DURACAO = 60
 let tmp: BancoTemporario
@@ -71,8 +73,11 @@ const FICHA_LLM = {
   licoes: ['l1', 'l2', 'l3', 'l4', 'l5'],
   como_reproduzir: 'Use cortes a cada 2 s.',
 }
+// Com um modelo só, o pedido de visão se reconhece pelas imagens ou pela consolidação dos lotes.
+const com_imagens = (p: PedidoChatOllama): boolean =>
+  p.messages.some((m) => (m.images?.length ?? 0) > 0 || m.content.includes('Lote 1:'))
 function criar_chat(ficha: unknown = FICHA_LLM) {
-  return vi.fn(async (pedido: PedidoChatOllama) => (pedido.model === 'visao' ? resposta(VISUAL) : resposta(ficha)))
+  return vi.fn(async (pedido: PedidoChatOllama) => (com_imagens(pedido) ? resposta(VISUAL) : resposta(ficha)))
 }
 
 const segmentos = [
@@ -97,8 +102,7 @@ function deps_base(extra: Partial<DepsEstudarVideo> = {}): DepsEstudarVideo & { 
     sondar: vi.fn(async () => DURACAO),
     transcritor: transcritor_ok,
     chat: criar_chat(),
-    modelo_visao: vi.fn(async () => 'visao'),
-    modelo_texto: vi.fn(async () => 'texto'),
+    modelo: vi.fn(() => 'modelo-x'),
     ler_arquivo: async () => Buffer.from('jpg'),
     ...extra,
   } as DepsEstudarVideo & { executar: ReturnType<typeof criar_executar> }
@@ -147,16 +151,31 @@ describe('job estudar_video', () => {
     expect(ao_concluir).toHaveBeenCalledWith(ref_id, 'abc')
   })
 
-  it('falha no meio: erro em pt-BR, vídeo apagado e sem ficha', async () => {
-    const deps = deps_base({ modelo_visao: vi.fn(async () => null) })
-    await expect(criar_manipulador_estudar_video(deps)(apoio({ referencia_id: ref_id, video_id: 'abc' }))).rejects.toThrow(MSG_SEM_MODELO_VISAO)
-    expect(deps.baixar_video).toHaveBeenCalled()
+  it('sem modelo do sistema: erro com a sugestão, nenhum pedido ao Ollama e vídeo em erro', async () => {
+    definir_config(tmp.banco, 'ollama_modelo', '')
+    const deps = deps_base({ modelo: () => modelo_do_sistema(tmp.banco) })
+    await expect(criar_manipulador_estudar_video(deps)(apoio({ referencia_id: ref_id, video_id: 'abc' }))).rejects.toMatchObject({
+      mensagem: MSG_SEM_MODELO_IA,
+      sugestao: SUGESTAO_SEM_MODELO_IA,
+    })
+    expect(deps.chat).not.toHaveBeenCalled()
     expect(existsSync(path.join(pasta_ref(), 'tmp', 'abc'))).toBe(false)
     const v = refs.obter(ref_id)!.videos[0]
     expect(v.ficha).toBeNull()
     expect(v.estado).toBe('erro')
-    expect(v.erro).toBe(MSG_SEM_MODELO_VISAO)
+    expect(v.erro).toBe(MSG_SEM_MODELO_IA)
   })
+
+  it('visão e texto usam o mesmo modelo do sistema (as deps padrão o leem do banco)', async () => {
+    const deps = deps_base()
+    await criar_manipulador_estudar_video(deps)(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    const modelos = (deps.chat as ReturnType<typeof vi.fn>).mock.calls.map(([p]) => (p as PedidoChatOllama).model)
+    expect(modelos.length).toBeGreaterThan(1)
+    expect(new Set(modelos)).toEqual(new Set(['modelo-x']))
+    definir_config(tmp.banco, 'ollama_modelo', 'modelo-y')
+    expect(deps_estudar_video_padrao({ banco: tmp.banco, chat: vi.fn() }).modelo()).toBe('modelo-y')
+  })
+
 
   it('falha do modelo de visão depois do download apaga o vídeo', async () => {
     const chat = vi.fn(async () => {
@@ -229,9 +248,9 @@ describe('job estudar_video', () => {
 
   it('lições fora de 5: pede de novo e depois aceita até 5', async () => {
     const chat = vi.fn(async (pedido: PedidoChatOllama) =>
-      pedido.model === 'visao' ? resposta(VISUAL) : resposta({ ...FICHA_LLM, licoes: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }))
+      com_imagens(pedido) ? resposta(VISUAL) : resposta({ ...FICHA_LLM, licoes: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }))
     await criar_manipulador_estudar_video(deps_base({ chat }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
-    const pedidos_texto = chat.mock.calls.filter(([p]) => p.model === 'texto')
+    const pedidos_texto = chat.mock.calls.filter(([p]) => !com_imagens(p))
     expect(pedidos_texto).toHaveLength(2)
     expect(ficha()!.licoes).toEqual(['a', 'b', 'c', 'd', 'e'])
   })

@@ -52,7 +52,7 @@ export default function AbaConfiguracoes() {
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-4">
                 <AvancadoConfiguracoes
-                  valores={form} itens_modelo={c.itens_modelo}
+                  valores={form}
                   on_mudar={mudar} on_personalizar={() => mudar({ visual: 'personalizado' })}
                 />
               </CollapsibleContent>

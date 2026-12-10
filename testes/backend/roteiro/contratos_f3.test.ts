@@ -13,7 +13,7 @@ function campos(r: ResultadoValidacao<unknown>): string[] {
   return r.valido ? [] : r.problemas.map((p) => p.campo)
 }
 
-const projeto_base = { titulo: 'Série', modelo: 'llama3:8b' }
+const projeto_base = { titulo: 'Série' }
 
 describe('F3 T-2.2 · projeto — modo de voz', () => {
   it('projeto_com_campos_de_voz_eh_aceito: modo_voz + voz_narrador no valor', () => {

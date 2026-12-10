@@ -25,7 +25,6 @@ function projeto_com(extra: Record<string, unknown>) {
     canal_id: canal_semente(banco),
     titulo: 'Projeto movimento',
     descricao: 'd',
-    modelo: 'm',
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 3,

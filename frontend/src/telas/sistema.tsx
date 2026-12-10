@@ -1,4 +1,5 @@
 // Tela Sistema: "Recursos e fila" (hardware e contagens) e "Ferramentas" (placas do ComfyUI, GPU e vozes nos cartões).
+// modelo-padrao · 5.2 · A seção Modelo de IA vem antes das ferramentas.
 // kits-e-motores · 4.2 · Os modelos saíram daqui (ficam na tela Modelos).
 import { useEffect, useState } from 'react'
 import { definir_gpu_voz, definir_gpus_comfyui, listar_placas, obter_gpu_voz, obter_gpus_comfyui } from '@/api'
@@ -6,6 +7,7 @@ import { CabecalhoPagina } from '@/componentes/comum/cabecalho_pagina'
 import { EstadoTela } from '@/componentes/comum/estado_tela'
 import { CartaoFila } from '@/componentes/sistema/cartao_fila'
 import { CartaoRecursos } from '@/componentes/sistema/cartao_recursos'
+import { SecaoModeloIa } from '@/componentes/sistema/secao_modelo_ia'
 import { PainelFerramentas } from '@/componentes/sistema/painel_ferramentas'
 import { PlacasComfyui } from '@/componentes/sistema/placas_comfyui'
 import { SeletorGpuVoz } from '@/componentes/sistema/seletor_gpu_voz'
@@ -47,6 +49,8 @@ export default function Sistema() {
         </>
       )}
 
+      <SecaoModeloIa />
+
       <PainelFerramentas
         className="mb-8"
         render_extra={(item) => {
@@ -72,7 +76,7 @@ export default function Sistema() {
         }}
       />
 
-      {criando_voz && <CriarVoz escolher_modelo on_salva={() => {}} on_fechar={() => set_criando_voz(false)} />}
+      {criando_voz && <CriarVoz on_salva={() => {}} on_fechar={() => set_criando_voz(false)} />}
       {gerenciando_vozes && <GerenciarVozes on_fechar={() => set_gerenciando_vozes(false)} on_vozes_alteradas={() => {}} />}
 
     </div>

@@ -47,8 +47,8 @@ async function criar(nome: string): Promise<Canal> {
 function inserir_projeto(canal_id: string, titulo: string, quando: number): string {
   const id = randomUUID()
   inst.banco
-    .prepare('INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(id, titulo, 'm', quando, quando, canal_id)
+    .prepare('INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id) VALUES (?, ?, ?, ?, ?)')
+    .run(id, titulo, quando, quando, canal_id)
   return id
 }
 

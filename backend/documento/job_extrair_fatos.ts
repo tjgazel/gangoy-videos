@@ -6,6 +6,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import { ErroOperacional } from '../nucleo/erros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import {
   CARACTERES_POR_LOTE,
   RESUMO_ACUMULADO_MAXIMO,
@@ -93,6 +94,8 @@ export function criar_manipulador_extrair_fatos(deps: DepsJobExtrairFatos): Mani
       )
     }
 
+    // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+    const modelo = modelo_do_sistema(deps.banco)
     const cadastrados = so_personagens(listar_personagens(deps.banco, projeto_id))
     const lotes = dividir_paginas_em_lotes(paginas_em_paragrafos(ler_paginas_do_recorte(deps.banco, projeto_id, documento)))
     const dados_projeto = { titulo: projeto.titulo, descricao: projeto.descricao }
@@ -116,12 +119,12 @@ export function criar_manipulador_extrair_fatos(deps: DepsJobExtrairFatos): Mani
         dados_projeto, elenco, resumo, lotes[k].map((p) => ({ pagina: p.pagina, paragrafos: p.paragrafos })), instrucao,
       )
       let validacao = validar_lote_fatos(
-        await chamar_ollama_json(deps.chat, pedido_das_fases(projeto.modelo, prompt), signal), numeros,
+        await chamar_ollama_json(deps.chat, pedido_das_fases(modelo, prompt), signal), numeros,
       )
       if ('erros' in validacao) {
         const prompt_novo = prompt_nova_tentativa_fatos(prompt, validacao.erros)
         validacao = validar_lote_fatos(
-          await chamar_ollama_json(deps.chat, pedido_das_fases(projeto.modelo, prompt_novo), signal), numeros,
+          await chamar_ollama_json(deps.chat, pedido_das_fases(modelo, prompt_novo), signal), numeros,
         )
         if ('erros' in validacao) {
           throw new ErroOperacional(

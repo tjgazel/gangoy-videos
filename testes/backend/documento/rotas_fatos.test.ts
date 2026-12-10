@@ -11,7 +11,7 @@ import { obter_job } from '../../../backend/fila/fila_jobs'
 import { canal_padrao } from '../../apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
-const CORPO_PROJETO = { titulo: 'Projeto Fatos', modelo: 'm', num_cenas: 6 }
+const CORPO_PROJETO = { titulo: 'Projeto Fatos', num_cenas: 6 }
 let dir: string
 let inst: InstanciaServidor
 let base: string

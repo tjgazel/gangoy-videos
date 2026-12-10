@@ -14,7 +14,6 @@ export interface Ideia {
 }
 
 export interface Tecnica {
-  modelo: string
   resolucao: '720p' | '1080p'
   modo_video: 'ken_burns' | 'movimento'
   modelo_movimento: 'wan'

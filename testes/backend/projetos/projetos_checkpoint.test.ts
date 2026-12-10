@@ -35,7 +35,7 @@ async function subir(): Promise<void> {
   base = `http://127.0.0.1:${inst.porta}`
 }
 
-const corpo = { titulo: 'Projeto CK', modelo: 'm', num_cenas: 2 }
+const corpo = { titulo: 'Projeto CK', num_cenas: 2 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
   if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }

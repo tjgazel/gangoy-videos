@@ -43,6 +43,7 @@ import { criar_repo_provedores } from '../provedores/provedores'
 import { criar_cifra_dpapi, type CifraSegredos } from '../provedores/segredos'
 import { registrar_rotas_personagens } from '../personagens/rotas_personagens'
 import { registrar_rotas_kits, type DepsKits } from '../modelos/rotas_kits'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { registrar_rotas_ollama } from '../ollama/rotas_ollama'
 import { registrar_rotas_midia } from '../midia/rotas_midia'
 import type { DepsModelos } from '../modelos/catalogo_modelos'
@@ -468,7 +469,14 @@ export function criar_servidor(
 
   // imagem-real-por-cena · 1.3 · Catálogo de modelos e instalação com progresso (modelo_progresso).
   registrar_rotas_kits(app, { barramento, deps_modelos: deps.deps_modelos, deps_kits: deps.deps_kits })
-  registrar_rotas_ollama(app, { url_ollama })
+  registrar_rotas_ollama(app, {
+    url_ollama,
+    banco,
+    vram_total_gb: () => {
+      const gpus = fonte_recursos.listar_gpus()
+      return gpus.length > 0 ? Math.max(...gpus.map((g) => g.vram_total_gb)) : null
+    },
+  })
 
   // F0 · T-14 · Recursos (C-13): GPUs (nome, total, livre) + classes por placa.
   registrar_rotas_recursos(app, fonte_recursos, { banco, config, comfyui: deps.comfyui_placas })
@@ -685,7 +693,7 @@ export function criar_servidor(
   // automática (GPU ≠ "0" de maior VRAM livre); sem GPU, a "0".
   const gpu_voz = (): string => gpu_voz_efetiva(fonte_recursos.listar_gpus(), obter_config(banco, 'gpu_voz')) ?? '0'
   registrar_rotas_voz(app, { banco, executor, resolver_workspace, sintetizar_previa: deps_voz?.sintetizar, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
-  registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, chat: voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal)) })
+  registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, modelo: () => modelo_do_sistema(banco), chat: voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal)) })
   registrar_rotas_personagens(app, { banco })
   registrar_rotas_canais(app, { banco, resolver_workspace })
   registrar_rotas_linha_do_tempo(app, { banco, resolver_workspace, sondar: deps.sondar })

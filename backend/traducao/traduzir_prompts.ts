@@ -5,6 +5,7 @@ import type { ManipuladorJob } from '../fila/ciclo_job'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import type { Job } from '../fila/fila_jobs'
 import { ErroOperacional } from '../nucleo/erros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import type { FuncaoChatOllama } from '../roteiro/enredo'
 import { parece_portugues, traduzir } from './ingles'
 import { hash_par } from './pares_traducao'
@@ -36,13 +37,15 @@ export function criar_manipulador_traduzir_prompts(deps: DepsTraduzirPrompts): M
     }
     const projeto = obter_projeto(deps.banco, projeto_id)
     if (!projeto) throw new ErroOperacional('Projeto não encontrado.', 'Atualize a lista de projetos.')
+    // modelo-padrao · D11 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+    const modelo = modelo_do_sistema(deps.banco)
     const personagens = listar_personagens(deps.banco, projeto_id)
     const nomes = personagens.map((x) => x.nome)
     const cenas = deps.banco
       .prepare('SELECT ordem, descricao, prompt_visual, prompt_visual_pt, prompt_movimento, prompt_movimento_pt FROM cenas WHERE projeto_id = ? ORDER BY ordem')
       .all(projeto_id) as unknown as LinhaCena[]
     const tr = async (texto: string, direcao: 'pt_en' | 'en_pt'): Promise<string> =>
-      (await traduzir(deps.chat, projeto.modelo, texto, direcao, nomes, apoio.signal)).trim()
+      (await traduzir(deps.chat, modelo, texto, direcao, nomes, apoio.signal)).trim()
 
     const total = personagens.length + cenas.length
     let feitos = 0

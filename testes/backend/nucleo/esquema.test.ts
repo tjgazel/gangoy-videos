@@ -1,6 +1,6 @@
 // consolidar-banco · 3.1 · Esquema único (`001_esquema.sql`): tabelas, FKs, CHECKs e índices.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
@@ -24,7 +24,7 @@ function abrir(): DatabaseSync {
 
 function inserir_projeto(id: string, canal_id: string | null, extra = ''): void {
   banco
-    .prepare(`INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id${extra ? ', ' + extra.split('=')[0] : ''}) VALUES (?, 'T', 'm', 1, 1, ?${extra ? ', ' + extra.split('=')[1] : ''})`)
+    .prepare(`INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id${extra ? ', ' + extra.split('=')[0] : ''}) VALUES (?, 'T', 1, 1, ?${extra ? ', ' + extra.split('=')[1] : ''})`)
     .run(id, canal_id)
 }
 
@@ -58,10 +58,10 @@ afterEach(() => {
 })
 
 describe('esquema único', () => {
-  it('banco novo: só 001_esquema.sql, 20 tabelas e sem sqlite_sequence', () => {
-    expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(['001_esquema.sql'])
-    const migracoes = (banco.prepare('SELECT nome FROM migrations').all() as { nome: string }[]).map((l) => l.nome)
-    expect(migracoes).toEqual(['001_esquema.sql'])
+  it('banco novo: 001 e 002, 20 tabelas e sem sqlite_sequence', () => {
+    expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(['001_esquema.sql', '002_projetos_sem_modelo.sql'])
+    const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
+    expect(migracoes).toEqual(['001_esquema.sql', '002_projetos_sem_modelo.sql'])
     const tabelas = (banco.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((l) => l.name)
     expect(tabelas).toEqual([...TABELAS].sort())
     expect(tabelas).not.toContain('sqlite_sequence')
@@ -71,7 +71,31 @@ describe('esquema único', () => {
     banco.close()
     banco = abrir()
     const n = banco.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }
-    expect(Number(n.n)).toBe(1)
+    expect(Number(n.n)).toBe(2)
+  })
+
+  // modelo-padrao · 3.1 (D9a): banco em uso (só o 001) preserva os dados e roda só a 002.
+  it('banco só com o 001, um projeto com modelo e as chaves antigas: só a 002 roda e os dados ficam', () => {
+    banco.close()
+    const dir_so_001 = path.join(dir, 'migracoes-001')
+    mkdirSync(dir_so_001)
+    copyFileSync(path.join(DIR_MIGRATIONS, '001_esquema.sql'), path.join(dir_so_001, '001_esquema.sql'))
+    const caminho_antigo = path.join(dir, 'em-uso.sqlite')
+    const velho = abrir_banco(caminho_antigo, { dir_migrations: dir_so_001, log: () => {} })
+    const canal = canal_semente(velho)
+    velho.prepare("INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id) VALUES ('p1', 'Série', 'qwen', 1, 1, ?)").run(canal)
+    velho.prepare("INSERT INTO config (chave, valor) VALUES ('ollama_modelo_texto', 'a'), ('ollama_modelo_visao', 'b'), ('youtube_chave', 'k')").run()
+    velho.close()
+
+    banco = abrir_banco(caminho_antigo, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
+    const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
+    expect(migracoes).toEqual(['001_esquema.sql', '002_projetos_sem_modelo.sql'])
+    const colunas = (banco.prepare("SELECT name FROM pragma_table_info('projetos')").all() as { name: string }[]).map((l) => l.name)
+    expect(colunas).not.toContain('modelo')
+    expect(banco.prepare("SELECT titulo FROM projetos WHERE id = 'p1'").get()).toEqual({ titulo: 'Série' })
+    const chaves = (banco.prepare('SELECT chave FROM config ORDER BY chave').all() as { chave: string }[]).map((l) => l.chave)
+    expect(chaves).toEqual(['youtube_chave'])
+    expect(readdirSync(dir).filter((n) => n.includes('.antigo-'))).toEqual([])
   })
 
   it('jobs.iniciado_em vem da 001', () => {
@@ -154,6 +178,7 @@ describe('esquema único', () => {
     const colunas = (banco.prepare("SELECT name FROM pragma_table_info('projetos')").all() as { name: string }[]).map((l) => l.name)
     expect(colunas).not.toContain('provedor_elenco')
     expect(colunas).not.toContain('seguir_documento')
+    expect(colunas).not.toContain('modelo')
     const indices = (banco.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]).map((l) => l.name)
     for (const i of ['idx_jobs_status', 'idx_jobs_ordenar_pendentes', 'idx_cenas_projeto_ordem']) expect(indices).not.toContain(i)
   })

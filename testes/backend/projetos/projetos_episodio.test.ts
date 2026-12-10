@@ -28,7 +28,7 @@ let caminho_banco: string
 let inst: InstanciaServidor | null = null
 let base: string
 
-const corpo = { titulo: 'Projeto EP', modelo: 'm', num_cenas: 2 }
+const corpo = { titulo: 'Projeto EP', num_cenas: 2 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
   if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }

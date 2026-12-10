@@ -23,6 +23,9 @@ import type {
   RespostaVozLocal,
 } from '../../../compartilhado/contratos/vozes_locais'
 import { canal_padrao } from '../../apoio/canal_padrao'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 
 const WAV_FALSO = Buffer.from('RIFF-wav-falso-do-motor')
 
@@ -83,6 +86,7 @@ beforeAll(async () => {
     fonte_recursos: fonte_duas_gpus,
     deps_voz_local: { motor: motor_falso, pronto: () => true, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso, chat: chat_falso },
   })
+  definir_modelo_de_teste(instA.banco)
   await instA.iniciar()
   baseA = `http://127.0.0.1:${instA.porta}`
 
@@ -239,7 +243,9 @@ describe('rotas de vozes próprias', () => {
     chamadas_motor.length = 0
     pedidos_chat.length = 0
     const descricao = 'voz feminina jovem e animada, com sotaque do sul'
-    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao, semente: 5, modelo: 'qwen-teste' }))
+    definir_config(instA!.banco, 'ollama_modelo', 'qwen-teste')
+    // modelo-padrao · D11 · O `modelo` do corpo é ignorado: vale o modelo do sistema.
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao, semente: 5, modelo: 'outro-modelo' }))
     expect(r.status).toBe(200)
     const corpo = (await r.json()) as RespostaPreviaVozLocal
     expect(corpo.descricao_modelo).toBe(TRADUCAO)
@@ -252,20 +258,23 @@ describe('rotas de vozes próprias', () => {
   it('POST prévia com descrição em inglês: não chama o Ollama e devolve a mesma descrição', async () => {
     chamadas_motor.length = 0
     pedidos_chat.length = 0
-    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'old man, deep raspy voice', semente: 6, modelo: 'qwen-teste' }))
+    definir_config(instA!.banco, 'ollama_modelo', '')
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'old man, deep raspy voice', semente: 6 }))
     expect(r.status).toBe(200)
     expect(((await r.json()) as RespostaPreviaVozLocal).descricao_modelo).toBe('old man, deep raspy voice')
     expect(pedidos_chat).toHaveLength(0)
     expect(chamadas_motor[0].pedido.descricao).toBe('old man, deep raspy voice')
   })
 
-  it('POST prévia em português sem modelo do Ollama: 400 sugerindo escrever em inglês', async () => {
+  it('POST prévia em português sem modelo do sistema: 422 com a mensagem e a sugestão de D8', async () => {
     chamadas_motor.length = 0
     pedidos_chat.length = 0
-    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz grave de um senhor idoso', semente: 4 }))
-    expect(r.status).toBe(400)
+    definir_config(instA!.banco, 'ollama_modelo', '')
+    // Mesmo com `modelo` no corpo: ele é ignorado.
+    const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz grave de um senhor idoso', semente: 4, modelo: 'qwen-teste' }))
+    expect(r.status).toBe(422)
     const corpo = (await r.json()) as { erro: string; sugestao: string }
-    expect(corpo.sugestao).toMatch(/inglês/)
+    expect(corpo).toMatchObject({ erro: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
     expect(pedidos_chat).toHaveLength(0)
     expect(chamadas_motor).toHaveLength(0)
   })
@@ -273,8 +282,9 @@ describe('rotas de vozes próprias', () => {
   it('POST prévia com falha na tradução: erro em pt-BR e o motor não roda', async () => {
     chamadas_motor.length = 0
     chat_falha = true
+    definir_config(instA!.banco, 'ollama_modelo', 'qwen-teste')
     try {
-      const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz de uma criança alegre', semente: 4, modelo: 'qwen-teste' }))
+      const r = await fetch(`${baseA}/api/vozes-locais/previa`, json({ descricao: 'voz de uma criança alegre', semente: 4 }))
       expect(r.status).toBeGreaterThanOrEqual(400)
       const corpo = (await r.json()) as { erro: string; sugestao: string }
       expect(corpo.erro).toMatch(/traduzir/)
@@ -340,7 +350,7 @@ describe('rotas de vozes próprias', () => {
   it('DELETE de voz em uso: 409 em pt-BR citando o projeto, com a lista de usos', async () => {
     const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Em uso', descricao: 'voz do narrador', semente: 11 }))
     const { voz } = (await criada.json()) as RespostaVozLocal
-    const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Narrado', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }))
+    const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Narrado', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }))
     expect(p.status).toBe(201)
     const { projeto } = (await p.json()) as { projeto: { id: string } }
     instA!.banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run(voz.voz_id, projeto.id)
@@ -369,7 +379,7 @@ describe('rotas de vozes próprias', () => {
 
     it('renomeia voz desenhada usada por personagem: 200, só o nome muda e o personagem segue com voxcpm/<id>', async () => {
       const voz = await criar('Feiticeira', 77)
-      const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Bruxa', modelo: 'qwen3.8:27b', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }))
+      const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Bruxa', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }))
       const { projeto } = (await p.json()) as { projeto: { id: string } }
       instA!.banco
         .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, criado_em, voz) VALUES ('pers-bruxa', ?, 'Bruxa', 'd', 's', 1, ?)")

@@ -91,19 +91,6 @@ export async function capacidades_modelo(nome: string, url_base = URL_OLLAMA_PAD
   }
 }
 
-// estudar-referencias · D5 · Modelo de visão: o configurado, se tiver `vision`; senão o primeiro
-// instalado com `vision`; nenhum → null (quem chama avisa com MSG_SEM_MODELO_VISAO).
-export async function escolher_modelo_visao(
-  configurado: string | null,
-  url_base = URL_OLLAMA_PADRAO,
-): Promise<string | null> {
-  if (configurado && (await capacidades_modelo(configurado, url_base)).includes('vision')) return configurado
-  for (const m of await listar_modelos(url_base)) {
-    if ((await capacidades_modelo(m.nome, url_base)).includes('vision')) return m.nome
-  }
-  return null
-}
-
 // Política D-6 por request: só zera a retenção quando o job disputa a
 // MESMA GPU de um contexto já ativo; em qualquer outro cenário, 300 s.
 export function keep_alive_para(job_gpu: string | null, contexto_gpu: string | null): number {

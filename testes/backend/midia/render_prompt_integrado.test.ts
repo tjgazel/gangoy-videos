@@ -119,7 +119,6 @@ async function criar_projeto_com_ana(): Promise<{ id: string }> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       titulo: 'Projeto Prompt',
-      modelo: 'm',
       num_cenas: 2,
       canal_id: await canal_padrao(base),
     }),

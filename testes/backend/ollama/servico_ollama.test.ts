@@ -15,7 +15,6 @@ import {
   keep_alive_para,
   listar_modelos,
   capacidades_modelo,
-  escolher_modelo_visao,
   obter_versao,
   type PedidoChatOllama,
 } from '../../../backend/ollama/servico_ollama'
@@ -166,10 +165,4 @@ describe('estudar-referencias · D5 — modelo de visão', () => {
     expect(await capacidades_modelo('qwen3.8:27b', 'http://127.0.0.1:1')).toEqual([])
   })
 
-  it('escolher_modelo_visao: configurado com vision; senão o primeiro instalado com vision; nenhum → null', async () => {
-    expect(await escolher_modelo_visao('qwen3.8:27b', base)).toBe('qwen3.8:27b')
-    expect(await escolher_modelo_visao('llama3.2:3b', base)).toBe('qwen3.8:27b')
-    expect(await escolher_modelo_visao(null, base)).toBe('qwen3.8:27b')
-    expect(await escolher_modelo_visao(null, 'http://127.0.0.1:1')).toBeNull()
-  })
 })

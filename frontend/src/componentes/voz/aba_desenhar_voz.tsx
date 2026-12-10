@@ -1,22 +1,19 @@
-// Aba "Desenhar" do CriarVoz: descrição, modelo de tradução, gênero/faixa, frase de teste e variações.
+// Aba "Desenhar" do CriarVoz: descrição, gênero/faixa, frase de teste e variações.
 import { Info } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { CampoFormulario } from '@/componentes/comum/campo_formulario'
-import { CampoSelecao } from '@/componentes/comum/campo_selecao'
 import { CamposGeneroFaixa } from './campos_genero_faixa'
-import type { ModeloTraducao } from './use_modelo_traducao'
 import { LETRAS, type DesenharVoz } from './use_desenhar_voz'
 import { VariacoesVoz } from './variacoes_voz'
 
 export interface AbaDesenharVozProps {
   voz: DesenharVoz
-  modelo: ModeloTraducao
 }
 
-export function AbaDesenharVoz({ voz: d, modelo }: AbaDesenharVozProps) {
+export function AbaDesenharVoz({ voz: d }: AbaDesenharVozProps) {
   const v = d.variacoes
   return (
     <div className="grid gap-3">
@@ -33,19 +30,6 @@ export function AbaDesenharVoz({ voz: d, modelo }: AbaDesenharVozProps) {
       <CampoFormulario rotulo="Descrição da voz" id="desenhar-descricao">
         <Textarea rows={2} value={d.descricao} onChange={(e) => d.set_descricao(e.target.value)} data-testid="descricao-voz" />
       </CampoFormulario>
-      {modelo.usa_campo && modelo.modelos && (
-        modelo.modelos.length > 0 ? (
-          <CampoSelecao
-            id="desenhar-modelo" rotulo="Modelo para traduzir" valor={modelo.escolhido}
-            opcoes={modelo.modelos.map((m) => ({ valor: m, titulo: m }))}
-            on_change={modelo.set_escolhido} data-testid="modelo-traducao"
-          />
-        ) : (
-          <span className="text-xs text-muted-foreground" data-testid="aviso-sem-ollama">
-            Sem Ollama: escreva a descrição em inglês.
-          </span>
-        )
-      )}
       <CamposGeneroFaixa prefixo="desenhar" genero={d.genero} faixa={d.faixa} on_genero={d.set_genero} on_faixa={d.set_faixa} />
       <CampoFormulario rotulo="Frase de teste" id="desenhar-frase">
         <Input maxLength={300} value={d.frase} onChange={(e) => d.set_frase(e.target.value)} data-testid="frase-voz" />

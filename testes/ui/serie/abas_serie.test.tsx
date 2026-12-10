@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const GB = 1024 ** 3
 const api = vi.hoisted(() => ({
   listar_episodios: vi.fn(),
   obter_montagem: vi.fn(),
@@ -120,7 +119,7 @@ describe('aba_videos', () => {
 
 describe('aba_configuracoes', () => {
   const projeto = {
-    id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', modelo: 'llama3', resolucao: '720p',
+    id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-adulto_f1',
     modo_video: 'ken_burns', modelo_movimento: 'wan', fallback_ken_burns: false, max_min_episodio: 5,
     modo_documento: 'resumo', nivel_resumo: 'detalhado', documento_nome: 'historia.pdf', documento_caracteres: 100,
@@ -148,7 +147,6 @@ describe('aba_configuracoes', () => {
   beforeEach(() => {
     api.atualizar_projeto.mockImplementation(async (_id: string, c: object) => ({ ...projeto, ...c }))
     api.gerar_enredo.mockResolvedValue({ jobs: [] })
-    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3', tamanho_bytes: 4 * GB }])
     api.listar_vozes.mockResolvedValue([{ id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', idioma: 'pt-BR', genero: 'f' }])
   })
 
@@ -161,6 +159,10 @@ describe('aba_configuracoes', () => {
     expect(await screen.findByTestId('select-modo-video')).toBeInTheDocument()
     for (const t of ['select-checkpoint', 'select-estilo']) expect(screen.queryByTestId(t)).not.toBeInTheDocument()
     expect(screen.queryByText(/Sistema › Modelos/)).not.toBeInTheDocument()
+    // modelo-padrao · 4.2: o modelo de IA é do sistema; "Avançado" não tem campo de modelo.
+    expect(screen.queryByTestId('select-modelo')).not.toBeInTheDocument()
+    expect(screen.queryByText('Modelo do Ollama')).not.toBeInTheDocument()
+    expect(api.listar_modelos_ollama).not.toHaveBeenCalled()
     sem_vazamento(container)
   })
 
@@ -195,6 +197,7 @@ describe('aba_configuracoes', () => {
     expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({
       modo_video: 'movimento', modelo_movimento: 'wan', visual: 'personalizado', descricao: 'Ideia antiga',
     }))
+    expect(api.atualizar_projeto.mock.calls[0][1]).not.toHaveProperty('modelo')
     expect(api.gerar_enredo).not.toHaveBeenCalled()
   })
 

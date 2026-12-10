@@ -9,9 +9,6 @@ import { construir_pedido_chat, type MensagemChat, type PedidoChatOllama } from 
 
 export const TAMANHO_LOTE_QUADROS = 4
 
-export const MSG_SEM_MODELO_VISAO =
-  'Nenhum modelo do Ollama com visão está instalado. Instale um (ex.: qwen3.5) ou escolha em Configurações.'
-
 const MSG_FALHA_VISAO = 'O modelo de visão não conseguiu descrever os quadros.'
 const SUGESTAO_FALHA_VISAO = 'Confira se o modelo escolhido tem visão (ex.: qwen3.5) e tente de novo.'
 

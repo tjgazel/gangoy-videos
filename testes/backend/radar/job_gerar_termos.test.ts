@@ -8,7 +8,10 @@ import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enr
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
 import type { Job } from '../../../backend/fila/fila_jobs'
 import { criar_radar, type Radar } from '../../../backend/radar/radar'
-import { criar_manipulador_gerar_termos, type DepsGerarTermos } from '../../../backend/radar/job_gerar_termos'
+import { criar_manipulador_gerar_termos, deps_gerar_termos_padrao, type DepsGerarTermos } from '../../../backend/radar/job_gerar_termos'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { modelo_do_sistema } from '../../../backend/ollama/modelo_sistema'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import type { Tema } from '../../../compartilhado/contratos/radar'
 
@@ -36,7 +39,7 @@ function deps_base(extra: Partial<DepsGerarTermos> = {}): DepsGerarTermos {
   return {
     radar,
     chat: vi.fn(async () => resposta({ pt: cinco('mistério'), en: cinco('mystery') })),
-    modelo_texto: vi.fn(async () => 'texto'),
+    modelo: vi.fn(() => 'texto'),
     ...extra,
   }
 }
@@ -82,10 +85,13 @@ describe('job gerar_termos', () => {
     expect(radar.obter_tema(tema.id)!.termos).toEqual({ pt: ['termo antigo'] })
   })
 
-  it('sem modelo de texto: erro e nenhum pedido', async () => {
-    const deps = deps_base({ modelo_texto: async () => null })
-    await expect(criar_manipulador_gerar_termos(deps)(apoio())).rejects.toThrow(/modelo/i)
+  it('sem modelo do sistema: erro com a sugestão e nenhum pedido; com modelo gravado, as deps o devolvem', async () => {
+    definir_config(tmp.banco, 'ollama_modelo', '')
+    const deps = deps_base({ modelo: () => modelo_do_sistema(tmp.banco) })
+    await expect(criar_manipulador_gerar_termos(deps)(apoio())).rejects.toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
     expect(deps.chat).not.toHaveBeenCalled()
+    definir_config(tmp.banco, 'ollama_modelo', 'modelo-x')
+    expect(deps_gerar_termos_padrao({ banco: tmp.banco, resolver_workspace: () => '', chat: deps.chat }).modelo()).toBe('modelo-x')
   })
 
   it('tema inexistente ou parâmetros sem tema: erro em pt-BR', async () => {

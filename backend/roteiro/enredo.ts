@@ -18,6 +18,7 @@ import {
   validar_enredo, esquema_plano, esquema_lote_documento, esquema_episodio, type EnredoOllama, type PlanoOllama, type LoteDocumentoOllama, type EpisodioOllama,
 } from './esquema_enredo'
 import { validar } from '../nucleo/validar'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { construir_pedido_chat, chat_ollama, calcular_num_ctx, type PedidoChatOllama } from '../ollama/servico_ollama'
 import { dividir_em_blocos, dividir_paginas_em_partes, type PaginaDocumento, type ParteDocumento } from '../documento/documento'
 import { limpar_rubrica } from '../voz/fala'
@@ -71,7 +72,7 @@ export const REGRA_APARENCIA =
 // projetos-e-cast · D-2/D-4/D-5: o modelo decide quantas cenas (até o teto), a duração de cada
 // uma, o visual das sementes do cast e os personagens novos; `prompt_visual` em inglês (3.2b).
 export function montar_prompt(
-  projeto: Pick<Projeto, 'titulo' | 'descricao' | 'modelo'> & Partial<Pick<Projeto, 'num_cenas'>>,
+  projeto: Pick<Projeto, 'titulo' | 'descricao'> & Partial<Pick<Projeto, 'num_cenas'>>,
   personagens: Personagem[],
   teto_cenas: number = TETO_CENAS_PADRAO,
 ): string {
@@ -575,18 +576,20 @@ export async function gerar_enredo(
   if (!projeto) {
     throw new ErroOperacional('Projeto não encontrado.', 'Verifique o ID do projeto.')
   }
+  // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+  const modelo = modelo_do_sistema(banco)
 
   const todas_fichas = listar_personagens(banco, projeto_id)
   const personagens = so_personagens(todas_fichas)
   const teto = ler_teto_cenas(banco)
   const prompt = montar_prompt(
-    { titulo: projeto.titulo, descricao: projeto.descricao, modelo: projeto.modelo },
+    { titulo: projeto.titulo, descricao: projeto.descricao },
     personagens,
     teto,
   )
 
   const pedido = construir_pedido_chat(
-    projeto.modelo,
+    modelo,
     [{ role: 'user', content: prompt }],
     { formato_json: true },
   )
@@ -613,7 +616,7 @@ export async function gerar_enredo(
 
   limpar_falas(enredo, personagens)
   const plano = planejar_cast(personagens, enredo)
-  await garantir_ingles_do_enredo(chat, projeto.modelo, enredo.cenas, plano, signal)
+  await garantir_ingles_do_enredo(chat, modelo, enredo.cenas, plano, signal)
 
   // D-6: o banco de vozes é lido antes do BEGIN, e só quando alguém precisa de voz.
   const vozes = ler_vozes_elenco(banco, plano)
@@ -984,6 +987,7 @@ async function gerar_plano_resumo(
   projeto: Projeto,
   documento: string,
   todas_fichas: Personagem[],
+  modelo: string,
   chat: FuncaoChatOllama,
   deps: DepsEnredo,
 ): Promise<ResultadoPlano> {
@@ -1010,7 +1014,7 @@ async function gerar_plano_resumo(
   const linha_do = (f: Fato): string => `[p. ${f.pagina}] ${f.texto}`
   const novos = grupos.map((blocos, i) => ({ numero: k + i + 1, blocos, fatos: blocos.flat() }))
   const planejado = await planejar_episodios_dos_fatos(
-    chat, projeto.modelo, { titulo: projeto.titulo, descricao: projeto.descricao }, personagens,
+    chat, modelo, { titulo: projeto.titulo, descricao: projeto.descricao }, personagens,
     novos.map((e) => ({ numero: e.numero, fatos: e.fatos.map(linha_do) })), deps,
     k > 0 ? (projeto.enredo ?? '') : '',
   )
@@ -1066,6 +1070,8 @@ export async function gerar_plano(
   if (!projeto) {
     throw new ErroOperacional('Projeto não encontrado.', 'Verifique o ID do projeto.')
   }
+  // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+  const modelo = modelo_do_sistema(banco)
 
   const todas_fichas = listar_personagens(banco, projeto_id)
   const personagens = so_personagens(todas_fichas)
@@ -1074,7 +1080,7 @@ export async function gerar_plano(
   const documento = ler_documento_historia(banco, projeto_id)
   // resumo-fiel-documento · 3.2 · D5/D6: no modo resumo os episódios saem dos fatos marcados.
   if (documento !== null && projeto.modo_documento === 'resumo') {
-    return gerar_plano_resumo(banco, projeto, documento, todas_fichas, chat, deps)
+    return gerar_plano_resumo(banco, projeto, documento, todas_fichas, modelo, chat, deps)
   }
   const partes: ParteDocumento[] | null = documento !== null
     ? dividir_paginas_em_partes(ler_paginas_do_recorte(banco, projeto_id, documento), max_min)
@@ -1089,14 +1095,14 @@ export async function gerar_plano(
   if (partes !== null) {
     // 1.6 · D7 e D8: leitura do documento em lotes, com o resumo acumulado levado de um lote ao outro.
     const lido = await ler_documento_em_lotes(
-      chat, projeto.modelo, dados_projeto, personagens, partes, projeto.modo_documento !== 'inspiracao', deps,
+      chat, modelo, dados_projeto, personagens, partes, projeto.modo_documento !== 'inspiracao', deps,
     )
     enredo_final = lido.resumo
     episodios = lido.episodios
     plano = planejar_cast(personagens, { personagens: lido.personagens, cenas: [] })
     blocos_de = (i) => dividir_em_blocos(partes[i].texto)
   } else {
-    const pedido = pedido_das_fases(projeto.modelo, montar_prompt_plano(dados_projeto, personagens, max_min, deps.instrucao))
+    const pedido = pedido_das_fases(modelo, montar_prompt_plano(dados_projeto, personagens, max_min, deps.instrucao))
     const json_bruto = await chamar_ollama_json(chat, pedido, signal)
     const resultado = validar<PlanoOllama>(esquema_plano, json_bruto)
     if (!resultado.valido) {
@@ -1635,6 +1641,8 @@ export async function gerar_cenas_bloco(
   if (!projeto) {
     throw new ErroOperacional('Projeto não encontrado.', 'Verifique o ID do projeto.', 404)
   }
+  // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+  const modelo = modelo_do_sistema(banco)
   const episodio = ler_episodio(banco, projeto_id, n)
   if (!episodio) {
     throw new ErroOperacional(
@@ -1686,7 +1694,7 @@ export async function gerar_cenas_bloco(
     alvo_s,
     limite_s,
   }, teto, projeto.modo_documento !== 'inspiracao', memoria_ate(banco, projeto_id, n))
-  const pedido = pedido_das_fases(projeto.modelo, prompt)
+  const pedido = pedido_das_fases(modelo, prompt)
   const rotulo = `bloco ${k} do episódio ${n}`
 
   // 4.7: recusa na validação leva a uma única nova tentativa, com os erros no prompt. Erro de
@@ -1728,7 +1736,7 @@ export async function gerar_cenas_bloco(
 
 A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
       'Corrija e devolva o JSON completo.'
-    const pedido_novo = pedido_das_fases(projeto.modelo, prompt_novo)
+    const pedido_novo = pedido_das_fases(modelo, prompt_novo)
     const anterior = validacao
     validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido_novo, signal), rotulo, teto, limite_s, faixa)
     // Nova tentativa fora do esquema: se a primeira era válida (só faltou narração ou sobrou termo), fica com ela.
@@ -1746,7 +1754,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
   const plano = planejar_cast(personagens, fonte)
   const fichas_novas: FichasPlano = { objetos: resposta.objetos, cenarios: resposta.cenarios }
   const { nome_canonico: canonico_bloco, tipos: tipos_bloco } = mapa_fichas_bloco(todas_fichas, plano, fichas_novas)
-  await garantir_ingles_do_enredo(chat, projeto.modelo, resposta.cenas, plano, signal)
+  await garantir_ingles_do_enredo(chat, modelo, resposta.cenas, plano, signal)
   const vozes = ler_vozes_elenco(banco, plano)
   const ultimo_bloco = k === blocos.length
 

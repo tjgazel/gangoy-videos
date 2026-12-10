@@ -17,6 +17,7 @@ import {
   listar_projetos,
   url_midia,
   listar_modelos_ollama,
+  definir_modelo_ollama,
   obter_estado_render,
   obter_estado_voz,
   obter_status,
@@ -125,7 +126,6 @@ describe('Projetos (listar / criar / atualizar)', () => {
   const exemplo = {
     id: 'p1',
     titulo: 'Meu projeto',
-    modelo: 'flux',
     resolucao: '720p',
     num_cenas: 3,
     duracao_cena_s: 5,
@@ -139,7 +139,7 @@ describe('Projetos (listar / criar / atualizar)', () => {
   });
 
   it('criar_projeto() envia POST com body JSON e desenvelopa { projeto }', async () => {
-    const corpo = { titulo: 'Meu projeto', modelo: 'flux', resolucao: '720p', num_cenas: 3, duracao_cena_s: 5, personagens: [] };
+    const corpo = { titulo: 'Meu projeto', resolucao: '720p', num_cenas: 3, duracao_cena_s: 5, personagens: [] };
     const fetchMock = mockarFetch({ projeto: exemplo }, true, 200);
     await expect(criar_projeto(corpo)).resolves.toEqual(exemplo);
     expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos`, {
@@ -150,7 +150,7 @@ describe('Projetos (listar / criar / atualizar)', () => {
   });
 
   it('atualizar_projeto() envia PUT com body JSON e desenvelopa { projeto }', async () => {
-    const corpo = { titulo: 'Meu projeto', modelo: 'flux', resolucao: '720p', num_cenas: 3, duracao_cena_s: 5, personagens: [] };
+    const corpo = { titulo: 'Meu projeto', resolucao: '720p', num_cenas: 3, duracao_cena_s: 5, personagens: [] };
     const fetchMock = mockarFetch({ projeto: exemplo }, true, 200);
     await expect(atualizar_projeto('p1', corpo)).resolves.toEqual(exemplo);
     expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos/p1`, {
@@ -397,9 +397,16 @@ describe('Vídeo por cena (202)', () => {
 });
 
 describe('listar_modelos_ollama', () => {
-  it('desenvelopa { modelos } do GET /api/ollama/modelos', async () => {
-    const fetchMock = mockarFetch({ modelos: [{ nome: 'alfa', tamanho_bytes: 10 }] }, true, 200);
-    await expect(listar_modelos_ollama()).resolves.toEqual([{ nome: 'alfa', tamanho_bytes: 10 }]);
+  it('devolve o objeto inteiro do GET /api/ollama/modelos', async () => {
+    const corpo = {
+      modelos: [{ nome: 'alfa', tamanho_bytes: 10, cabe_na_vram: true }],
+      escolhido: null,
+      escolhido_instalado: false,
+      sugerido: 'alfa',
+      vram_total_gb: 12,
+    };
+    const fetchMock = mockarFetch(corpo, true, 200);
+    await expect(listar_modelos_ollama()).resolves.toEqual(corpo);
     expect(fetchMock.mock.calls[0]).toEqual([`${BASE}/api/ollama/modelos`, undefined]);
   });
 
@@ -412,6 +419,25 @@ describe('listar_modelos_ollama', () => {
     const falha = await listar_modelos_ollama().catch((e: unknown) => e);
     expect(falha).toBeInstanceOf(ErroApi);
     expect((falha as ErroApi).sugestao).toBe('Ligue o Ollama em Sistema → Ferramentas e tente de novo.');
+  });
+});
+
+describe('definir_modelo_ollama', () => {
+  it('envia PUT /api/ollama/modelo com { modelo } e devolve o objeto', async () => {
+    const corpo = { modelos: [], escolhido: 'modelo-a', escolhido_instalado: true, sugerido: null, vram_total_gb: null };
+    const fetchMock = mockarFetch(corpo, true, 200);
+    await expect(definir_modelo_ollama('modelo-a')).resolves.toEqual(corpo);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`${BASE}/api/ollama/modelo`);
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ modelo: 'modelo-a' });
+  });
+
+  it('422 vira ErroApi com a sugestao', async () => {
+    mockarFetch({ erro: 'Sem visão.', sugestao: 'Escolha outro modelo.' }, false, 422);
+    const falha = await definir_modelo_ollama('x').catch((e: unknown) => e);
+    expect(falha).toBeInstanceOf(ErroApi);
+    expect((falha as ErroApi).sugestao).toBe('Escolha outro modelo.');
   });
 });
 

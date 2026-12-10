@@ -26,6 +26,7 @@ vi.mock('@/api', async (importar_original) => ({ ...(await importar_original<Rec
 import { App } from '@/App'
 import { DebugConsole } from '@/componentes/debug_console'
 import { DockJobs } from '@/componentes/dock_jobs'
+import { SUGESTAO_SEM_MODELO_IA } from '@compartilhado/contratos/modelo_ia'
 import { GavetaFila } from '@/componentes/gaveta_fila'
 import { TopoApp } from '@/componentes/topo_app'
 import { estado_inicial_canais, useCanaisStore } from '@/stores/canais'
@@ -314,6 +315,17 @@ describe('gaveta_fila', () => {
     expect(cancelar).toHaveBeenCalledWith('j2')
     await userEvent.click(screen.getByTestId('retomar-job'))
     expect(retomar).toHaveBeenCalledWith('j3')
+  })
+
+  it('modelo-padrao 5.3: sugestão de sem modelo tem link para /sistema; outra sugestão não', () => {
+    pôr_fila([
+      job({ id: 'j7', status: 'erro', mensagem: 'x', sugestao: SUGESTAO_SEM_MODELO_IA }),
+      job({ id: 'j8', status: 'erro', mensagem: 'y', sugestao: 'Tente outra GPU' }),
+    ])
+    montar(<GavetaFila on_erro={() => {}} />)
+    const links = screen.getAllByRole('link', { name: 'Abrir Sistema' })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/sistema')
   })
 
   it('fila vazia mostra a mensagem', () => {

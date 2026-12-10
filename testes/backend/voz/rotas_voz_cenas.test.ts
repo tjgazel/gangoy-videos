@@ -10,7 +10,7 @@ import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import type { PedidoSintese } from '../../../backend/voz/servico_tts'
 import { aguardar_jobs, type RespostaJobs } from '../../apoio/aguardar_jobs'
-import { aguardar_cadeia_enredo, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
+import { aguardar_cadeia_enredo, definir_modelo_de_teste, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
 import { canal_padrao } from '../../apoio/canal_padrao'
 
 // Fake Ollama: devolve um enredo válido com N cenas (N lido do prompt
@@ -83,6 +83,7 @@ beforeAll(async () => {
       },
     },
   )
+  definir_modelo_de_teste(instA.banco)
   await instA.iniciar()
   baseA = `http://127.0.0.1:${instA.porta}`
 
@@ -110,7 +111,7 @@ async function criar_projeto(titulo: string, num_cenas = 2): Promise<{ id: strin
   const res = await fetch(`${baseA}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }),
+    body: JSON.stringify({ titulo, num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }),
   })
   expect(res.status, `criar projeto "${titulo}"`).toBe(201)
   return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto
@@ -121,7 +122,7 @@ async function criar_projeto_com_enredo(titulo: string, num_cenas = 2, base = ba
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo: 'qwen3.8:27b', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo, num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
   })
   expect(res.status, `criar projeto "${titulo}"`).toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string; alias: string } }

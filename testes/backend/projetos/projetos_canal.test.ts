@@ -45,7 +45,7 @@ async function criar_canal(nome: string): Promise<Canal> {
 }
 
 async function criar_serie(canal_id: string, titulo: string): Promise<ProjetoResposta> {
-  const res = await req('POST', '/api/projetos', { titulo, modelo: 'm', canal_id })
+  const res = await req('POST', '/api/projetos', { titulo, canal_id })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: ProjetoResposta }).projeto
 }
@@ -64,15 +64,28 @@ describe('série ligada a um canal', () => {
     expect(corpo.projeto.canal_nome).toBe('Canal A')
   })
 
+  it('criar sem `modelo` funciona e a resposta não traz `modelo`; criar com `modelo` responde 400 citando o campo', async () => {
+    const canal = await criar_canal('Canal M')
+    const sem = await criar_serie(canal.id, 'Sem modelo')
+    expect(sem).not.toHaveProperty('modelo')
+    const lida = await req('GET', `/api/projetos/${sem.id}`)
+    expect(((await lida.json()) as { projeto: ProjetoResposta }).projeto).not.toHaveProperty('modelo')
+    const res = await req('POST', '/api/projetos', { titulo: 'Com modelo', modelo: 'x', canal_id: canal.id })
+    expect(res.status).toBe(400)
+    expect(JSON.stringify(await res.json())).toContain('modelo')
+    const put = await req('PUT', `/api/projetos/${sem.id}`, { titulo: 'Sem modelo', modelo: 'x' })
+    expect(put.status).toBe(400)
+  })
+
   it('sem canal_id dá 400 citando canal_id', async () => {
-    const res = await req('POST', '/api/projetos', { titulo: 'Sem canal', modelo: 'm' })
+    const res = await req('POST', '/api/projetos', { titulo: 'Sem canal' })
     expect(res.status).toBe(400)
     const corpo = (await res.json()) as { problemas: Array<{ campo: string }> }
     expect(corpo.problemas.map((p) => p.campo)).toContain('canal_id')
   })
 
   it('com canal inexistente dá 404', async () => {
-    const res = await req('POST', '/api/projetos', { titulo: 'Canal fantasma', modelo: 'm', canal_id: 'nao-existe' })
+    const res = await req('POST', '/api/projetos', { titulo: 'Canal fantasma', canal_id: 'nao-existe' })
     expect(res.status).toBe(404)
   })
 
@@ -98,10 +111,10 @@ describe('série ligada a um canal', () => {
     const b = await criar_canal('Canal B')
     const projeto = await criar_serie(a.id, 'Série fixa')
 
-    const res = await req('PUT', `/api/projetos/${projeto.id}`, { titulo: 'Série fixa', modelo: 'm', canal_id: b.id })
+    const res = await req('PUT', `/api/projetos/${projeto.id}`, { titulo: 'Série fixa', canal_id: b.id })
     expect(res.status).toBe(400)
 
-    const ok = await req('PUT', `/api/projetos/${projeto.id}`, { titulo: 'Série renomeada', modelo: 'm' })
+    const ok = await req('PUT', `/api/projetos/${projeto.id}`, { titulo: 'Série renomeada' })
     expect(ok.status).toBe(200)
     const corpo = (await ok.json()) as { projeto: ProjetoResposta }
     expect(corpo.projeto.titulo).toBe('Série renomeada')

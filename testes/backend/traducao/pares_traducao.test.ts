@@ -16,7 +16,7 @@ let dir: string
 let banco: DatabaseSync
 
 function inserir_base(): void {
-  banco.prepare('INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id) VALUES (?, ?, ?, 1, 1, ?)').run('p1', 'p1', 'm', canal_semente(banco))
+  banco.prepare('INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id) VALUES (?, ?, 1, 1, ?)').run('p1', 'p1', canal_semente(banco))
   banco
     .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, origem, criado_em) VALUES ('pe1', 'p1', 'Ana', 'moça alta', 's', 'usuario', 1)")
     .run()

@@ -1,4 +1,4 @@
-// Campos técnicos da aba Configurações (dentro de "Avançado"): modelo do Ollama, modo de vídeo e, com o
+// Campos técnicos da aba Configurações (dentro de "Avançado"): modo de vídeo e, com o
 // Wan, o fallback para Ken Burns. A imagem sai sempre do Z-Image Turbo (sem LoRA nem checkpoint a escolher).
 // Mudar o modo de vídeo avisa a aba (`on_personalizar`), que passa o visual para "personalizado".
 import { campos_do_modo, ITENS_MODO, valor_do_modo } from '@/lib/modo_video'
@@ -7,7 +7,6 @@ import { Switch } from '@/components/ui/switch'
 import { CampoSelecao } from '@/componentes/comum/campo_selecao'
 
 export interface ValoresAvancado {
-  modelo: string
   modo_video: string
   modelo_movimento: string
   fallback: boolean
@@ -15,12 +14,11 @@ export interface ValoresAvancado {
 
 export interface AvancadoConfiguracoesProps {
   valores: ValoresAvancado
-  itens_modelo: Array<{ valor: string; titulo: string }>
   on_mudar: (parcial: Partial<ValoresAvancado>) => void
   on_personalizar: () => void
 }
 
-export function AvancadoConfiguracoes({ valores, itens_modelo, on_mudar, on_personalizar }: AvancadoConfiguracoesProps) {
+export function AvancadoConfiguracoes({ valores, on_mudar, on_personalizar }: AvancadoConfiguracoesProps) {
   const modo_atual = valor_do_modo(valores.modo_video, valores.modelo_movimento)
 
   function escolher_modo(valor: string): void {
@@ -35,11 +33,6 @@ export function AvancadoConfiguracoes({ valores, itens_modelo, on_mudar, on_pers
 
   return (
     <div className="flex flex-col gap-4" data-testid="avancado-configuracoes">
-      <CampoSelecao
-        id="config-modelo" rotulo="Modelo do Ollama" valor={valores.modelo} opcoes={itens_modelo}
-        className="flex-none" testid_campo="select-modelo" on_change={(v) => v && on_mudar({ modelo: v })}
-      />
-
       <CampoSelecao
         id="config-modo-video" rotulo="Modo de vídeo" valor={modo_atual} opcoes={ITENS_MODO}
         className="flex-none" testid_campo="select-modo-video" on_change={(v) => v && escolher_modo(v)}

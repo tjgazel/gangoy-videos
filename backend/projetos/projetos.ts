@@ -75,7 +75,6 @@ function mapear(linha: Record<string, unknown>): Projeto {
     id: linha.id as string,
     titulo: linha.titulo as string,
     descricao: linha.descricao as string,
-    modelo: linha.modelo as string,
     resolucao: linha.resolucao as '720p' | '1080p',
     duracao_cena_s: linha.duracao_cena_s as number,
     num_cenas: linha.num_cenas as number,
@@ -129,14 +128,13 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
   }
   banco.prepare(`
     INSERT INTO projetos
-      (id, titulo, descricao, modelo, resolucao, duracao_cena_s, num_cenas,
+      (id, titulo, descricao, resolucao, duracao_cena_s, num_cenas,
        alias, enredo, modo_voz, voz_narrador, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, canal_id, criado_em, atualizado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     dados.titulo,
     dados.descricao,
-    dados.modelo,
     dados.resolucao,
     dados.duracao_cena_s,
     dados.num_cenas,
@@ -203,7 +201,7 @@ export function atualizar_projeto(
   }
   banco.prepare(`
     UPDATE projetos SET
-      titulo = ?, descricao = ?, modelo = ?,
+      titulo = ?, descricao = ?,
       resolucao = ?, duracao_cena_s = ?, num_cenas = ?,
       modo_voz = ?, voz_narrador = ?, modo_video = ?,
       modelo_movimento = ?, fallback_ken_burns = ?, max_min_episodio = ?,
@@ -212,7 +210,6 @@ export function atualizar_projeto(
   `).run(
     dados.titulo,
     dados.descricao,
-    dados.modelo,
     dados.resolucao,
     dados.duracao_cena_s,
     dados.num_cenas,

@@ -46,7 +46,7 @@ function sem_vazamento(c: HTMLElement) {
   expect(c.textContent).not.toContain('data-testid=')
 }
 
-const serie = (id: string, titulo: string) => ({ id, titulo, descricao: '', modelo: 'llama3', atualizado_em: Date.now() - 3_600_000 })
+const serie = (id: string, titulo: string) => ({ id, titulo, descricao: '', atualizado_em: Date.now() - 3_600_000 })
 const ESTADOS = ['pronta', 'andamento', 'pendente', 'bloqueada', 'bloqueada', 'erro']
 const pipeline = {
   etapas: ['roteiro', 'personagens', 'cenas', 'voz', 'render', 'montagem'].map((id, i) => ({ id, estado: ESTADOS[i], feitas: 0, total: 1 })),
@@ -93,14 +93,15 @@ describe('aba Séries do canal', () => {
     expect(container.textContent).not.toContain('Criar primeira série')
   })
 
-  it('o card mostra título, modelo, os 6 pontos de etapa do pipeline e leva a /projetos/<id>', async () => {
+  it('o card mostra título (sem modelo), os 6 pontos de etapa do pipeline e leva a /projetos/<id>', async () => {
     api.listar_series.mockResolvedValue([serie('p1', 'Gênesis — Livro 1')])
     api.obter_pipeline.mockResolvedValue(pipeline)
     const { container } = abrir_series()
 
     const card = await screen.findByTestId('card-serie')
     expect(card.textContent).toContain('Gênesis — Livro 1')
-    expect(card.textContent).toContain('llama3')
+    expect(card.textContent).not.toContain('llama3')
+    expect(within(card).queryByTestId('modelo-serie')).not.toBeInTheDocument()
     expect(card.getAttribute('href')).toBe('/projetos/p1')
     await waitFor(() =>
       expect(within(card).getAllByTestId('ponto-etapa').map((p) => p.getAttribute('aria-label'))).toEqual([

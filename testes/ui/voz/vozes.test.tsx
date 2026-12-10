@@ -35,8 +35,7 @@ beforeEach(() => {
 // criar_voz
 // ---------------------------------------------------------------------------------------------
 
-// vozes-padrao · 4.10 · O projeto aberto traz o modelo do Ollama que traduz a descrição da voz.
-const MODELO = 'qwen-teste'
+// modelo-padrao · 4.3 (D11): a tradução da descrição usa o modelo do sistema; a tela não escolhe nem envia modelo.
 const DESCRICAO = 'voz feminina suave e acolhedora, narradora de documentário'
 const TRADUZIDA = 'soft, warm female voice, documentary narrator'
 // Backend falso: traduz a DESCRICAO; o resto (já em inglês) volta como veio.
@@ -52,7 +51,7 @@ function previa_falsa() {
 }
 
 function montar_criar(props: Partial<CriarVozProps> = {}, com_projeto = true) {
-  if (com_projeto) useProjetoAtualStore.setState({ projeto: { id: 'p1', modelo: MODELO } as never })
+  if (com_projeto) useProjetoAtualStore.setState({ projeto: { id: 'p1' } as never })
   const on_salva = vi.fn()
   const on_fechar = vi.fn()
   const r = render(<CriarVoz on_salva={on_salva} on_fechar={on_fechar} {...props} />)
@@ -95,7 +94,7 @@ describe('criar_voz · aba Desenhar', () => {
     await desenhar_gerar(user)
     const chamadas = api.previa_voz_desenhada.mock.calls.map((c) => c[0])
     expect(chamadas).toHaveLength(3)
-    expect(chamadas.every((c) => c.semente === undefined && c.modelo === MODELO && /\S/.test(c.texto))).toBe(true)
+    expect(chamadas.every((c) => c.semente === undefined && !('modelo' in c) && /\S/.test(c.texto))).toBe(true)
     // vozes-padrao · 4.10 · Só a A traduz; B e C usam exatamente a descrição que foi ao modelo.
     expect(chamadas.map((c) => c.descricao)).toEqual([DESCRICAO, TRADUZIDA, TRADUZIDA])
     expect(screen.getByTestId('descricao-modelo')).toHaveTextContent(`Enviado ao modelo: ${TRADUZIDA}`)
@@ -172,82 +171,27 @@ describe('criar_voz · aba Desenhar', () => {
   })
 })
 
-// vozes-padrao · 4.11 · Na tela Sistema não há projeto aberto: o modal pede o modelo do Ollama que traduz.
-describe('criar_voz · modelo para traduzir', () => {
+// modelo-padrao · 4.3 (D11): sem "Modelo para traduzir", na tela Sistema e dentro de um projeto.
+describe('criar_voz · sem modelo para traduzir', () => {
   beforeEach(() => {
     previa_falsa()
-    api.listar_modelos_ollama.mockReset().mockResolvedValue([
-      { nome: 'gemma-local', tamanho_bytes: 1 },
-      { nome: 'llama-local', tamanho_bytes: 2 },
-    ])
+    api.listar_modelos_ollama.mockReset().mockResolvedValue([{ nome: 'gemma-local', tamanho_bytes: 1 }])
   })
 
-  it('Criar voz fora de um projeto: mostra o campo com o 1º modelo e a prévia envia esse modelo', async () => {
-    const user = userEvent.setup()
-    montar_criar({}, false)
-    const campo = await screen.findByTestId('modelo-traducao')
-    expect(api.listar_modelos_ollama).toHaveBeenCalled()
-    expect(campo).toHaveTextContent('gemma-local')
-    expect(screen.queryByTestId('aviso-sem-ollama')).toBeNull()
-
-    await desenhar_gerar(user)
-    const chamadas = api.previa_voz_desenhada.mock.calls.map((c) => c[0])
-    expect(chamadas).toHaveLength(3)
-    expect(chamadas.every((c) => c.modelo === 'gemma-local')).toBe(true)
-  })
-
-  it('Criar voz dentro de um projeto: sem o campo, envia o modelo do projeto', async () => {
-    const user = userEvent.setup()
-    montar_criar()
-    expect(screen.queryByTestId('modelo-traducao')).toBeNull()
-    expect(screen.queryByTestId('aviso-sem-ollama')).toBeNull()
-    await desenhar_gerar(user)
-    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === MODELO)).toBe(true)
-  })
-
-  it('escolher_modelo (tela Sistema): mostra o campo mesmo com projeto aberto, já com o modelo do projeto', async () => {
-    api.listar_modelos_ollama.mockReset().mockResolvedValue([
-      { nome: 'gemma-local', tamanho_bytes: 1 },
-      { nome: MODELO, tamanho_bytes: 2 },
-    ])
-    const user = userEvent.setup()
-    montar_criar({ escolher_modelo: true })
-    expect(await screen.findByTestId('modelo-traducao')).toHaveTextContent(MODELO)
-    expect(api.listar_modelos_ollama).toHaveBeenCalled()
-    await desenhar_gerar(user)
-    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === MODELO)).toBe(true)
-  })
-
-  it('escolher_modelo com o modelo do projeto fora do Ollama: começa no 1º modelo instalado', async () => {
-    montar_criar({ escolher_modelo: true })
-    expect(await screen.findByTestId('modelo-traducao')).toHaveTextContent('gemma-local')
-  })
-
-  it('trocar o modelo no campo muda o modelo enviado', async () => {
-    const user = userEvent.setup()
-    montar_criar({}, false)
-    await screen.findByTestId('modelo-traducao')
-    await escolher(user, 'Modelo para traduzir', 'llama-local')
-    await desenhar_gerar(user)
-    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === 'llama-local')).toBe(true)
-  })
-
-  it('Ollama sem modelos: o campo some, mostra o aviso e a prévia vai sem modelo', async () => {
-    api.listar_modelos_ollama.mockReset().mockResolvedValue([])
-    const user = userEvent.setup()
-    montar_criar({}, false)
-    expect(await screen.findByTestId('aviso-sem-ollama')).toHaveTextContent('Sem Ollama: escreva a descrição em inglês.')
-    expect(screen.queryByTestId('modelo-traducao')).toBeNull()
-    await desenhar_gerar(user)
-    expect(api.previa_voz_desenhada.mock.calls.every((c) => c[0].modelo === undefined)).toBe(true)
-  })
-
-  it('Ollama fora do ar: mostra o aviso', async () => {
-    api.listar_modelos_ollama.mockReset().mockRejectedValue(new Error('ECONNREFUSED'))
-    montar_criar({}, false)
-    expect(await screen.findByTestId('aviso-sem-ollama')).toBeInTheDocument()
-    expect(screen.queryByTestId('modelo-traducao')).toBeNull()
-  })
+  it.each([['fora de um projeto (tela Sistema)', false], ['dentro de um projeto', true]])(
+    'Criar voz %s: sem o campo, sem pedir a lista e a prévia vai sem modelo', async (_nome, com_projeto) => {
+      const user = userEvent.setup()
+      montar_criar({}, com_projeto)
+      expect(screen.queryByText('Modelo para traduzir')).toBeNull()
+      expect(screen.queryByTestId('modelo-traducao')).toBeNull()
+      expect(screen.queryByTestId('aviso-sem-ollama')).toBeNull()
+      await desenhar_gerar(user)
+      expect(api.listar_modelos_ollama).not.toHaveBeenCalled()
+      const chamadas = api.previa_voz_desenhada.mock.calls.map((c) => c[0])
+      expect(chamadas).toHaveLength(3)
+      expect(chamadas.every((c) => !('modelo' in c))).toBe(true)
+    },
+  )
 })
 
 describe('criar_voz · aba Clonar', () => {
@@ -531,11 +475,10 @@ describe('fumaça', () => {
   it('sem title=/data-testid= como texto e sem console.error', async () => {
     api.listar_vozes_locais.mockReset().mockResolvedValue(VOZES)
     api.obter_vozes_padrao.mockReset().mockResolvedValue({ faltam: 1, aviso: null })
-    api.listar_modelos_ollama.mockReset().mockResolvedValue([{ nome: 'm', tamanho_bytes: 1 }])
     render(<GerenciarVozes on_fechar={vi.fn()} />)
     await screen.findAllByTestId('linha-voz')
-    render(<CriarVoz on_salva={vi.fn()} on_fechar={vi.fn()} escolher_modelo />)
-    await screen.findByTestId('modelo-traducao')
+    render(<CriarVoz on_salva={vi.fn()} on_fechar={vi.fn()} />)
+    await screen.findByTestId('modal-criar-voz')
     await act(async () => {})
     expect(document.body.textContent).not.toMatch(/title=|data-testid=/)
     expect(within(document.body).getAllByTestId('modal-criar-voz')).toHaveLength(1)

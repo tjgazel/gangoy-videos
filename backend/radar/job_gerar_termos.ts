@@ -6,10 +6,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import * as z from 'zod'
 import { MAX_CARACTERES_TERMO, type IdiomaRadar, type Tema, type TermosTema } from '../../compartilhado/contratos/radar'
 import type { ManipuladorJob } from '../fila/ciclo_job'
-import { obter_config } from '../nucleo/banco'
 import { ErroOperacional } from '../nucleo/erros'
-import { escolher_modelo_visao } from '../ollama/servico_ollama'
-import { modelo_texto_padrao } from '../referencias/job_estudar_video'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { pedir_json_validado, type ChatTexto } from './pedir_json'
 import { criar_radar, type Radar } from './radar'
 
@@ -27,21 +25,19 @@ export interface ParametrosGerarTermos {
 export interface DepsGerarTermos {
   radar: Pick<Radar, 'obter_tema' | 'editar_tema'>
   chat: ChatTexto
-  // Config `ollama_modelo_texto`, senão o modelo do projeto mais recente, senão o de visão.
-  modelo_texto: () => Promise<string | null>
+  // modelo-padrao · D3 · O modelo do sistema; sem ele lança o erro de D8.
+  modelo: () => string
 }
 
 export function deps_gerar_termos_padrao(o: {
   banco: DatabaseSync
   resolver_workspace: () => string
-  url_ollama: string
   chat: DepsGerarTermos['chat']
 }): DepsGerarTermos {
   return {
     radar: criar_radar({ banco: o.banco, resolver_workspace: o.resolver_workspace }),
     chat: o.chat,
-    modelo_texto: async () =>
-      modelo_texto_padrao(o.banco) ?? (await escolher_modelo_visao(obter_config(o.banco, 'ollama_modelo_visao'), o.url_ollama)),
+    modelo: () => modelo_do_sistema(o.banco),
   }
 }
 
@@ -84,8 +80,7 @@ export function criar_manipulador_gerar_termos(deps: DepsGerarTermos): Manipulad
     const { tema_id } = ler_parametros(parametros)
     const tema = deps.radar.obter_tema(tema_id)
     if (!tema) throw new ErroOperacional('O tema não foi encontrado.', 'Atualize a lista do radar.')
-    const modelo = await deps.modelo_texto()
-    if (!modelo) throw new ErroOperacional('Nenhum modelo de texto do Ollama foi encontrado.', 'Instale um modelo no Ollama e peça os termos de novo.')
+    const modelo = deps.modelo()
     reportar(20, 'Sugerindo os termos de busca')
     const termos = await pedir_json_validado({ chat: deps.chat, modelo, prompt: montar_prompt(tema), esquema: esquema_resposta(tema.idiomas), signal })
     if (!termos) {

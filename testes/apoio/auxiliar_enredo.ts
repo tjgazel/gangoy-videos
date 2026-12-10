@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../backend/nucleo/banco'
+import { gravar_modelo_do_sistema } from '../../backend/ollama/modelo_sistema'
 import { canal_semente } from './canal_semente'
 import { criar_projeto, obter_projeto } from '../../backend/projetos/projetos'
 import { listar_cenas, type Cena, type FuncaoChatOllama } from '../../backend/roteiro/enredo'
@@ -17,9 +18,15 @@ export interface BancoTemporario {
   fechar: () => void
 }
 
+// modelo-padrao · D10 · Grava o modelo de IA do sistema nos testes que abrem o banco direto e rodam job de IA.
+export function definir_modelo_de_teste(banco: DatabaseSync): void {
+  gravar_modelo_do_sistema(banco, 'modelo-fake')
+}
+
 export function banco_temporario(): BancoTemporario {
   const pasta = mkdtempSync(path.join(tmpdir(), 'gangoy-enredo-'))
   const banco = abrir_banco(path.join(pasta, 'b.sqlite'))
+  definir_modelo_de_teste(banco)
   return {
     banco,
     fechar: () => {
@@ -33,7 +40,6 @@ export function projeto_de_teste(banco: DatabaseSync, num_cenas = 5, canal_id?: 
   return criar_projeto(banco, {
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'projeto de teste',
-    modelo: 'modelo-fake',
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas,

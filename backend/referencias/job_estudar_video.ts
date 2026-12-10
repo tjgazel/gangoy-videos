@@ -13,8 +13,9 @@ import {
   escolher_instantes_quadros, escolher_miniaturas, extrair_quadros, medir_cenas, medir_som, percentual_trilha,
   type ResultadoSom,
 } from './analise_midia'
-import { descrever_quadros, MSG_SEM_MODELO_VISAO, type DescricaoVisual } from './descrever_quadros'
-import { calcular_num_ctx, construir_pedido_chat, escolher_modelo_visao, type PedidoChatOllama } from '../ollama/servico_ollama'
+import { descrever_quadros, type DescricaoVisual } from './descrever_quadros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
+import { calcular_num_ctx, construir_pedido_chat, type PedidoChatOllama } from '../ollama/servico_ollama'
 import type { SegmentoFala, Transcritor } from '../voz/transcritor'
 import { criar_referencias, type Referencias } from './referencias'
 import { criar_youtube_download } from './youtube_download'
@@ -44,29 +45,17 @@ export interface DepsEstudarVideo {
   sondar: FuncaoSondar
   transcritor?: Pick<Transcritor, 'transcrever_segmentos'> | null
   chat: (pedido: PedidoChatOllama, signal?: AbortSignal) => Promise<unknown>
-  modelo_visao: () => Promise<string | null>
-  // Modelo de texto da ficha; null → usa o modelo de visão (ex.: qwen3.5 também escreve texto).
-  modelo_texto: () => Promise<string | null>
+  // modelo-padrao · D3 · O modelo do sistema (visão e texto); sem ele lança o erro de D8.
+  modelo: () => string
   ler_arquivo?: (caminho: string) => Promise<Buffer>
   // Ponto de extensão da tarefa 3.2 (enfileirar `resumir_canal`): chamado só no sucesso.
   ao_concluir?: (referencia_id: string, video_id: string) => void | Promise<void>
 }
 
-// Config `ollama_modelo_texto` ou, sem ela, o modelo do projeto mais recente (o que o usuário usa no enredo).
-export function modelo_texto_padrao(banco: DatabaseSync): string | null {
-  const configurado = obter_config(banco, 'ollama_modelo_texto')
-  if (configurado && configurado.trim()) return configurado.trim()
-  const linha = banco.prepare('SELECT modelo FROM projetos ORDER BY atualizado_em DESC LIMIT 1').get() as
-    | { modelo: string }
-    | undefined
-  return linha?.modelo || null
-}
-
 // Dependências reais: workspace atual, ffmpeg do app resolvido a cada uso, yt-dlp do site próprio,
-// modelo de visão pela config `ollama_modelo_visao` (D5) e o `chat` do Ollama dos outros jobs.
+// modelo do sistema (D3) e o `chat` do Ollama dos outros jobs.
 export function deps_estudar_video_padrao(o: {
   banco: DatabaseSync
-  url_ollama: string
   chat: DepsEstudarVideo['chat']
   transcritor?: Pick<Transcritor, 'transcrever_segmentos'> | null
 }): DepsEstudarVideo {
@@ -84,8 +73,7 @@ export function deps_estudar_video_padrao(o: {
     sondar: (arquivo, signal) => sondar_duracao(caminho_ffprobe(ffmpeg()))(arquivo, signal),
     transcritor: o.transcritor ?? null,
     chat: o.chat,
-    modelo_visao: () => escolher_modelo_visao(obter_config(o.banco, 'ollama_modelo_visao'), o.url_ollama),
-    modelo_texto: async () => modelo_texto_padrao(o.banco),
+    modelo: () => modelo_do_sistema(o.banco),
   }
 }
 
@@ -236,6 +224,7 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
     try {
       // Retomada: as miniaturas são regravadas do zero.
       rmSync(pasta_quadros, { recursive: true, force: true })
+      const modelo = deps.modelo()
       reportar(1, 'Baixando o vídeo')
       const video = arquivo_local
         ? path.resolve(pasta_tmp, arquivo_local)
@@ -257,11 +246,9 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
       reportar(45, 'Descrevendo os quadros')
       const instantes = escolher_instantes_quadros(cenas.planos, MAX_QUADROS_ANALISE)
       const quadros_analise = await extrair_quadros(deps.executar, video, instantes, path.join(pasta_tmp, 'quadros'), undefined, { signal })
-      const modelo_visao = await deps.modelo_visao()
-      if (!modelo_visao) throw new ErroOperacional(MSG_SEM_MODELO_VISAO, 'Instale um modelo com visão no Ollama e estude de novo.')
       const visual = await descrever_quadros({
         quadros: quadros_analise,
-        modelo: modelo_visao,
+        modelo,
         chat: (pedido, _url, s) => deps.chat(pedido, s),
         ler_arquivo: deps.ler_arquivo,
         signal,
@@ -285,8 +272,7 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
       }
 
       reportar(85, 'Escrevendo a ficha')
-      const modelo_texto = (await deps.modelo_texto()) ?? modelo_visao
-      const d = await pedir_descritos(deps, modelo_texto, montar_prompt(medidos, visual, fala), signal)
+      const d = await pedir_descritos(deps, modelo, montar_prompt(medidos, visual, fala), signal)
       const ficha: FichaVideo = {
         medidos,
         descritos: {

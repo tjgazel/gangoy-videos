@@ -13,9 +13,10 @@ import type { AddressInfo } from 'node:net'
 import { computar_seed_cena } from '../../backend/roteiro/enredo'
 import { computar_seed as computar_seed_personagem } from '../../backend/personagens/personagens'
 import { fonte_sistema } from '../../backend/sistema/perfil_recursos'
+import { definir_config } from '../../backend/nucleo/banco'
 import { criar_servidor, type InstanciaServidor } from '../../backend/nucleo/servidor'
 // episodios-e-documento · 4.4 · espera a cadeia do enredo (plano + episódios).
-import { gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from '../apoio/auxiliar_enredo'
+import { definir_modelo_de_teste, gerar_enredo_e_aguardar_cadeia as gerar_enredo_e_aguardar, resposta_fake_em_fases } from '../apoio/auxiliar_enredo'
 import { canal_padrao } from '../apoio/canal_padrao'
 
 // ── Ollama fake ─────────────────────────────────────────────────────────────
@@ -89,6 +90,7 @@ beforeAll(async () => {
     fonte_sistema,
     ollama.url,
   )
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
 })
@@ -101,10 +103,12 @@ afterAll(async () => {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 async function criar_projeto(titulo: string, modelo: string, num_cenas: number): Promise<string> {
+  // modelo-padrao · o modelo do sistema (que o Ollama fake recebe) é o que o teste escolhe.
+  definir_config(inst!.banco, 'ollama_modelo', modelo)
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, modelo, num_cenas, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo, num_cenas, canal_id: await canal_padrao(base) }),
   })
   expect(res.status, `criar_projeto "${titulo}" → ${res.status}`).toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string } }
@@ -156,7 +160,7 @@ describe('F1 E2E — fluxo completo (C-1…C-8)', () => {
     const res = await fetch(`${base}/api/projetos/${projeto_id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Filme E2E — v2', modelo: 'modelo-fake-ok', num_cenas: 3 }),
+      body: JSON.stringify({ titulo: 'Filme E2E — v2', num_cenas: 3 }),
     })
     expect(res.status).toBe(200)
     const { projeto } = (await res.json()) as { projeto: { titulo: string } }
@@ -316,11 +320,12 @@ describe('F1 E2E — fluxo completo (C-1…C-8)', () => {
     let cenas = ((await cenas_res.json()) as { cenas: Array<{ ordem: number }> }).cenas
     expect(cenas, `1ª geração: 3 cenas (tem ${cenas.length})`).toHaveLength(3)
 
-    // Atualiza para modelo que devolve 2 cenas e regenera
+    // Troca o modelo do sistema por um que devolve 2 cenas e regenera
+    definir_config(inst!.banco, 'ollama_modelo', 'modelo-fake-duas')
     await fetch(`${base}/api/projetos/${id2}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Substituição', modelo: 'modelo-fake-duas', num_cenas: 2 }),
+      body: JSON.stringify({ titulo: 'Projeto Substituição', num_cenas: 2 }),
     })
     expect((await gerar_enredo_e_aguardar(inst!, id2)).job.status).toBe('concluido')
 

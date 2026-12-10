@@ -20,7 +20,7 @@ beforeAll(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto tipo', modelo: 'llama3:8b', canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto tipo', canal_id: await canal_padrao(base) }),
   })
   projeto_id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })

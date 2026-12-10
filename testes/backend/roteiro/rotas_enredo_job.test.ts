@@ -9,6 +9,8 @@ import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
+import { definir_config } from '../../../backend/nucleo/banco'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { abrir_banco } from '../../../backend/nucleo/banco'
 import { criar_job, listar_jobs, marcar_executando, obter_job } from '../../../backend/fila/fila_jobs'
@@ -99,6 +101,7 @@ beforeAll(async () => {
     url_ollama: ollama.url,
     deps_voz: {},
   })
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
 })
@@ -112,10 +115,12 @@ afterAll(async () => {
 })
 
 async function criar_projeto(modelo: string): Promise<string> {
+  // modelo-padrao · o modelo do sistema (e não o do projeto) é o que o Ollama fake recebe.
+  definir_config(inst!.banco, 'ollama_modelo', modelo)
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`, modelo, num_cenas: 2, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`, num_cenas: 2, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: { id: string } }).projeto.id

@@ -3,8 +3,9 @@
 import { createRef, type ReactElement } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SUGESTAO_SEM_MODELO_IA } from '@compartilhado/contratos/modelo_ia'
 
 const api = vi.hoisted(() => ({
   gerar_enredo: vi.fn(),
@@ -347,7 +348,7 @@ describe('aba_plano · modo resumo', () => {
     await assentar()
     // O PUT valida o projeto inteiro: o corpo leva os campos obrigatórios junto com o nível novo.
     expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ titulo: 'Lenda', nivel_resumo: 'detalhado' }))
-    expect(Object.keys(api.atualizar_projeto.mock.calls[0][1])).toEqual(expect.arrayContaining(['modelo', 'resolucao', 'max_min_episodio', 'modo_documento']))
+    expect(Object.keys(api.atualizar_projeto.mock.calls[0][1])).toEqual(expect.arrayContaining(['resolucao', 'max_min_episodio', 'modo_documento']))
     expect(stub.recarregar).toHaveBeenCalled()
   })
 
@@ -492,7 +493,7 @@ describe('lista_fatos', () => {
     const on_nivel = vi.fn()
     const ref = createRef<ListaFatosRef>()
     const el: ReactElement = <ListaFatos ref={ref} projeto_id="p1" on_alterado={on_alterado} on_nivel={on_nivel} />
-    const { container } = render(el)
+    const { container } = render(<MemoryRouter>{el}</MemoryRouter>)
     await assentar()
     return { on_alterado, on_nivel, ref, container }
   }
@@ -557,6 +558,14 @@ describe('lista_fatos', () => {
     await userEvent.click(screen.getAllByTestId('descer-fato')[0])
     await assentar()
     expect(screen.getByTestId('erro-fatos')).toHaveTextContent('Falhou ao salvar.')
+  })
+
+  it('modelo-padrao 5.4: erro com a sugestão de sem modelo mostra o link para /sistema', async () => {
+    api.salvar_fatos.mockRejectedValue(Object.assign(new Error('Nenhum modelo de IA foi escolhido.'), { sugestao: SUGESTAO_SEM_MODELO_IA }))
+    await montar_lista()
+    await userEvent.click(screen.getAllByTestId('descer-fato')[0])
+    await assentar()
+    expect(within(screen.getByTestId('erro-fatos')).getByRole('link', { name: 'Abrir Sistema' })).toHaveAttribute('href', '/sistema')
   })
 
   it('trocar o nível emite nivel com o novo valor', async () => {

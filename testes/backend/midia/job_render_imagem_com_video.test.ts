@@ -60,7 +60,7 @@ function preparar(url_comfyui: string) {
   const executor = { enfileirar: (p: PedidoJob) => (pedidos.push(p), { id: `j${pedidos.length}` }) } as unknown as ExecutorJobs
   const projeto = criar_projeto(tmp.banco, {
     canal_id: canal_semente(tmp.banco),
-    titulo: 'Com vídeo', descricao: 'd', modelo: 'm', resolucao: '720p',
+    titulo: 'Com vídeo', descricao: 'd', resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'pf_dora',
   })
   tmp.banco

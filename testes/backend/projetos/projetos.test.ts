@@ -34,7 +34,6 @@ function dados_base() {
   return {
     titulo: 'Meu primeiro video',
     descricao: 'Descreve o conteúdo',
-    modelo: 'llama3:8b',
     resolucao: '720p' as const,
     duracao_cena_s: 5,
     num_cenas: 5,
@@ -50,7 +49,7 @@ describe('F1 T-2 — projetos CRUD (C-1)', () => {
     expect(projeto.id).toBeTruthy()
     expect(projeto.titulo).toBe('Meu primeiro video')
     expect(projeto.descricao).toBe('Descreve o conteúdo')
-    expect(projeto.modelo).toBe('llama3:8b')
+    expect(projeto).not.toHaveProperty('modelo')
     expect(projeto.enredo).toBeNull()
     expect(projeto.criado_em).toBeGreaterThanOrEqual(0)
     expect(projeto.atualizado_em).toBeGreaterThanOrEqual(projeto.criado_em)

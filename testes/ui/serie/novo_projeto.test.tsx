@@ -47,7 +47,7 @@ vi.mock('@/componentes/serie/nova/passo_tecnica', async () => {
   return {
     PassoTecnica: (p: { modo_voz: string; on_change: (v: unknown) => void; on_modo_voz: (v: string) => void; on_valido: (v: boolean) => void }) => {
       React.useEffect(() => {
-        p.on_change({ modelo: 'llama3:8b', resolucao: '1080p', max_min_episodio: 5, visual: 'animacao_3d', ...extra.tecnica })
+        p.on_change({ resolucao: '1080p', max_min_episodio: 5, visual: 'animacao_3d', ...extra.tecnica })
         p.on_valido(true)
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
@@ -144,7 +144,8 @@ describe('novo_projeto (tela)', () => {
 
     expect(api.criar_projeto).toHaveBeenCalledTimes(1)
     const corpo = api.criar_projeto.mock.calls[0][0]
-    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', modelo: 'llama3:8b', resolucao: '1080p', visual: 'animacao_3d' })
+    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', resolucao: '1080p', visual: 'animacao_3d' })
+    expect(corpo).not.toHaveProperty('modelo')
     expect(corpo).not.toHaveProperty('estilo')
     expect(corpo).not.toHaveProperty('checkpoint')
     expect(corpo).not.toHaveProperty('num_cenas')
@@ -463,7 +464,7 @@ describe('passo_ideia', () => {
 // ---------------------------------------------------------------- passo Técnica
 
 const TECNICA_BASE: Tecnica = {
-  modelo: '', resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan',
+  resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan',
   max_min_episodio: 5, visual: 'desenho_2d',
 }
 
@@ -510,67 +511,27 @@ describe('passo_tecnica', () => {
     api.listar_visuais.mockResolvedValue(VISUAIS)
   })
 
-  it('com 2 modelos lista os 2 e valido só fica true depois de escolher um', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([
-      { nome: 'llama3:8b', tamanho_bytes: 4_700_000_000 },
-      { nome: 'qwen3:4b', tamanho_bytes: null },
-    ])
-    const user = userEvent.setup()
-    const { mudancas, validos } = renderizar_tecnica()
-    await user.click(await screen.findByRole('combobox', { name: /Modelo Ollama/ }))
-    const opcoes = (await screen.findAllByRole('option')).map((o) => o.textContent)
-    expect(opcoes).toEqual(['llama3:8b (4,7 GB)', 'qwen3:4b'])
-    expect(ultimo(validos)).toBe(false)
-
-    await user.click(screen.getByRole('option', { name: 'llama3:8b (4,7 GB)' }))
-    expect(ultimo(mudancas)?.modelo).toBe('llama3:8b')
+  it('sem seletor de modelo e sem pedir a lista de modelos; valido depende só dos minutos', async () => {
+    const { validos } = renderizar_tecnica()
+    expect(await screen.findByRole('combobox', { name: 'Resolução' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /Modelo/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('modelos-erro')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sem-modelos')).not.toBeInTheDocument()
+    expect(api.listar_modelos_ollama).not.toHaveBeenCalled()
     await waitFor(() => expect(ultimo(validos)).toBe(true))
     sem_vazamento()
   })
 
-  it('com ErroApi 503 mostra a sugestão e "Tentar de novo" chama a API outra vez', async () => {
-    const { ErroApi } = await import('@/api')
-    api.listar_modelos_ollama.mockRejectedValueOnce(
-      new ErroApi('Ollama não respondeu', undefined, 'Abra o Ollama e tente de novo.'),
-    )
-    const user = userEvent.setup()
-    const { validos } = renderizar_tecnica()
-    expect(await screen.findByText('Abra o Ollama e tente de novo.')).toBeInTheDocument()
-    expect(screen.getByTestId('modelos-erro')).toBeInTheDocument()
-    expect(ultimo(validos)).toBe(false)
-    // O resto do passo continua disponível.
-    expect(screen.getByRole('combobox', { name: 'Resolução' })).toBeInTheDocument()
-
-    api.listar_modelos_ollama.mockResolvedValueOnce([{ nome: 'llama3:8b', tamanho_bytes: null }])
-    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-    expect(await screen.findByRole('combobox', { name: /Modelo Ollama/ })).toBeInTheDocument()
-    expect(api.listar_modelos_ollama).toHaveBeenCalledTimes(2)
-    expect(screen.queryByText('Abra o Ollama e tente de novo.')).not.toBeInTheDocument()
-  })
-
-  it('modelo vazio sem interação não mostra "Escolha um modelo." (só depois de sair do campo)', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
-    const user = userEvent.setup()
-    renderizar_tecnica()
-    const campo = await screen.findByRole('combobox', { name: /Modelo Ollama/ })
-    expect(document.body.textContent).not.toContain('Escolha um modelo.')
-    await act(async () => { campo.focus() })
-    await user.tab()
-    expect(document.body.textContent).toContain('Escolha um modelo.')
-  })
-
   it('a resolução padrão é 720p', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica({ resolucao: '' as unknown as '720p' })
-    await screen.findByTestId('sem-modelos')
+    await screen.findByRole('combobox', { name: 'Resolução' })
     expect(ultimo(mudancas)?.resolucao).toBe('720p')
     await user.click(screen.getByRole('combobox', { name: 'Resolução' }))
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['720p', '1080p'])
   })
 
   it('sem seletor de estilo (LoRA) nem de checkpoint, mesmo com "Avançado" aberto', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     renderizar_tecnica()
     await abrir_avancado(user)
@@ -582,7 +543,6 @@ describe('passo_tecnica', () => {
   })
 
   it('no visual personalizado explica que a imagem usa o Z-Image sem texto de estilo', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     renderizar_tecnica({ visual: 'personalizado' })
     expect(await screen.findByTestId('aviso-personalizado')).toHaveTextContent(
       'a imagem usa o Z-Image Turbo sem texto de estilo',
@@ -590,14 +550,12 @@ describe('passo_tecnica', () => {
   })
 
   it('com um visual pronto não mostra a explicação do personalizado', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     renderizar_tecnica({ visual: 'realista' })
     expect(await screen.findByTestId('card-visual-realista')).toBeInTheDocument()
     expect(screen.queryByTestId('aviso-personalizado')).not.toBeInTheDocument()
   })
 
   it('o modo de vídeo tem só Ken Burns e Wan 2.2 14B (sem LTX), com Ken Burns por padrão', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     renderizar_tecnica()
     await abrir_avancado(user)
@@ -610,7 +568,6 @@ describe('passo_tecnica', () => {
   })
 
   it('escolher Wan 2.2 14B emite modo_video movimento e modelo_movimento wan', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await abrir_avancado(user)
@@ -619,7 +576,6 @@ describe('passo_tecnica', () => {
   })
 
   it('escolher Wan e depois Ken Burns volta a ken_burns', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await abrir_avancado(user)
@@ -629,7 +585,6 @@ describe('passo_tecnica', () => {
   })
 
   it('os cards de visual aparecem à vista e o modo de vídeo só ao abrir "Avançado"', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     renderizar_tecnica()
     expect(await screen.findByTestId('card-visual-animacao_3d')).toBeInTheDocument()
@@ -639,7 +594,6 @@ describe('passo_tecnica', () => {
   })
 
   it('escolher "Animação 3D" emite visual animacao_3d', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await user.click(await screen.findByTestId('card-visual-animacao_3d'))
@@ -647,7 +601,6 @@ describe('passo_tecnica', () => {
   })
 
   it('mudar o modo de vídeo em "Avançado" grava visual personalizado', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
     const user = userEvent.setup()
     const { mudancas } = renderizar_tecnica()
     await abrir_avancado(user)
@@ -655,17 +608,9 @@ describe('passo_tecnica', () => {
     expect(ultimo(mudancas)).toMatchObject({ visual: 'personalizado', modelo_movimento: 'wan' })
   })
 
-  it('sem nenhum modelo instalado mostra o aviso e valido é false', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([])
-    const { validos } = renderizar_tecnica()
-    expect(await screen.findByTestId('sem-modelos')).toHaveTextContent('Nenhum modelo')
-    expect(ultimo(validos)).toBe(false)
-  })
-
   it('Vozes: escolher "Um narrador" avisa o pai; minutos começam em 5 e fora de 3..10 invalida', async () => {
-    api.listar_modelos_ollama.mockResolvedValue([{ nome: 'llama3:8b', tamanho_bytes: null }])
     const user = userEvent.setup()
-    const { vozes, validos } = renderizar_tecnica({ modelo: 'llama3:8b' })
+    const { vozes, validos } = renderizar_tecnica()
     const minutos = await screen.findByLabelText('Minutos por episódio')
     expect(minutos).toHaveValue(5)
     await waitFor(() => expect(ultimo(validos)).toBe(true))

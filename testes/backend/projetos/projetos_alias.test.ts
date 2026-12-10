@@ -30,7 +30,6 @@ function criar(titulo: string): void {
   const dados: ProjetoEntrada = {
     titulo,
     descricao: '',
-    modelo: 'llama3:8b',
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 5,
@@ -47,7 +46,6 @@ describe('F2 T-1 — alias do projeto', () => {
       canal_id: canal_semente(banco),
       titulo: 'Minha Série Aventura',
       descricao: '',
-      modelo: 'llama3:8b',
       resolucao: '720p',
       duracao_cena_s: 5,
       num_cenas: 5,
@@ -72,7 +70,6 @@ describe('F2 T-1 — alias do projeto', () => {
       canal_id: canal_semente(banco),
       titulo: 'Título Único',
       descricao: '',
-      modelo: 'llama3:8b',
       resolucao: '720p',
       duracao_cena_s: 5,
       num_cenas: 5,

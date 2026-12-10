@@ -7,8 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
 import type { Job } from '../../../backend/fila/fila_jobs'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { modelo_do_sistema } from '../../../backend/ollama/modelo_sistema'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
-import { criar_manipulador_avaliar_nicho, referencia_avaliar_nicho, type DepsAvaliarNicho } from '../../../backend/radar/job_avaliar_nicho'
+import { criar_manipulador_avaliar_nicho, deps_avaliar_nicho_padrao, referencia_avaliar_nicho, type DepsAvaliarNicho } from '../../../backend/radar/job_avaliar_nicho'
 import { criar_radar, type Radar } from '../../../backend/radar/radar'
 import type { Busca, Parecer, Tema } from '../../../compartilhado/contratos/radar'
 
@@ -43,7 +46,7 @@ afterEach(() => tmp.fechar())
 const resposta = (obj: unknown) => ({ message: { content: typeof obj === 'string' ? obj : JSON.stringify(obj) } })
 
 function deps_base(extra: Partial<DepsAvaliarNicho> = {}): DepsAvaliarNicho {
-  return { radar, chat: vi.fn(async () => resposta(PARECER)), modelo_texto: vi.fn(async () => 'texto'), agora: () => Date.parse('2026-12-10T00:00:00Z'), ...extra }
+  return { radar, chat: vi.fn(async () => resposta(PARECER)), modelo: vi.fn(() => 'texto'), agora: () => Date.parse('2026-12-10T00:00:00Z'), ...extra }
 }
 
 function apoio(parametros: unknown = { tema_id: tema.id }): ApoioJob {
@@ -101,10 +104,18 @@ describe('job avaliar_nicho', () => {
     expect(radar.obter_busca(busca.id)!.parecer).toEqual(PARECER)
   })
 
-  it('tema sem busca concluída, sem modelo, tema inexistente ou sem parâmetro: erro em pt-BR', async () => {
+  it('sem modelo do sistema: erro com a sugestão e nenhum pedido; com modelo gravado, as deps o devolvem', async () => {
+    definir_config(tmp.banco, 'ollama_modelo', '')
+    const deps = deps_base({ modelo: () => modelo_do_sistema(tmp.banco) })
+    await expect(criar_manipulador_avaliar_nicho(deps)(apoio())).rejects.toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
+    expect(deps.chat).not.toHaveBeenCalled()
+    definir_config(tmp.banco, 'ollama_modelo', 'modelo-x')
+    expect(deps_avaliar_nicho_padrao({ banco: tmp.banco, resolver_workspace: () => '', chat: deps.chat }).modelo()).toBe('modelo-x')
+  })
+
+  it('tema sem busca concluída, tema inexistente ou sem parâmetro: erro em pt-BR', async () => {
     const outro = radar.criar_tema({ nome: 'Outro', palavras_chave: ['a'], exclusoes: [], idiomas: ['pt'] })
     await expect(criar_manipulador_avaliar_nicho(deps_base())(apoio({ tema_id: outro.id }))).rejects.toThrow(/busca concluída/)
-    await expect(criar_manipulador_avaliar_nicho(deps_base({ modelo_texto: async () => null }))(apoio())).rejects.toThrow(/modelo/i)
     await expect(criar_manipulador_avaliar_nicho(deps_base())(apoio({ tema_id: 'x' }))).rejects.toThrow(/não foi encontrado/)
     await expect(criar_manipulador_avaliar_nicho(deps_base())(apoio({}))).rejects.toThrow(/tema/)
   })

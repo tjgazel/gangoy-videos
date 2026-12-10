@@ -3,8 +3,9 @@
 // aviso em testes/ui/pronuncia_cena.test.ts (o filtro "Só pronúncia a revisar" é da tela do episódio).
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SUGESTAO_SEM_MODELO_IA } from '@compartilhado/contratos/modelo_ia'
 
 const api = vi.hoisted(() => ({
   reescrever_cena: vi.fn(),
@@ -89,7 +90,11 @@ describe('DialogoPedirIa', () => {
 
   async function montar() {
     const u = userEvent.setup()
-    render(<DialogoPedirIa projeto_id="p1" ordem={2} cena={cena as never} on_fechar={on_fechar} on_aplicado={on_aplicado} />)
+    render(
+      <MemoryRouter>
+        <DialogoPedirIa projeto_id="p1" ordem={2} cena={cena as never} on_fechar={on_fechar} on_aplicado={on_aplicado} />
+      </MemoryRouter>,
+    )
     await waitFor(() => expect(api.obter_sugestao).toHaveBeenCalled())
     return u
   }
@@ -187,6 +192,16 @@ describe('DialogoPedirIa', () => {
     expect(await screen.findByText('Ollama fora')).toBeInTheDocument()
     expect(screen.getByText('Abra o Ollama.')).toBeInTheDocument()
     expect(screen.getByTestId('alerta-erro-pedir-ia')).toBeInTheDocument()
+  })
+
+  it('modelo-padrao 5.4: erro com a sugestão de sem modelo mostra o link para /sistema', async () => {
+    const u = await montar()
+    api.reescrever_cena.mockResolvedValue({ jobs: [{ id: 'j1', referencia: 'cena:p1:cena_2:fala' }] })
+    await u.type(screen.getByTestId('campo-instrucao'), 'x')
+    await u.click(screen.getByTestId('btn-pedir'))
+    await waitFor(() => expect(api.reescrever_cena).toHaveBeenCalled())
+    await definir_jobs([job('erro', { mensagem: 'Nenhum modelo de IA foi escolhido.', sugestao: SUGESTAO_SEM_MODELO_IA, referencia: 'cena:p1:cena_2:fala' })])
+    expect(await screen.findByRole('link', { name: 'Abrir Sistema' })).toHaveAttribute('href', '/sistema')
   })
 
   it('Fechar chama on_fechar e com ordem nula o diálogo não aparece', async () => {

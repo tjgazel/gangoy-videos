@@ -11,6 +11,9 @@ import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/
 import { listar_cenas } from '../../../backend/roteiro/enredo'
 import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
 import { hash_par } from '../../../backend/traducao/pares_traducao'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
 import { canal_padrao } from '../../apoio/canal_padrao'
 
 const TOKEN = 'token-de-teste'
@@ -44,6 +47,7 @@ beforeEach(async () => {
     url_comfyui: 'http://127.0.0.1:1',
     seguranca: { token: TOKEN, origens: [] },
   })
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
   workspace = path.join(dir, 'ws')
@@ -57,7 +61,7 @@ beforeEach(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Tradução', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
+    body: JSON.stringify({ titulo: 'Projeto Tradução', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id
@@ -141,5 +145,28 @@ describe('POST /api/projetos/:id/traduzir', () => {
     expect(r.status).toBe(400)
     const r2 = await req('POST', `/api/projetos/${id}/traduzir`, { alvo: 'cena', chave: 1, campo: 'visual', direcao: 'pt_en', extra: 1 })
     expect(r2.status).toBe(400)
+  })
+})
+
+describe('modelo-padrao 2.5 — a tradução de campo usa o modelo do sistema', () => {
+  const pedir = async (): Promise<string> => {
+    const r = await req('POST', `/api/projetos/${id}/traduzir`, { alvo: 'cena', chave: 3, campo: 'visual', direcao: 'pt_en' })
+    return ((await r.json()) as { jobs: Array<{ id: string }> }).jobs[0].id
+  }
+
+  it('o pedido leva o modelo do sistema, não o do projeto', async () => {
+    inserir_cena(3, 'menina correndo na praia', null)
+    definir_config(inst.banco, 'ollama_modelo', 'modelo-do-sistema')
+    expect((await inst.executor.aguardar(await pedir())).status).toBe('concluido')
+    expect((JSON.parse(recebidos[0]) as { model: string }).model).toBe('modelo-do-sistema')
+  })
+
+  it('sem modelo gravado: o job termina em erro com a sugestão e nenhum pedido sai', async () => {
+    inserir_cena(3, 'menina correndo na praia', null)
+    definir_config(inst.banco, 'ollama_modelo', '')
+    const job = await inst.executor.aguardar(await pedir())
+    expect(job.status).toBe('erro')
+    expect(job).toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
+    expect(recebidos).toHaveLength(0)
   })
 })

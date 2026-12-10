@@ -2,7 +2,7 @@
 // os 6 pontos de etapa (cor + ícone + texto acessível do estado). O card inteiro é um link para /projetos/<id>.
 import type { ComponentType } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, Circle, CircleAlert, CircleCheck, CircleDashed, Clock, Cpu, Lock } from 'lucide-react'
+import { ChevronRight, Circle, CircleAlert, CircleCheck, CircleDashed, Clock, Lock } from 'lucide-react'
 import { ORDEM_ETAPAS, type EstadoEtapa, type Etapa, type IdEtapa } from '@compartilhado/contratos'
 import type { Projeto } from '@/api'
 import { STATUS_UI } from '@/rotulos'
@@ -68,10 +68,6 @@ export function CardSerie({ serie, etapas }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <Cpu className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{serie.modelo}</span>
-        </span>
         <time dateTime={new Date(serie.atualizado_em).toISOString()} title={new Date(serie.atualizado_em).toLocaleString('pt-BR')}>
           Atualizada {data_relativa(serie.atualizado_em)}
         </time>

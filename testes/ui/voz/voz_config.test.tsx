@@ -222,7 +222,7 @@ describe('vozes padrão na configuração de voz', () => {
 describe('voz_config · botão Criar voz', () => {
   it('salvar no diálogo fecha e pede para o seletor recarregar o catálogo', async () => {
     const user = userEvent.setup()
-    useProjetoAtualStore.setState({ projeto: { id: 'p1', modelo: 'm' } as never })
+    useProjetoAtualStore.setState({ projeto: { id: 'p1' } as never })
     let n = 0
     api.previa_voz_desenhada.mockReset().mockImplementation(async (c: { semente?: number; descricao: string }) => {
       n++

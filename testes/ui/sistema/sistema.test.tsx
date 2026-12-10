@@ -60,7 +60,7 @@ beforeEach(() => {
   api.obter_gpu_voz.mockResolvedValue({ gpus: [], gpu_voz: 'auto', gpus_comfyui: ['0'] })
   api.listar_vozes_locais.mockResolvedValue([])
   api.obter_vozes_padrao.mockResolvedValue({ faltam: 0, aviso: null })
-  api.listar_modelos_ollama.mockResolvedValue([])
+  api.listar_modelos_ollama.mockResolvedValue({ modelos: [], escolhido: null, escolhido_instalado: false, sugerido: null, vram_total_gb: null })
   useRecursosStore.setState(estado_inicial_recursos)
   reiniciar_fila()
   // A fila tem o próprio teste: aqui só as listas que a tela lê.

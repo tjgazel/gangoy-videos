@@ -2,6 +2,7 @@
 // retomar (interrompido ou com erro). Usada dentro do painel do dock (design D-10).
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
+import { SugestaoErro } from '@/componentes/comum/sugestao_erro'
 import { rotulo_referencia } from '@/rotulos'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -83,7 +84,7 @@ export function GavetaFila({ on_erro }: Props) {
                 )}
                 {job.status === 'erro' && job.sugestao && (
                   <div className="ps-4 text-xs" data-testid="painel-erro-sugestao">
-                    {job.sugestao}
+                    <SugestaoErro sugestao={job.sugestao} />
                   </div>
                 )}
               </div>

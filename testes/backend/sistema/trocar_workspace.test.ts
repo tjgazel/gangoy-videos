@@ -25,9 +25,9 @@ function criar_workspace(dir: string, projetos: string[]): DatabaseSync {
   for (const alias of projetos) {
     banco
       .prepare(
-        'INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, alias, canal_id) VALUES (?, ?, ?, 1, 1, ?, ?)',
+        'INSERT INTO projetos (id, titulo, criado_em, atualizado_em, alias, canal_id) VALUES (?, ?, 1, 1, ?, ?)',
       )
-      .run(`id_${alias}`, alias, 'llama', alias, canal_semente(banco))
+      .run(`id_${alias}`, alias, alias, canal_semente(banco))
     const cena = path.join(dir, 'projetos', alias, 'cena_1')
     mkdirSync(cena, { recursive: true })
     writeFileSync(path.join(cena, 'imagem.png'), Buffer.alloc(1234, 7))

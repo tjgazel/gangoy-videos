@@ -1,16 +1,12 @@
-// Passo Técnica do wizard "Nova série": modelo Ollama instalado, resolução, visual, Avançado
-// (modo de vídeo), vozes e minutos por episódio. A imagem sai sempre do Z-Image Turbo; o estilo vem do
-// texto do visual (no "personalizado", sem texto de estilo). Sem Ollama, só o seletor de modelo
-// mostra o erro com a sugestão; o resto do passo segue disponível. Controlado pelo pai.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+// Passo Técnica do wizard "Nova série": resolução, visual, Avançado (modo de vídeo), vozes e minutos
+// por episódio. O modelo de IA é do sistema (tela Sistema), não da série. A imagem sai sempre do
+// Z-Image Turbo; o estilo vem do texto do visual (no "personalizado", sem texto de estilo). Controlado pelo pai.
+import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { listar_modelos_ollama, type ErroApi } from '@/api'
 import { campos_do_modo, ITENS_MODO, valor_do_modo } from '@/lib/modo_video'
 import { CampoFormulario } from '@/componentes/comum/campo_formulario'
-import { EstadoTela } from '@/componentes/comum/estado_tela'
 import { CardsVisual } from '@/componentes/serie/cards_visual'
 import { CampoSelecao } from '@/componentes/comum/campo_selecao'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
@@ -24,8 +20,6 @@ const OPCOES_VOZ = [
 ]
 const OPCOES_MODO = ITENS_MODO.map((i) => ({ valor: i.valor, titulo: i.titulo }))
 
-interface Modelo { nome: string; tamanho_bytes: number | null }
-
 export interface PassoTecnicaProps {
   valor: Tecnica
   modo_voz: ModoVoz
@@ -34,55 +28,22 @@ export interface PassoTecnicaProps {
   on_valido: (valido: boolean) => void
 }
 
-function formatar_tamanho(bytes: number): string {
-  return `${(bytes / 1_000_000_000).toFixed(1).replace('.', ',')} GB`
-}
-
 export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valido }: PassoTecnicaProps) {
-  const [carregando, set_carregando] = useState(true)
-  const [erro, set_erro] = useState<string | null>(null)
-  const [sugestao, set_sugestao] = useState<string | undefined>(undefined)
-  const [modelos, set_modelos] = useState<Modelo[]>([])
   const [avancado, set_avancado] = useState(false)
-  // O erro do modelo só aparece depois de o usuário sair do seletor sem escolher.
-  const [modelo_tocado, set_modelo_tocado] = useState(false)
-
-  const carregar_modelos = useCallback(async (): Promise<void> => {
-    set_carregando(true)
-    set_erro(null)
-    set_sugestao(undefined)
-    try {
-      set_modelos(await listar_modelos_ollama())
-    } catch (e: unknown) {
-      set_modelos([])
-      set_erro(e instanceof Error ? e.message : 'Não foi possível listar os modelos do Ollama.')
-      set_sugestao((e as ErroApi).sugestao)
-    } finally {
-      set_carregando(false)
-    }
-  }, [])
 
   useEffect(() => {
     if (!RESOLUCOES.includes(valor.resolucao)) on_change({ ...valor, resolucao: '720p' })
-    void carregar_modelos()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const n = valor.max_min_episodio
   const minutos_valido = n == null || (Number.isInteger(n) && n >= 3 && n <= 10) // ausente: vale o padrão do backend (5)
-  const valido = !erro && valor.modelo.trim().length > 0 && minutos_valido
+  const valido = minutos_valido
   useEffect(() => {
     on_valido(valido)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valido])
 
-  const opcoes_modelo = useMemo(
-    () => modelos.map((m) => ({
-      valor: m.nome,
-      titulo: m.tamanho_bytes == null ? m.nome : `${m.nome} (${formatar_tamanho(m.tamanho_bytes)})`,
-    })),
-    [modelos],
-  )
   const atualizar = (parcial: Partial<Tecnica>): void => on_change({ ...valor, ...parcial })
 
   // Mudar qualquer campo técnico em "Avançado" passa o visual a 'personalizado'.
@@ -93,34 +54,6 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
 
   return (
     <div className="grid gap-4" data-testid="passo-tecnica">
-      {carregando && <EstadoTela estado="carregando" />}
-      {!carregando && erro && (
-        <div data-testid="modelos-erro">
-          <EstadoTela estado="erro" mensagem={erro} sugestao={sugestao} on_tentar={() => void carregar_modelos()} />
-        </div>
-      )}
-      {!carregando && !erro && modelos.length === 0 && (
-        <Alert variant="aviso" data-testid="sem-modelos">
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span>Nenhum modelo instalado no Ollama. Instale um (por exemplo, com "ollama pull") e tente de novo.</span>
-            <Button type="button" size="sm" variant="ghost" onClick={() => void carregar_modelos()}>Tentar de novo</Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {!carregando && !erro && modelos.length > 0 && (
-        <div onBlur={() => set_modelo_tocado(true)}>
-          <CampoSelecao
-            id="campo-modelo"
-            data-testid="campo-modelo"
-            rotulo="Modelo Ollama *"
-            valor={valor.modelo || null}
-            opcoes={opcoes_modelo}
-            on_change={(v) => atualizar({ modelo: v ?? '' })}
-          />
-          {!valor.modelo && modelo_tocado && <p className="mt-1.5 text-sm text-destructive">Escolha um modelo.</p>}
-        </div>
-      )}
-
       <CampoSelecao
         id="campo-resolucao"
         data-testid="campo-resolucao"

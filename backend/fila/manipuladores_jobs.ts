@@ -115,12 +115,12 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     transcrever_palavras: criar_manipulador_transcrever_palavras({ banco: deps.banco, transcritor: deps.transcritor }),
     exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
     estudar_video: criar_manipulador_estudar_video({
-      ...deps_estudar_video_padrao({ banco: deps.banco, url_ollama: deps.url_ollama, chat, transcritor: deps.transcritor }),
+      ...deps_estudar_video_padrao({ banco: deps.banco, chat, transcritor: deps.transcritor }),
       // estudar-referencias · 3.2 · D9 · O último vídeo selecionado estudado enfileira `resumir_canal`.
       ao_concluir: criar_ao_concluir_estudo({ banco: deps.banco, referencias: criar_referencias({ banco: deps.banco }), obter_executor: deps.obter_executor }),
       ...deps.deps_estudar_video,
     }),
-    resumir_canal: criar_manipulador_resumir_canal(deps_resumir_canal_padrao({ banco: deps.banco, url_ollama: deps.url_ollama, chat })),
+    resumir_canal: criar_manipulador_resumir_canal(deps_resumir_canal_padrao({ banco: deps.banco, chat })),
     ...(deps.deps_radar ? manipuladores_radar(deps, deps.deps_radar, chat) : {}),
   }
 }
@@ -132,7 +132,7 @@ function manipuladores_radar(
   radar_deps: NonNullable<DepsManipuladores['deps_radar']>,
   chat: FuncaoChatOllama,
 ): Partial<Record<NomeJob, ManipuladorJob>> {
-  const { banco, url_ollama } = deps
+  const { banco } = deps
   const { resolver_workspace } = radar_deps
   const { obter_executor } = deps
   const encadeamento = obter_executor
@@ -141,12 +141,12 @@ function manipuladores_radar(
   const descobrir = criar_manipulador_descobrir_canais(
     deps_descobrir_canais_padrao({ banco, resolver_workspace, provedores: radar_deps.provedores, youtube: radar_deps.youtube, fetch: radar_deps.fetch, agora: () => deps.relogio.agora() }),
   )
-  const triar = criar_manipulador_triar_canal(deps_triar_canal_padrao({ banco, resolver_workspace, url_ollama, chat }))
+  const triar = criar_manipulador_triar_canal(deps_triar_canal_padrao({ banco, resolver_workspace, chat }))
   return {
-    gerar_termos: criar_manipulador_gerar_termos(deps_gerar_termos_padrao({ banco, resolver_workspace, url_ollama, chat })),
+    gerar_termos: criar_manipulador_gerar_termos(deps_gerar_termos_padrao({ banco, resolver_workspace, chat })),
     descobrir_canais: encadeamento ? encadear_descobrir_canais(descobrir, encadeamento) : descobrir,
     triar_canal: encadeamento ? encadear_triar_canal(triar, encadeamento) : triar,
-    avaliar_nicho: criar_manipulador_avaliar_nicho(deps_avaliar_nicho_padrao({ banco, resolver_workspace, url_ollama, chat })),
+    avaliar_nicho: criar_manipulador_avaliar_nicho(deps_avaliar_nicho_padrao({ banco, resolver_workspace, chat })),
   }
 }
 

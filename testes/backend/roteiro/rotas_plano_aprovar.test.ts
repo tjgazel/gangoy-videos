@@ -7,6 +7,7 @@ import path from 'node:path'
 import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { canal_padrao } from '../../apoio/canal_padrao'
 
@@ -35,12 +36,13 @@ beforeEach(async () => {
     url_comfyui: 'http://127.0.0.1:1',
     seguranca: { token: TOKEN, origens: [] },
   })
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Gangoy-Token': TOKEN },
-    body: JSON.stringify({ titulo: 'Projeto Aprovar', modelo: 'm', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
+    body: JSON.stringify({ titulo: 'Projeto Aprovar', num_cenas: 6, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) }),
   })
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })

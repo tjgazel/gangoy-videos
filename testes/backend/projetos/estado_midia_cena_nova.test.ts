@@ -30,7 +30,6 @@ function montar(): Projeto {
     canal_id: canal_semente(banco),
     titulo: `Projeto ${Math.random().toString(36).slice(2, 8)}`,
     descricao: 'teste',
-    modelo: 'm',
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 1,

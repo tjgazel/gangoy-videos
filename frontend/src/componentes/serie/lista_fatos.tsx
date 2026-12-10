@@ -5,6 +5,7 @@ import type { NivelResumo, RespostaFatos } from '@/api'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ProgressoIndeterminado } from '@/componentes/comum/progresso_indeterminado'
+import { SugestaoErro } from '@/componentes/comum/sugestao_erro'
 import { ItemFato } from './plano/item_fato'
 import { SeletorNivel } from './plano/seletor_nivel'
 import { use_lista_fatos } from './plano/use_lista_fatos'
@@ -41,7 +42,7 @@ export function ListaFatos({ projeto_id, ref, on_alterado, on_nivel }: Props) {
         <Alert variant="destructive" data-testid="erro-fatos">
           <AlertDescription>
             <p>{l.erro.mensagem}</p>
-            {l.erro.sugestao && <p>{l.erro.sugestao}</p>}
+            {l.erro.sugestao && <p><SugestaoErro sugestao={l.erro.sugestao} /></p>}
             <Button type="button" variant="outline" size="sm" className="mt-2" onClick={l.limpar_erro}>Fechar</Button>
           </AlertDescription>
         </Alert>

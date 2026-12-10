@@ -15,8 +15,8 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 function inserir_projeto(banco: DatabaseSync, id: string): void {
   banco
-    .prepare('INSERT INTO projetos (id, titulo, modelo, canal_id, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 1, 1)')
-    .run(id, 't', 'm', canal_semente(banco))
+    .prepare('INSERT INTO projetos (id, titulo, canal_id, criado_em, atualizado_em) VALUES (?, ?, ?, 1, 1)')
+    .run(id, 't', canal_semente(banco))
 }
 function inserir_cena(banco: DatabaseSync, id: string, projeto_id: string, ordem = 1): void {
   banco

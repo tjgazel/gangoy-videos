@@ -11,7 +11,6 @@ describe('C-8 · projeto', () => {
   it('projeto_valido_com_defaults', () => {
     const resultado = validar_projeto({
       titulo: 'Meu Vídeo',
-      modelo: 'qwen3.8:27b',
     })
     expect(resultado.valido).toBe(true)
     if (resultado.valido) {
@@ -23,7 +22,7 @@ describe('C-8 · projeto', () => {
   })
 
   it('projeto_titulo_curto_rejeita_campo_titulo', () => {
-    const resultado = validar_projeto({ titulo: 'a', modelo: 'm' })
+    const resultado = validar_projeto({ titulo: 'a' })
     expect(resultado.valido).toBe(false)
     if (!resultado.valido) {
       expect(resultado.problemas.some((p) => p.campo === 'titulo')).toBe(true)
@@ -32,20 +31,19 @@ describe('C-8 · projeto', () => {
 
   it('projeto_duracao_cena_fora_range_rejeita', () => {
     // F2 · T-1 · range revisado (design D-7): duracao_cena_s 3-6 s
-    expect(validar_projeto({ titulo: 'Titulo', modelo: 'm', duracao_cena_s: 8 }).valido).toBe(false)
-    expect(validar_projeto({ titulo: 'Titulo', modelo: 'm', duracao_cena_s: 2 }).valido).toBe(false)
+    expect(validar_projeto({ titulo: 'Titulo', duracao_cena_s: 8 }).valido).toBe(false)
+    expect(validar_projeto({ titulo: 'Titulo', duracao_cena_s: 2 }).valido).toBe(false)
   })
 
   it('projeto_num_cenas_sem_teto_aceita', () => {
     // episodios-e-documento · 2.1 · teto de 120 removido (piso 0)
-    expect(validar_projeto({ titulo: 'Titulo', modelo: 'm', num_cenas: 121 }).valido).toBe(true)
-    expect(validar_projeto({ titulo: 'Titulo', modelo: 'm', num_cenas: 120 }).valido).toBe(true)
+    expect(validar_projeto({ titulo: 'Titulo', num_cenas: 121 }).valido).toBe(true)
+    expect(validar_projeto({ titulo: 'Titulo', num_cenas: 120 }).valido).toBe(true)
   })
 
   it('projeto_chave_desconhecida_rejeita_strict', () => {
     const resultado = validar_projeto({
       titulo: 'Título válido',
-      modelo: 'm',
       campo_extravio: 'x',
     })
     expect(resultado.valido).toBe(false)

@@ -8,9 +8,11 @@ import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enr
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
 import type { Job } from '../../../backend/fila/fila_jobs'
 import { pasta_radar_tema } from '../../../backend/nucleo/caminhos'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { modelo_do_sistema } from '../../../backend/ollama/modelo_sistema'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
-import { MSG_SEM_MODELO_VISAO } from '../../../backend/referencias/descrever_quadros'
-import { criar_manipulador_triar_canal, referencia_triar_canal, type DepsTriarCanal } from '../../../backend/radar/job_triar_canal'
+import { criar_manipulador_triar_canal, deps_triar_canal_padrao, referencia_triar_canal, type DepsTriarCanal } from '../../../backend/radar/job_triar_canal'
 import { criar_radar, type Radar } from '../../../backend/radar/radar'
 import type { Candidato, Tema, VideoAmostra } from '../../../compartilhado/contratos/radar'
 
@@ -56,7 +58,7 @@ function deps_base(extra: Partial<DepsTriarCanal> = {}): DepsTriarCanal {
     radar,
     resolver_workspace: () => workspace,
     chat: vi.fn(async () => resposta(VEREDITO)),
-    modelo_visao: vi.fn(async () => 'visao'),
+    modelo: vi.fn(() => 'visao'),
     baixar: vi.fn(async (_url: string, destino: string) => writeFileSync(destino, 'jpeg')),
     ...extra,
   }
@@ -122,11 +124,14 @@ describe('job triar_canal', () => {
     expect(radar.obter_candidato(candidato.id)!.triagem).toBeNull()
   })
 
-  it('sem modelo de visão: erro com a mensagem de modelo ausente, sem download e não avaliado', async () => {
-    const deps = deps_base({ modelo_visao: async () => null })
-    await expect(criar_manipulador_triar_canal(deps)(apoio())).rejects.toThrow(MSG_SEM_MODELO_VISAO)
+  it('sem modelo do sistema: erro com a sugestão e nenhum pedido; com modelo gravado, as deps o devolvem', async () => {
+    definir_config(tmp.banco, 'ollama_modelo', '')
+    const deps = deps_base({ modelo: () => modelo_do_sistema(tmp.banco) })
+    await expect(criar_manipulador_triar_canal(deps)(apoio())).rejects.toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
     expect(deps.baixar).not.toHaveBeenCalled()
     expect(radar.obter_candidato(candidato.id)!.triagem).toBeNull()
+    definir_config(tmp.banco, 'ollama_modelo', 'modelo-x')
+    expect(deps_triar_canal_padrao({ banco: tmp.banco, resolver_workspace: () => '', chat: deps.chat }).modelo()).toBe('modelo-x')
   })
 
   it('download que falha em algumas thumbnails: usa as que baixaram', async () => {

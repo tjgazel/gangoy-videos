@@ -7,7 +7,6 @@ export const esquema_projeto_resposta = z
     id: z.string(),
     titulo: z.string(),
     descricao: z.string(),
-    modelo: z.string(),
     resolucao: z.enum(['720p', '1080p']),
     duracao_cena_s: z.number(),
     num_cenas: z.number(),

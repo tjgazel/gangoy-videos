@@ -3,7 +3,7 @@
 // não fecha com Esc nem clicando fora; só por "Fechar" ou ao salvar.
 //
 // Uso: {aberto && <CriarVoz on_salva={() => recarregar()} on_fechar={() => set_aberto(false)} />}
-//  - `escolher_modelo` (tela Sistema): sempre mostra "Modelo para traduzir", mesmo com projeto aberto.
+//  - A tradução da descrição usa o modelo do sistema (o backend decide); a tela não escolhe modelo.
 //  - `genero_inicial` e `faixa_inicial` (cartão do personagem): preenchem gênero e faixa das duas abas.
 //  - `on_salva(voz)`: quem abriu recarrega o catálogo; `on_fechar()`: chamado também depois de salvar.
 import { useState } from 'react'
@@ -18,10 +18,8 @@ import { AbaDesenharVoz } from './aba_desenhar_voz'
 import type { FaixaVoz, GeneroVoz } from './campos_genero_faixa'
 import { use_clonar_voz } from './use_clonar_voz'
 import { use_desenhar_voz } from './use_desenhar_voz'
-import { use_modelo_traducao } from './use_modelo_traducao'
 
 export interface CriarVozProps {
-  escolher_modelo?: boolean
   genero_inicial?: GeneroVoz | null
   faixa_inicial?: FaixaVoz | null
   on_salva: (voz: VozLocalApi) => void
@@ -30,9 +28,8 @@ export interface CriarVozProps {
 
 export function CriarVoz(p: CriarVozProps) {
   const [aba, set_aba] = useState<'desenhar' | 'clonar'>('desenhar')
-  const modelo = use_modelo_traducao(p.escolher_modelo)
   const base = { genero_inicial: p.genero_inicial, faixa_inicial: p.faixa_inicial, on_salva: p.on_salva, on_fechar: p.on_fechar }
-  const desenhar = use_desenhar_voz({ ...base, modelo: modelo.modelo })
+  const desenhar = use_desenhar_voz(base)
   const clonar = use_clonar_voz(base)
   const ocupado = desenhar.ocupado || clonar.ocupado
   const erro = aba === 'desenhar' ? desenhar.erro : clonar.erro
@@ -55,7 +52,7 @@ export function CriarVoz(p: CriarVozProps) {
             <TabsTrigger value="desenhar" data-testid="aba-desenhar">Desenhar</TabsTrigger>
             <TabsTrigger value="clonar" data-testid="aba-clonar">Clonar</TabsTrigger>
           </TabsList>
-          <TabsContent value="desenhar" className="pt-3"><AbaDesenharVoz voz={desenhar} modelo={modelo} /></TabsContent>
+          <TabsContent value="desenhar" className="pt-3"><AbaDesenharVoz voz={desenhar} /></TabsContent>
           <TabsContent value="clonar" className="pt-3"><AbaClonarVoz voz={clonar} /></TabsContent>
         </Tabs>
         <AlertaErro erro={erro} testid="erro-criar-voz" />

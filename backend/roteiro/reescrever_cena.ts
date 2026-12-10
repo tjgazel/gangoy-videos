@@ -1,5 +1,5 @@
 // episodio-editavel · 2.1 · Reescrita de uma cena por instrução do usuário.
-// Para o alvo 'fala', pede ao modelo do projeto uma fala nova e grava como SUGESTÃO em
+// Para o alvo 'fala', pede ao modelo do sistema uma fala nova e grava como SUGESTÃO em
 // `sugestoes_cena` (a cena não muda até o usuário aceitar). O alvo 'imagem' fica para a 2.2.
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
@@ -7,6 +7,7 @@ import type { ManipuladorJob } from '../fila/ciclo_job'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import type { Job } from '../fila/fila_jobs'
 import { ErroOperacional } from '../nucleo/erros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { chamar_ollama_json, listar_cenas, pedido_das_fases, REGRA_APARENCIA, type FuncaoChatOllama } from './enredo'
 import { obter_projeto } from '../projetos/projetos'
 import { listar_personagens } from '../personagens/personagens'
@@ -76,6 +77,8 @@ async function reescrever_fala(deps: DepsReescreverCena, p: ParametrosReescrever
     throw new ErroOperacional('Cena não encontrada.', 'Atualize a lista de cenas.')
   }
   const cena = cenas[i]
+  // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+  const modelo = modelo_do_sistema(deps.banco)
   const prompt = montar_prompt_reescrever_fala({
     projeto: { titulo: projeto.titulo, descricao: projeto.descricao },
     cena,
@@ -86,7 +89,7 @@ async function reescrever_fala(deps: DepsReescreverCena, p: ParametrosReescrever
   // Uma nova tentativa quando a resposta vem fora do formato.
   let valida: z.infer<typeof esquema_resposta_fala> | null = null
   for (let tentativa = 0; tentativa < 2 && !valida; tentativa++) {
-    const bruto = await chamar_ollama_json(deps.chat, pedido_das_fases(projeto.modelo, prompt), signal)
+    const bruto = await chamar_ollama_json(deps.chat, pedido_das_fases(modelo, prompt), signal)
     const r = esquema_resposta_fala.safeParse(bruto)
     if (r.success) valida = r.data
   }
@@ -152,6 +155,8 @@ async function reescrever_imagem(deps: DepsReescreverCena, p: ParametrosReescrev
   if (!projeto || !cena) {
     throw new ErroOperacional('Cena não encontrada.', 'Atualize a lista de cenas.')
   }
+  // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+  const modelo = modelo_do_sistema(deps.banco)
   const nomes = new Set((cena.presentes ?? []).map(normalizar))
   const presentes = listar_personagens(deps.banco, p.projeto_id).filter((x) => nomes.has(normalizar(x.nome)))
   const prompt = montar_prompt_reescrever_imagem({
@@ -162,7 +167,7 @@ async function reescrever_imagem(deps: DepsReescreverCena, p: ParametrosReescrev
   })
   let valida: z.infer<typeof esquema_resposta_imagem> | null = null
   for (let tentativa = 0; tentativa < 2 && !valida; tentativa++) {
-    const bruto = await chamar_ollama_json(deps.chat, pedido_das_fases(projeto.modelo, prompt), signal)
+    const bruto = await chamar_ollama_json(deps.chat, pedido_das_fases(modelo, prompt), signal)
     const r = esquema_resposta_imagem.safeParse(bruto)
     if (r.success) valida = r.data
   }
@@ -172,7 +177,7 @@ async function reescrever_imagem(deps: DepsReescreverCena, p: ParametrosReescrev
   // A ficha só vale para quem está na cena; nome desconhecido descarta a proposta.
   const alvo = valida.ficha ? presentes.find((x) => normalizar(x.nome) === normalizar(valida.ficha!.nome)) : undefined
   const nomes_presentes = presentes.map((x) => x.nome)
-  const ingles = (t: string) => garantir_ingles(deps.chat, projeto.modelo, t, nomes_presentes, signal)
+  const ingles = (t: string) => garantir_ingles(deps.chat, modelo, t, nomes_presentes, signal)
   const conteudo: Record<string, unknown> = { prompt_visual: await ingles(valida.prompt_visual), antes: cena.prompt_visual }
   if (valida.prompt_visual_pt) conteudo.prompt_visual_pt = valida.prompt_visual_pt
   if (valida.ficha && alvo) {

@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SUGESTAO_SEM_MODELO_IA } from '@compartilhado/contratos/modelo_ia'
 import type { DetalheTema, ResumoTema, Tema } from '@compartilhado/contratos/radar'
 import { useFilaStore, type JobFila } from '@/stores/fila'
 
@@ -146,6 +147,15 @@ describe('radar · formulário do tema', () => {
     expect(criar).toBeDisabled()
     await userEvent.type(within(dialogo).getByLabelText('Palavras-chave'), 'egito')
     expect(criar).toBeEnabled()
+  })
+
+  it('modelo-padrao 5.4: erro com a sugestão de sem modelo mostra o link para /sistema', async () => {
+    api.listar_temas_radar.mockRejectedValue(
+      Object.assign(new Error('Nenhum modelo de IA foi escolhido.'), { sugestao: SUGESTAO_SEM_MODELO_IA }),
+    )
+    montar()
+    const alerta = await screen.findByTestId('erro-radar')
+    expect(within(alerta).getByRole('link', { name: 'Abrir Sistema' })).toHaveAttribute('href', '/sistema')
   })
 
   it('mostra o erro da API (nome repetido) dentro do formulário', async () => {

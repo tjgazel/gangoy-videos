@@ -22,7 +22,6 @@ function corpo_projeto_completo(extra: Record<string, unknown> = {}) {
   return {
     titulo: 'Video com voz',
     descricao: 'Descrição de teste',
-    modelo: 'llama3:8b',
     resolucao: '720p',
     duracao_cena_s: 5,
     num_cenas: 5,
@@ -61,7 +60,7 @@ afterAll(() => {
 
 describe('F3 T-3.1 — CRUD com voz (HTTP)', () => {
   it('projeto_novo_com_defaults_de_voz: corpo mínimo → 201 com modo_voz/voz_narrador padrão', async () => {
-    const id = await criar_projeto({ titulo: 'Minimo de teste', modelo: 'llama3:8b' })
+    const id = await criar_projeto({ titulo: 'Minimo de teste' })
     const resp = await fetch(`${base}/api/projetos/${id}`)
     expect(resp.status).toBe(200)
     const { projeto } = (await resp.json()) as { projeto: Record<string, unknown> }

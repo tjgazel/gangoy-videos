@@ -28,7 +28,6 @@ function novo_projeto(num_cenas = 3): Projeto {
   return criar_projeto(banco, {
     titulo: `Projeto Estado ${contador}`,
     descricao: 'descrição',
-    modelo: 'qwen',
     estilo: null,
     resolucao: '720p',
     duracao_cena_s: 5,

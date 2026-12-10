@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { use_pedir_ia } from './cena/use_pedir_ia'
 import { SugestaoPedirIa } from './sugestao_pedir_ia'
+import { SugestaoErro } from '@/componentes/comum/sugestao_erro'
 
 export interface DialogoPedirIaProps {
   projeto_id: string
@@ -57,7 +58,7 @@ export function DialogoPedirIa({ projeto_id, ordem, cena, on_fechar, on_aplicado
           <Alert variant="destructive" data-testid="alerta-erro-pedir-ia">
             <AlertDescription className="text-destructive">
               <p className="font-medium">{erro.mensagem}</p>
-              {erro.sugestao && <p>{erro.sugestao}</p>}
+              {erro.sugestao && <p><SugestaoErro sugestao={erro.sugestao} /></p>}
             </AlertDescription>
           </Alert>
         )}

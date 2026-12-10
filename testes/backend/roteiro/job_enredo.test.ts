@@ -13,6 +13,8 @@ import http from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
+import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
+import { definir_config } from '../../../backend/nucleo/banco'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { criar_executor, type ExecutorJobs } from '../../../backend/fila/executor_jobs'
 import { relogio_real } from '../../../backend/nucleo/relogio'
@@ -75,6 +77,7 @@ beforeAll(async () => {
   ollama_fake = await criar_ollama_fake()
   dir_app = mkdtempSync(path.join(tmpdir(), 'gangoy-f1-job-'))
   inst = criar_servidor(path.join(dir_app, 'gangoy.sqlite'), 0, fonte_sistema, ollama_fake.url)
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
 })
@@ -86,10 +89,12 @@ afterAll(() => {
 })
 
 async function criar_projeto(modelo = 'modelo-ok'): Promise<string> {
+  // modelo-padrao · o modelo do sistema (e não o do projeto) é o que o Ollama fake recebe.
+  definir_config(inst!.banco, 'ollama_modelo', modelo)
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto T-5', modelo, num_cenas: 2, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto T-5', num_cenas: 2, canal_id: await canal_padrao(base) }),
   })
   expect(res.status).toBe(201)
   const { projeto } = (await res.json()) as { projeto: { id: string } }

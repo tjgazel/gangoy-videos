@@ -3,13 +3,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import { criar_referencias, type Referencias } from '../../../backend/referencias/referencias'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { modelo_do_sistema } from '../../../backend/ollama/modelo_sistema'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
 import { criar_job, listar_jobs, type Job } from '../../../backend/fila/fila_jobs'
 import type { ExecutorJobs } from '../../../backend/fila/executor_jobs'
 import type { FichaVideo } from '../../../compartilhado/contratos/referencias'
 import {
-  criar_ao_concluir_estudo, criar_manipulador_resumir_canal, referencia_resumir_canal, type DepsResumirCanal,
+  criar_ao_concluir_estudo, criar_manipulador_resumir_canal, deps_resumir_canal_padrao, referencia_resumir_canal, type DepsResumirCanal,
 } from '../../../backend/referencias/job_resumir_canal'
 
 let tmp: BancoTemporario
@@ -49,7 +52,7 @@ function deps_base(extra: Partial<DepsResumirCanal> = {}): DepsResumirCanal {
   return {
     referencias: refs,
     chat: vi.fn(async () => resposta(CANAL_LLM)),
-    modelo_texto: vi.fn(async () => 'texto'),
+    modelo: vi.fn(() => 'modelo-x'),
     ...extra,
   }
 }
@@ -65,6 +68,16 @@ function estudar_tres(): void {
 }
 
 describe('job resumir_canal', () => {
+  it('sem modelo do sistema: erro com a sugestão e nenhum pedido; com modelo gravado, as deps o devolvem', async () => {
+    definir_config(tmp.banco, 'ollama_modelo', '')
+    estudar_tres()
+    const deps = deps_base({ modelo: () => modelo_do_sistema(tmp.banco) })
+    await expect(criar_manipulador_resumir_canal(deps)(apoio())).rejects.toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
+    expect(deps.chat).not.toHaveBeenCalled()
+    definir_config(tmp.banco, 'ollama_modelo', 'modelo-y')
+    expect(deps_resumir_canal_padrao({ banco: tmp.banco, chat: vi.fn() }).modelo()).toBe('modelo-y')
+  })
+
   it('canal resumido: médias das 3 fichas, ficha gravada e estado estudada', async () => {
     refs.gravar_ficha_video(ref_id, 'a', ficha({ cortes_por_minuto: 20, palavras_por_minuto: 120 }))
     refs.gravar_ficha_video(ref_id, 'b', ficha({ cortes_por_minuto: 30, palavras_por_minuto: 150 }))
@@ -80,7 +93,7 @@ describe('job resumir_canal', () => {
       medias: { duracao_s: 60, cortes_por_minuto: 30, palavras_por_minuto: 150, lufs: -14 },
     })
     const pedido = (deps.chat as ReturnType<typeof vi.fn>).mock.calls[0][0] as PedidoChatOllama
-    expect(pedido.model).toBe('texto')
+    expect(pedido.model).toBe('modelo-x')
     expect(pedido.format).toBe('json')
     expect(pedido.think).toBe(false)
   })

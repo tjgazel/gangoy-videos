@@ -364,7 +364,7 @@ describe('card_personagem', () => {
   // voz-exclusiva-personagem · 5.2 · "Criar voz pelo cartão".
   const rui = { ...ana, id: 'p3', nome: 'Rui', genero: 'masculino', faixa_etaria: 'idoso', tipo: 'personagem' } as Personagem
   const com_modo = (modo_voz: 'personagens' | 'narrado', extra: object = {}) =>
-    useProjetoAtualStore.setState({ projeto: { id: 'proj', modelo: 'qwen-teste', modo_voz, ...extra } as never })
+    useProjetoAtualStore.setState({ projeto: { id: 'proj', modo_voz, ...extra } as never })
 
   it('sem voz no modo personagens mostra o chip "Sem voz" e o botão "Criar voz"', () => {
     const { rerender } = montar_card({ personagem: rui })

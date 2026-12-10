@@ -1,11 +1,12 @@
 // episodio-concluido-e-continuacao · 1.8 · D6 · Replanejar só o que não foi gerado.
-// O job `replanejar_plano` pede ao modelo do projeto novos episódios depois do último com cenas (k) e,
+// O job `replanejar_plano` pede ao modelo do sistema novos episódios depois do último com cenas (k) e,
 // numa transação, troca os episódios > k pela lista devolvida. Não mexe na aprovação do plano, nas
 // cenas nem nos episódios 1..k. Lista acima de 20 − k itens é CORTADA (não recusada).
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import { ErroOperacional } from '../nucleo/erros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { chamar_ollama_json, EPISODIOS_MAXIMO, ler_max_min_episodio, num_momentos, pedido_das_fases, type FuncaoChatOllama } from './enredo'
 import { memoria_ate } from './memoria_episodio'
 import { obter_projeto } from '../projetos/projetos'
@@ -107,6 +108,8 @@ export function criar_manipulador_replanejar_plano(deps: DepsReplanejarPlano): M
       }
       return { numero: l.numero, titulo: l.titulo, resumo: l.resumo, momentos }
     })
+    // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+    const modelo = modelo_do_sistema(banco)
     const prompt = montar_prompt_replano({
       projeto: { titulo: projeto.titulo, descricao: projeto.descricao, enredo: projeto.enredo },
       memoria: memoria_ate(banco, projeto_id, k + 1),
@@ -118,7 +121,7 @@ export function criar_manipulador_replanejar_plano(deps: DepsReplanejarPlano): M
     let valida: z.infer<typeof esquema_resposta_replano> | null = null
     for (let tentativa = 0; tentativa < 2 && !valida; tentativa++) {
       apoio.reportar(10 + tentativa * 40, 'Replanejando os próximos episódios')
-      const r = esquema_resposta_replano.safeParse(await chamar_ollama_json(deps.chat, pedido_das_fases(projeto.modelo, prompt), apoio.signal))
+      const r = esquema_resposta_replano.safeParse(await chamar_ollama_json(deps.chat, pedido_das_fases(modelo, prompt), apoio.signal))
       if (r.success) valida = r.data
     }
     if (!valida) {

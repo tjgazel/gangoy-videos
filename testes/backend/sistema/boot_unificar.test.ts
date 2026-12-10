@@ -41,10 +41,10 @@ function contar_projetos(caminho: string): number {
 function preparar_padrao(workspace_caminho: string): string {
   const caminho = path.join(config.workspace_padrao, 'gangoy.sqlite')
   const b = abrir(caminho)
-  const inserir = b.prepare('INSERT INTO projetos (id, titulo, modelo, canal_id, criado_em, atualizado_em) VALUES (?, ?, ?, ?, 1, 1)')
+  const inserir = b.prepare('INSERT INTO projetos (id, titulo, canal_id, criado_em, atualizado_em) VALUES (?, ?, ?, 1, 1)')
   const canal_id = canal_semente(b)
-  inserir.run('p1', 'Projeto 1', 'm', canal_id)
-  inserir.run('p2', 'Projeto 2', 'm', canal_id)
+  inserir.run('p1', 'Projeto 1', canal_id)
+  inserir.run('p2', 'Projeto 2', canal_id)
   definir_config(b, 'workspace_caminho', workspace_caminho)
   b.close()
   return caminho

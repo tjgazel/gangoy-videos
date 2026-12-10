@@ -1,6 +1,6 @@
 // episodio-editavel · 2.1 · Reescrita da fala de uma cena por instrução (sugestão, sem mudar a cena).
 // Ollama fake em servidor HTTP; o job é drenado pelo executor.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -11,7 +11,9 @@ import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { listar_cenas } from '../../../backend/roteiro/enredo'
-import { projeto_de_teste } from '../../apoio/auxiliar_enredo'
+import { definir_modelo_de_teste, projeto_de_teste } from '../../apoio/auxiliar_enredo'
+import { definir_config } from '../../../backend/nucleo/banco'
+import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 
 let ollama: Server
 let url_ollama: string
@@ -43,6 +45,7 @@ beforeAll(async () => {
     url_ollama,
     deps_voz: {},
   })
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
   projeto_id = projeto_de_teste(inst.banco)
@@ -175,5 +178,35 @@ describe('episodio-editavel 2.2 — reescrever a imagem', () => {
     const s = await reescrever_imagem({ ok: true, prompt_visual: 'woman on a beach, wide shot', ficha: null }, 'plano aberto')
     expect(s.ficha).toBeUndefined()
     expect(s.prompt_visual).toBe('woman on a beach, wide shot')
+  })
+})
+
+describe('modelo-padrao 2.4 — a reescrita usa o modelo do sistema', () => {
+  afterEach(() => definir_modelo_de_teste(inst.banco))
+
+  it('fala e imagem pedem o modelo do sistema, não o do projeto', async () => {
+    definir_config(inst.banco, 'ollama_modelo', 'modelo-do-sistema')
+    recebidos.length = 0
+    resposta_fake = { ok: true, texto_fala: 'Fala curta.' }
+    for (const alvo of ['fala', 'imagem'] as const) {
+      resposta_fake = alvo === 'fala' ? { ok: true, texto_fala: 'Fala curta.' } : { ok: true, prompt_visual: 'woman on a beach, wide shot', ficha: null }
+      const res = await post(3, { alvo, instrucao: 'mudar' })
+      const { jobs } = (await res.json()) as { jobs: Array<{ id: string }> }
+      expect((await inst.executor.aguardar(jobs[0].id)).status).toBe('concluido')
+    }
+    expect(recebidos.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(recebidos.map((b) => (JSON.parse(b) as { model: string }).model))).toEqual(new Set(['modelo-do-sistema']))
+  })
+
+  it('sem modelo gravado: fala e imagem terminam em erro com a sugestão e nenhum pedido sai', async () => {
+    definir_config(inst.banco, 'ollama_modelo', '')
+    recebidos.length = 0
+    for (const alvo of ['fala', 'imagem'] as const) {
+      const { jobs } = (await (await post(3, { alvo, instrucao: 'mudar' })).json()) as { jobs: Array<{ id: string }> }
+      const job = await inst.executor.aguardar(jobs[0].id)
+      expect(job.status).toBe('erro')
+      expect(job).toMatchObject({ mensagem: MSG_SEM_MODELO_IA, sugestao: SUGESTAO_SEM_MODELO_IA })
+    }
+    expect(recebidos).toHaveLength(0)
   })
 })

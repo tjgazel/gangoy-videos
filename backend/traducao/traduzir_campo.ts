@@ -1,10 +1,11 @@
 // Tradução de um campo de prompt (visual/movimento) entre português e inglês, como job do Ollama.
-// Lê o lado de origem gravado, traduz com o modelo do projeto e grava o lado de destino e o `sinc_*` do par.
+// Lê o lado de origem gravado, traduz com o modelo do sistema e grava o lado de destino e o `sinc_*` do par.
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import type { Job } from '../fila/fila_jobs'
 import { ErroOperacional } from '../nucleo/erros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import type { FuncaoChatOllama } from '../roteiro/enredo'
 import { traduzir } from './ingles'
 import { hash_par } from './pares_traducao'
@@ -75,9 +76,11 @@ export function criar_manipulador_traduzir_campo(deps: DepsTraduzirCampo): Manip
     if (!origem.trim()) {
       throw new ErroOperacional('O texto de origem está vazio.', 'Escreva o texto antes de traduzir.')
     }
+    // modelo-padrao · D11 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+    const modelo = modelo_do_sistema(deps.banco)
     apoio.reportar(0, 'Traduzindo')
     const nomes = listar_personagens(deps.banco, p.projeto_id).map((x) => x.nome)
-    const traducao = (await traduzir(deps.chat, projeto.modelo, origem, p.direcao, nomes, apoio.signal)).trim()
+    const traducao = (await traduzir(deps.chat, modelo, origem, p.direcao, nomes, apoio.signal)).trim()
     const pt = p.direcao === 'pt_en' ? origem : traducao
     const en = p.direcao === 'pt_en' ? traducao : origem
     const c = colunas(p)

@@ -5,10 +5,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { esquema_parecer, MAX_CARACTERES_RESUMO, type Candidato, type IdiomaRadar } from '../../compartilhado/contratos/radar'
 import type { ManipuladorJob } from '../fila/ciclo_job'
-import { obter_config } from '../nucleo/banco'
 import { ErroOperacional } from '../nucleo/erros'
-import { escolher_modelo_visao } from '../ollama/servico_ollama'
-import { modelo_texto_padrao } from '../referencias/job_estudar_video'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { pedir_json_validado, type ChatTexto } from './pedir_json'
 import { idade_meses } from './pontuacao'
 import { criar_radar, type Radar } from './radar'
@@ -25,22 +23,20 @@ export interface ParametrosAvaliarNicho {
 export interface DepsAvaliarNicho {
   radar: Pick<Radar, 'obter_tema' | 'listar_buscas' | 'listar_candidatos' | 'gravar_parecer'>
   chat: ChatTexto
-  // Config `ollama_modelo_texto`, senão o modelo do projeto mais recente, senão o de visão.
-  modelo_texto: () => Promise<string | null>
+  // modelo-padrao · D3 · O modelo do sistema; sem ele lança o erro de D8.
+  modelo: () => string
   agora?: () => number
 }
 
 export function deps_avaliar_nicho_padrao(o: {
   banco: DatabaseSync
   resolver_workspace: () => string
-  url_ollama: string
   chat: DepsAvaliarNicho['chat']
 }): DepsAvaliarNicho {
   return {
     radar: criar_radar({ banco: o.banco, resolver_workspace: o.resolver_workspace }),
     chat: o.chat,
-    modelo_texto: async () =>
-      modelo_texto_padrao(o.banco) ?? (await escolher_modelo_visao(obter_config(o.banco, 'ollama_modelo_visao'), o.url_ollama)),
+    modelo: () => modelo_do_sistema(o.banco),
   }
 }
 
@@ -97,8 +93,7 @@ export function criar_manipulador_avaliar_nicho(deps: DepsAvaliarNicho): Manipul
     if (!tema) throw new ErroOperacional('O tema não foi encontrado.', 'Atualize a lista do radar.')
     const busca = deps.radar.listar_buscas(tema_id).find((b) => b.estado === 'concluida')
     if (!busca) throw new ErroOperacional('O tema ainda não tem busca concluída.', 'Busque canais do tema antes de pedir o parecer.')
-    const modelo = await deps.modelo_texto()
-    if (!modelo) throw new ErroOperacional('Nenhum modelo de texto do Ollama foi encontrado.', 'Instale um modelo no Ollama e peça o parecer de novo.')
+    const modelo = deps.modelo()
 
     reportar(20, 'Escrevendo o parecer do nicho')
     const prompt = montar_prompt(tema.nome, busca.painel, deps.radar.listar_candidatos(tema_id), tema.idiomas, (deps.agora ?? Date.now)())

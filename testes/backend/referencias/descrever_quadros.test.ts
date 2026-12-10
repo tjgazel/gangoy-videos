@@ -3,7 +3,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   descrever_quadros,
-  MSG_SEM_MODELO_VISAO,
   TAMANHO_LOTE_QUADROS,
 } from '../../../backend/referencias/descrever_quadros'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
@@ -108,11 +107,5 @@ describe('estudar-referencias · D5 — descrever_quadros', () => {
         : resposta(JSON.stringify({ estilo_visual: 'Fotorrealista', personagem_fixo: 'talvez', paleta: ['Preto', 'Ciano'] }))
     const r = await descrever_quadros({ quadros: quadros.slice(0, 1), modelo: 'm', chat, ler_arquivo })
     expect(r).toEqual({ estilo_visual: 'Fotorrealista', personagem_fixo: null, texto_na_tela: '', paleta: 'Preto, Ciano', transicoes: '' })
-  })
-
-  it('exporta a mensagem para quando não há modelo com visão', () => {
-    expect(MSG_SEM_MODELO_VISAO).toBe(
-      'Nenhum modelo do Ollama com visão está instalado. Instale um (ex.: qwen3.5) ou escolha em Configurações.',
-    )
   })
 })

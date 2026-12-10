@@ -10,7 +10,7 @@ import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
-import { aguardar_cadeia_enredo, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
+import { aguardar_cadeia_enredo, definir_modelo_de_teste, resposta_fake_em_fases } from '../../apoio/auxiliar_enredo'
 import {
   esquema_cena,
   esquema_erro,
@@ -73,10 +73,11 @@ beforeAll(async () => {
   ollama = await criar_ollama_fake()
   dir = mkdtempSync(path.join(tmpdir(), 'gangoy-contratos-'))
   inst = criar_servidor(path.join(dir, 'gangoy.sqlite'), 0, fonte_sistema, ollama.url)
+  definir_modelo_de_teste(inst.banco)
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
 
-  const p = await pedir('/api/projetos', 'POST', { titulo: 'Contratos', modelo: 'modelo-fake', num_cenas: 2, canal_id: await canal_padrao(base) })
+  const p = await pedir('/api/projetos', 'POST', { titulo: 'Contratos', num_cenas: 2, canal_id: await canal_padrao(base) })
   expect(p.status).toBe(201)
   projeto_id = p.json.projeto.id
   expect((await pedir(`/api/projetos/${projeto_id}/personagens`, 'POST', { nome: 'Ana', descricao_visual: 'Garota ruiva' })).status).toBe(201)

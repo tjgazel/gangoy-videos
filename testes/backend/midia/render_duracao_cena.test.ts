@@ -20,7 +20,7 @@ beforeAll(() => {
   banco = abrir_banco(path.join(dir, 'teste.sqlite'))
   banco
     .prepare(
-      "INSERT INTO projetos (id, titulo, modelo, alias, duracao_cena_s, num_cenas, canal_id, criado_em, atualizado_em) VALUES ('p1', 'P', 'm', 'proj', 5, 1, ?, 1, 1)",
+      "INSERT INTO projetos (id, titulo, alias, duracao_cena_s, num_cenas, canal_id, criado_em, atualizado_em) VALUES ('p1', 'P', 'proj', 5, 1, ?, 1, 1)",
     )
     .run(canal_semente(banco))
   banco

@@ -23,8 +23,6 @@ export function mensagem_de(e: unknown, padrao: string): string {
 export interface DesenharVozOpcoes {
   genero_inicial?: GeneroVoz | null
   faixa_inicial?: FaixaVoz | null
-  /** Modelo do Ollama que traduz a descrição ('' = nenhum). */
-  modelo: string
   on_salva: (voz: VozLocalApi) => void
   on_fechar: () => void
 }
@@ -66,7 +64,6 @@ export function use_desenhar_voz(o: DesenharVozOpcoes) {
           descricao: descricao_modelo ?? descricao_limpa,
           ...(texto ? { texto } : {}),
           ...(semente !== undefined ? { semente } : {}),
-          ...(o.modelo ? { modelo: o.modelo } : {}),
         })
         descricao_modelo = r.descricao_modelo
         itens.push({ semente: r.semente, audio: `data:audio/wav;base64,${r.wav_base64}` })

@@ -3,7 +3,7 @@
 // O upload da voz clonada chega CRU (o `express.raw` vale só nessa rota, como no documento), com
 // os campos na query; o temporário em `<workspace>/.tmp/vozes/` some no sucesso e no erro.
 // A prévia de desenho não salva nada e devolve `{ semente, wav_base64, descricao_modelo }`: a descrição
-// em português passa pelo Ollama (`modelo` do corpo) antes do VoxCPM2, que só acerta idade e gênero
+// em português passa pelo Ollama (o modelo do sistema) antes do VoxCPM2, que só acerta idade e gênero
 // em inglês (vozes-padrao 4.10).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { randomInt, randomUUID } from 'node:crypto'
@@ -41,6 +41,8 @@ export interface ContextoRotasVozesLocais {
   ffmpeg: ExecutarFfmpeg | null
   // vozes-padrao · 4.10 · Chat do Ollama que traduz a descrição da prévia para o inglês.
   chat: FuncaoChatOllama
+  // modelo-padrao · D11 · O modelo do sistema (lança o erro de D8 sem ele); só a descrição em português o usa.
+  modelo: () => string
 }
 
 const LIMITE_UPLOAD = '50mb'
@@ -140,7 +142,7 @@ export function registrar_rotas_vozes_locais(app: Express, ctx: ContextoRotasVoz
     }
   })
 
-  // Prévia de desenho sem salvar: `{ descricao, texto?, semente?, modelo? }` → `{ semente, wav_base64, descricao_modelo }`.
+  // Prévia de desenho sem salvar: `{ descricao, texto?, semente? }` → `{ semente, wav_base64, descricao_modelo }`.
   app.post('/api/vozes-locais/previa', async (req, res) => {
     const b = (req.body ?? {}) as Record<string, unknown>
     const descricao = typeof b.descricao === 'string' ? b.descricao.trim() : ''
@@ -159,14 +161,9 @@ export function registrar_rotas_vozes_locais(app: Express, ctx: ContextoRotasVoz
     if (b.semente === undefined || b.semente === null) semente = randomInt(0, SEMENTE_MAX)
     else if (typeof b.semente === 'number' && Number.isSafeInteger(b.semente) && b.semente >= 0) semente = b.semente
     else throw invalido('Semente inválida.', 'A semente é um número inteiro, zero ou positivo.')
-    const modelo = typeof b.modelo === 'string' ? b.modelo.trim() : ''
     const em_portugues = descricao_em_portugues(descricao)
-    if (!modelo && em_portugues) {
-      throw invalido(
-        'Sem modelo do Ollama para traduzir a descrição da voz.',
-        'Escreva a descrição em inglês ou escolha o modelo do Ollama nas configurações do projeto.',
-      )
-    }
+    // O `modelo` do corpo é ignorado; descrição em inglês segue sem precisar de modelo.
+    const modelo = em_portugues ? ctx.modelo() : ''
 
     if (!(await motor_pronto(ctx))) throw new ErroOperacional(ERRO_VOXCPM_AUSENTE, SUGESTAO_VOXCPM_AUSENTE, 503)
     const ffmpeg = ctx.ffmpeg

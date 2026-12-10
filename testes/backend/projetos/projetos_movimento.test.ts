@@ -16,7 +16,7 @@ const fonte_sem_gpu: FonteRecursos = {
   informar_driver: () => null,
 }
 
-const corpo = { titulo: 'Projeto Mov', modelo: 'm', num_cenas: 2 }
+const corpo = { titulo: 'Projeto Mov', num_cenas: 2 }
 
 let dir: string
 let inst: InstanciaServidor | null = null

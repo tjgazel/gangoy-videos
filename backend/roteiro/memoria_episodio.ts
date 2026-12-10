@@ -1,10 +1,11 @@
 // episodio-concluido-e-continuacao · 1.5 e 1.6 · Memória do episódio (D4) e memória no prompt do bloco (D5).
-// O job `memoria_episodio` pede ao modelo do projeto um resumo curto do episódio concluído e grava em
+// O job `memoria_episodio` pede ao modelo do sistema um resumo curto do episódio concluído e grava em
 // `episodios.memoria`; `memoria_ate` junta as memórias dos episódios concluídos para o prompt do bloco.
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import { ErroOperacional } from '../nucleo/erros'
+import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { chamar_ollama_json, pedido_das_fases, type FuncaoChatOllama } from './enredo'
 import { obter_projeto } from '../projetos/projetos'
 
@@ -88,6 +89,8 @@ export function criar_manipulador_memoria_episodio(deps: DepsMemoriaEpisodio): M
     if (!projeto || !ep) {
       throw new ErroOperacional('Episódio não encontrado.', 'Atualize a lista de episódios.')
     }
+    // modelo-padrao · D2 · O modelo do sistema, lido uma vez antes do primeiro pedido.
+    const modelo = modelo_do_sistema(deps.banco)
     const cenas = deps.banco
       .prepare('SELECT falante, texto_fala, descricao FROM cenas WHERE projeto_id = ? AND episodio = ? ORDER BY ordem')
       .all(projeto_id, numero) as unknown as CenaMemoria[]
@@ -99,7 +102,7 @@ export function criar_manipulador_memoria_episodio(deps: DepsMemoriaEpisodio): M
     })
     let valida: z.infer<typeof esquema_resposta_memoria> | null = null
     for (let tentativa = 0; tentativa < 2 && !valida; tentativa++) {
-      const bruto = await chamar_ollama_json(deps.chat, pedido_das_fases(projeto.modelo, prompt), apoio.signal)
+      const bruto = await chamar_ollama_json(deps.chat, pedido_das_fases(modelo, prompt), apoio.signal)
       const r = esquema_resposta_memoria.safeParse(bruto)
       if (r.success) valida = r.data
     }
