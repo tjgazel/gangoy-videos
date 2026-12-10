@@ -17,7 +17,7 @@ Cada texto visual SHALL ter um par editável português/inglês: ficha (`descric
 - **THEN** a listagem de cenas traz a cena com `traducao_desatualizada: false`
 
 ### Requirement: Sincronização sob pedido
-`POST /api/projetos/:id/traduzir` com `alvo` (`personagem` | `cena`), `chave` (id ou ordem), `campo` (`visual` | `movimento`) e `direcao` (`pt_en` | `en_pt`) SHALL enfileirar o job Ollama interativo `traduzir_campo` e responder 202; origem vazia SHALL dar 400. O job SHALL traduzir o lado de origem gravado pelo modelo do projeto, mantendo os nomes próprios, e gravar o lado de destino e o hash do par.
+`POST /api/projetos/:id/traduzir` com `alvo` (`personagem` | `cena`), `chave` (id ou ordem), `campo` (`visual` | `movimento`) e `direcao` (`pt_en` | `en_pt`) SHALL enfileirar o job Ollama interativo `traduzir_campo` e responder 202; origem vazia SHALL dar 400. O job SHALL traduzir o lado de origem gravado pelo modelo de IA do sistema, mantendo os nomes próprios, e gravar o lado de destino e o hash do par.
 
 #### Scenario: Português para inglês (teste automatizado)
 - **WHEN** a cena 3 tem `prompt_visual_pt` "menina correndo na praia" e o cliente pede `pt_en`, e o Ollama fake devolve "girl running on the beach"

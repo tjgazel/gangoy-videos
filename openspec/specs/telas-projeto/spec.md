@@ -6,9 +6,9 @@ Telas Vue de lista, criação e detalhe de projetos, com acompanhamento do job d
 ## Requirements
 
 ### Requirement: Tela de lista e criação de projetos
-A aba "Séries" do canal SHALL mostrar as séries do canal como uma grade de cards. Cada card SHALL trazer o título, o modelo, a data de atualização e uma barra com os 6 pontos de etapa vindos de `GET /api/projetos/:id/pipeline`, cada ponto com cor, ícone e texto acessível do estado. A aba SHALL ter uma busca por título, que ignora maiúsculas e acentos, e um estado vazio com o botão "Criar primeira série". O botão "Nova série" SHALL abrir o wizard em `/canais/:id/series/nova`, com o canal já definido e mostrado no topo. O wizard tem 2 passos:
+A aba "Séries" do canal SHALL mostrar as séries do canal como uma grade de cards. Cada card SHALL trazer o título, a data de atualização e uma barra com os 6 pontos de etapa vindos de `GET /api/projetos/:id/pipeline`, cada ponto com cor, ícone e texto acessível do estado. A aba SHALL ter uma busca por título, que ignora maiúsculas e acentos, e um estado vazio com o botão "Criar primeira série". O botão "Nova série" SHALL abrir o wizard em `/canais/:id/series/nova`, com o canal já definido e mostrado no topo. O wizard tem 2 passos:
 - **Ideia:** título, lore/premissa em área de texto e personagens-semente opcionais, só com o nome;
-- **Técnica:** seletor com os modelos Ollama instalados, resolução e o visual (cards), sem seletor de estilo.
+- **Técnica:** resolução e o visual (cards), sem seletor de estilo nem de modelo do Ollama.
 
 O wizard SHALL NOT pedir número de cenas nem duração por cena. Ao criar, o app SHALL:
 1. criar o projeto com o `canal_id` e as sementes;
@@ -35,7 +35,11 @@ As telas da série SHALL mostrar no topo o caminho "Canal › Série", com o can
 
 #### Scenario: Seletor de modelos e Ollama desligado (verificação na tela)
 - **WHEN** o usuário chega ao passo Técnica com o Ollama ligado e, depois, com ele desligado
-- **THEN** no primeiro caso escolhe o modelo num seletor com os modelos instalados; no segundo vê a mensagem com a sugestão e o botão "Tentar de novo", sem poder criar
+- **THEN** nos dois casos o passo não mostra seletor de modelo nem mensagem do Ollama, e a série pode ser criada
+
+#### Scenario: Passo Técnica sem modelo (teste automatizado)
+- **WHEN** o passo Técnica é montado
+- **THEN** não há seletor de modelo, a lista de modelos do Ollama não é pedida e "Criar" fica habilitado com os outros campos válidos
 
 #### Scenario: Caminho do canal na série (teste automatizado)
 - **WHEN** a aba Plano de uma série do canal "Gangoy Bíblia" é aberta
@@ -252,7 +256,7 @@ A cena com áudio SHALL mostrar o estado da checagem de pronúncia: "ok", "Pron�
 - **THEN** o novo áudio passa pela checagem e o aviso some se a semelhança atingir o limite
 
 ### Requirement: Vozes na tela Sistema
-A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir um projeto, pelo cartão do VoxCPM2.
+A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir um projeto, pelo cartão do VoxCPM2. O "Criar voz" SHALL NOT pedir modelo: a tradução da descrição usa o modelo de IA do sistema.
 
 #### Scenario: Botões no cartão
 - **WHEN** o VoxCPM2 está pronto na tela Sistema
@@ -266,12 +270,12 @@ A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir 
 
 #### Scenario: Criar voz fora de um projeto
 - **WHEN** o "Criar voz" é aberto sem projeto aberto
-- **THEN** mostra o campo "Modelo para traduzir" com os modelos instalados no Ollama, já com o primeiro
-- **AND** a prévia usa esse modelo para traduzir a descrição
+- **THEN** não mostra o campo "Modelo para traduzir"
+- **AND** a prévia é pedida sem `modelo` no corpo
 
 #### Scenario: Criar voz dentro de um projeto
 - **WHEN** o "Criar voz" é aberto com um projeto aberto
-- **THEN** usa o modelo do projeto e não mostra o campo
+- **THEN** não mostra o campo "Modelo para traduzir" e a prévia é pedida sem `modelo` no corpo
 
 ### Requirement: Aviso e restauração das vozes padrão
 Com o aviso de vozes padrão pendente, a configuração de voz SHALL mostrar "As 14 vozes padrão estão prontas para usar." com um botão de fechar, que marca o aviso como visto. Ao lado de "Criar voz", SHALL haver o botão "Restaurar vozes padrão", habilitado só quando falta alguma voz padrão.

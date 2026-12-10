@@ -54,7 +54,7 @@ As colunas SHALL dividir a largura disponível, com largura mínima de 220 px; s
 - **THEN** as 6 colunas aparecem lado a lado, ocupando a largura toda
 
 ### Requirement: Aba Configurações
-A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, o visual (cards), o modo de voz, a voz do narrador (`seletor_voz`) e a duração média do episódio. Em "Avançado", recolhido: o modelo do Ollama, o modo de vídeo ("Ken Burns" ou "Wan 2.2 14B") e, com o Wan 2.2 14B, a opção "Usar Ken Burns se faltar memória de vídeo". O documento e as páginas SHALL aparecer só para leitura. Uma ideia diferente SHALL pedir confirmação de que o plano e as cenas serão gerados de novo e, confirmada, gerar o enredo.
+A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, o visual (cards), o modo de voz, a voz do narrador (`seletor_voz`) e a duração média do episódio. Em "Avançado", recolhido: o modo de vídeo ("Ken Burns" ou "Wan 2.2 14B") e, com o Wan 2.2 14B, a opção "Usar Ken Burns se faltar memória de vídeo". A aba SHALL NOT ter campo de modelo do Ollama. O documento e as páginas SHALL aparecer só para leitura. Uma ideia diferente SHALL pedir confirmação de que o plano e as cenas serão gerados de novo e, confirmada, gerar o enredo.
 
 #### Scenario: Salvar o modo de vídeo (teste automatizado)
 - **WHEN** o usuário abre "Avançado", troca o modo de vídeo para "Wan 2.2 14B" e salva
@@ -66,7 +66,7 @@ A aba SHALL reunir, num formulário com "Salvar", à vista: o título, a ideia, 
 
 #### Scenario: Avançado recolhido (teste automatizado)
 - **WHEN** o usuário abre a aba
-- **THEN** vê os cards de visual e não vê os campos de modelo do Ollama e modo de vídeo até abrir "Avançado"
+- **THEN** vê os cards de visual e não vê o modo de vídeo até abrir "Avançado"; aberto o "Avançado", não há campo de modelo do Ollama
 
 ### Requirement: Aba Plano da história
 A aba SHALL ter o que hoje está no Roteiro sobre o plano:
