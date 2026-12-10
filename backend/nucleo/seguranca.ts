@@ -22,10 +22,12 @@ function tokens_iguais(recebido: string, esperado: string): boolean {
 const RE_QUADRO_REFERENCIA = /^\/api\/referencias\/[^/]+\/quadros\/[^/]+\/[^/]+$/
 // estudio-base · 4.1 · O logo do canal também é mostrado em <img>.
 const RE_LOGO_CANAL = /^\/api\/canais\/[^/]+\/logo$/
+// descobrir-canais · As thumbnails do ranking do radar também vão em <img>.
+const RE_THUMB_RADAR = /^\/api\/radar\/temas\/[^/]+\/thumbs\/[^/]+\/[^/]+$/
 
 function aceita_token_na_query(req: Request): boolean {
   if (req.method !== 'GET') return false
-  return req.path === '/api/eventos' || req.path.startsWith('/api/midia/') || RE_QUADRO_REFERENCIA.test(req.path) || RE_LOGO_CANAL.test(req.path)
+  return req.path === '/api/eventos' || req.path.startsWith('/api/midia/') || RE_QUADRO_REFERENCIA.test(req.path) || RE_LOGO_CANAL.test(req.path) || RE_THUMB_RADAR.test(req.path)
 }
 
 function extrair_token(req: Request): string | null {

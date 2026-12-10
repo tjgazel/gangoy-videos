@@ -83,6 +83,21 @@ describe('GET/PUT/DELETE /api/provedores', () => {
     expect(campo(lista, 'youtube', 'client_secret').valor).toBeUndefined()
   })
 
+  it('API key salva aparece mascarada e o cartão diz, em separado, o estado da chave e do OAuth', async () => {
+    const base = await subir()
+    const chave = 'AIzaTeste_1234567890wxyz'
+    expect((await listar(base)).lista[0].credenciais).toEqual({ api_key: false, oauth: false })
+    const res = await put(base, 'youtube', { api_key: chave })
+    expect(res.status).toBe(200)
+    const corpo = await res.text()
+    expect(corpo).not.toContain(chave)
+    expect((JSON.parse(corpo) as ProvedorListadoApi).credenciais).toEqual({ api_key: true, oauth: false })
+    const { lista } = await listar(base)
+    expect(campo(lista, 'youtube', 'api_key')).toMatchObject({ configurado: true, origem: 'banco', final: 'wxyz' })
+    await put(base, 'youtube', { client_id: 'id-1', client_secret: SEGREDO })
+    expect((await listar(base)).lista[0].credenciais).toEqual({ api_key: true, oauth: true })
+  })
+
   it('PUT com segredo em branco e Client ID novo mantém o segredo e muda o Client ID', async () => {
     const base = await subir()
     await put(base, 'youtube', { client_id: 'id-1', client_secret: SEGREDO })

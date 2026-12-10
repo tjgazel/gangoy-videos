@@ -100,3 +100,10 @@ export interface RespostaReferencia {
 export interface RespostaListaReferencias {
   referencias: Referencia[]
 }
+
+// `POST /api/referencias`: com `estudar`, o estudo dos vídeos pré-selecionados é enfileirado quando a
+// listagem do canal termina; link já cadastrado estuda só o que ainda não tem ficha (sem trocar a seleção).
+export interface PedidoReferencia {
+  url: string
+  estudar?: boolean
+}

@@ -5,7 +5,9 @@ import { EventEmitter } from 'node:events'
 import path from 'node:path'
 import {
   argumentos_base,
+  canais_distintos,
   criar_youtube_download,
+  interpretar_busca,
   interpretar_listagem,
   MSG_URL_INVALIDA,
   normalizar_url_youtube,
@@ -146,6 +148,19 @@ describe('listar_canal', () => {
     expect(itens[60].views).toBeNull()
   })
 
+  it('completa só até o limite pedido (o radar usa 10)', async () => {
+    const entries = Array.from({ length: 70 }, (_, i) => ({ id: `v${String(i).padStart(10, '0')}`, title: `V${i}`, duration: 100 }))
+    const { spawn, chamadas } = spawn_falso((args) => {
+      const url = args[args.length - 1]
+      if (url.endsWith('/videos')) return { stdout: JSON.stringify({ entries }) }
+      return { stdout: JSON.stringify({ id: url.slice(-11), title: 'x', duration: 100, view_count: 1, upload_date: '20260101' }) }
+    })
+    const itens = await criar_youtube_download({ caminhos: C, ffmpeg: FFMPEG, spawn }).listar_canal('https://www.youtube.com/@CanalX', undefined, 10)
+    expect(chamadas).toHaveLength(11)
+    expect(itens[9].views).toBe(1)
+    expect(itens[10].views).toBeNull()
+  })
+
   it('falha da listagem vira ErroOperacional traduzido', async () => {
     const { spawn } = spawn_falso(() => ({ codigo: 1, stderr: "WARNING: x\nERROR: [youtube] abc: Sign in to confirm you're not a bot\n" }))
     const yt = criar_youtube_download({ caminhos: C, ffmpeg: FFMPEG, spawn })
@@ -210,5 +225,58 @@ describe('traduzir_erro_ytdlp', () => {
   it('outro erro leva a última linha útil', () => {
     expect(traduzir_erro_ytdlp('WARNING: algo\nERROR: Unable to extract uploader id\n\n')).toBe('O download falhou. Unable to extract uploader id')
     expect(traduzir_erro_ytdlp('')).toBe('O download falhou.')
+  })
+})
+
+// descobrir-canais · 2.5 · Busca por termo (`ytsearch`), sem API.
+const BUSCA = {
+  _type: 'playlist',
+  entries: [
+    { _type: 'url', id: 'aaaaaaaaaaa', title: 'Vídeo A', duration: 612, view_count: 15000, channel: 'Canal A', channel_id: 'UCaaaaaaaaaaaaaaaaaaaaaa', channel_url: 'https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa', channel_follower_count: 4200 },
+    { _type: 'url', id: 'bbbbbbbbbbb', title: 'Outro do A', duration: 480, view_count: 900, channel: 'Canal A', channel_id: 'UCaaaaaaaaaaaaaaaaaaaaaa', channel_url: 'https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa' },
+    { _type: 'url', id: 'ccccccccccc', title: 'Vídeo C', duration: 300, view_count: 70, uploader: 'Canal C', channel_id: 'UCcccccccccccccccccccccc' },
+    { _type: 'url', id: 'ddddddddddd', title: 'Short', duration: 45, view_count: 999999, channel: 'Canal D', channel_id: 'UCdddddddddddddddddddddd', url: 'https://www.youtube.com/shorts/ddddddddddd' },
+    { _type: 'url', id: 'eeeeeeeeeee', title: 'Live', duration: null, view_count: 10, channel: 'Canal E', channel_id: 'UCeeeeeeeeeeeeeeeeeeeeee', live_status: 'is_live' },
+    { _type: 'url', id: 'fffffffffff', title: 'Sem canal', duration: 400, view_count: 5 },
+  ],
+}
+
+describe('interpretar_busca e canais_distintos', () => {
+  it('mantém só vídeos longos de canal conhecido, sem shorts nem lives', () => {
+    const videos = interpretar_busca(BUSCA)
+    expect(videos.map((v) => v.id)).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'])
+    expect(videos[0]).toMatchObject({ titulo: 'Vídeo A', views: 15000, canal_yt_id: 'UCaaaaaaaaaaaaaaaaaaaaaa', canal_nome: 'Canal A', inscritos: 4200 })
+    expect(videos[2]).toMatchObject({ canal_nome: 'Canal C', canal_url: 'https://www.youtube.com/channel/UCcccccccccccccccccccccc', inscritos: null })
+  })
+
+  it('agrupa por canal, na ordem em que aparecem, guardando os inscritos que houver', () => {
+    expect(canais_distintos(interpretar_busca(BUSCA))).toEqual([
+      { canal_yt_id: 'UCaaaaaaaaaaaaaaaaaaaaaa', nome: 'Canal A', url: 'https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa', inscritos: 4200 },
+      { canal_yt_id: 'UCcccccccccccccccccccccc', nome: 'Canal C', url: 'https://www.youtube.com/channel/UCcccccccccccccccccccccc', inscritos: null },
+    ])
+  })
+
+  it('JSON sem entries vira lista vazia', () => {
+    expect(interpretar_busca({})).toEqual([])
+    expect(canais_distintos([])).toEqual([])
+  })
+})
+
+describe('buscar_videos', () => {
+  it('roda ytsearch<n>:termo com --flat-playlist e interpreta o resultado', async () => {
+    const { spawn, chamadas } = spawn_falso(() => ({ stdout: JSON.stringify(BUSCA) }))
+    const yt = criar_youtube_download({ caminhos: C, ffmpeg: FFMPEG, spawn })
+    const videos = await yt.buscar_videos('história sombria', 30)
+    expect(chamadas).toHaveLength(1)
+    expect(chamadas[0].args.slice(1)).toEqual([...argumentos_base(C, FFMPEG), '--flat-playlist', '-J', 'ytsearch30:história sombria'])
+    expect(videos.map((v) => v.id)).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'])
+  })
+
+  it('falha do yt-dlp vira ErroOperacional em pt-BR', async () => {
+    const { spawn } = spawn_falso(() => ({ codigo: 1, stderr: 'ERROR: Sign in to confirm you are not a bot' }))
+    const yt = criar_youtube_download({ caminhos: C, ffmpeg: FFMPEG, spawn })
+    const erro = await yt.buscar_videos('x', 30).catch((e: unknown) => e)
+    expect(erro).toBeInstanceOf(ErroOperacional)
+    expect((erro as ErroOperacional).mensagem).toBe(MSG_RECUSA)
   })
 })

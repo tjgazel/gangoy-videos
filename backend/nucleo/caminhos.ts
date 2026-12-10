@@ -20,3 +20,8 @@ export function pasta_projeto(workspace: string, alias: string): string {
 export function pasta_cena(workspace: string, alias: string, ordem: number): string {
   return path.join(pasta_projeto(workspace, alias), `cena_${ordem}`)
 }
+
+// descobrir-canais · 1.3 · Única fonte de `radar/<tema_id>` (thumbnails e arquivos do tema do radar).
+export function pasta_radar_tema(workspace: string, tema_id: string): string {
+  return path.join(workspace, 'radar', tema_id)
+}

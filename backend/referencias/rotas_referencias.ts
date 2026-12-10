@@ -2,6 +2,7 @@
 // "Seleção dos vídeos do canal", "Estudo de um vídeo", "Ferramenta de download" e "Tela Referências").
 // Contrato em `compartilhado/contratos/referencias.ts`. Design D2 (listagem), D8 (dados e quadros) e
 // D10 (arquivo local: corpo cru de até 4 GB, transmitido em stream para `tmp/`, sem buffer na memória).
+// O cadastro por link e o enfileiramento do estudo ficam em `cadastro_referencia.ts`.
 import { createWriteStream, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -10,34 +11,24 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Express, Request, Response } from 'express'
 import { ErroOperacional } from '../nucleo/erros'
 import type { FuncaoSondar } from '../nucleo/executar_ffmpeg'
-import type { ExecutorJobs } from '../fila/executor_jobs'
-import { listar_jobs } from '../fila/fila_jobs'
-import type { SondaDownload } from '../ferramentas/instalar_download'
+import type { CadastroReferencia } from './cadastro_referencia'
 import { criar_referencias, type Referencias } from './referencias'
-import { MSG_URL_INVALIDA, normalizar_url_youtube, type YoutubeDownload } from './youtube_download'
-import type { RespostaListaReferencias, RespostaReferencia } from '../../compartilhado/contratos/referencias'
+import type { PedidoReferencia, RespostaListaReferencias, RespostaReferencia } from '../../compartilhado/contratos/referencias'
 
-export const MSG_FERRAMENTA_DOWNLOAD = 'Instale a ferramenta de download de vídeos em Sistema.'
 export const LIMITE_ARQUIVO = 4 * 1024 ** 3 // 4 GB
 export const EXTENSOES_VIDEO = ['.mp4', '.mkv', '.webm', '.mov']
-const NOME_JOB_ESTUDAR = 'estudar_video'
 const RE_QUADRO = /^quadro_\d{3}\.jpg$/
 
 export interface ContextoRotasReferencias {
   banco: DatabaseSync
   resolver_workspace: () => string
-  executor: Pick<ExecutorJobs, 'enfileirar'>
-  sondar_download: () => Promise<SondaDownload>
-  youtube: () => Pick<YoutubeDownload, 'listar_canal' | 'obter_video'>
+  cadastro: Pick<CadastroReferencia, 'cadastrar' | 'estudar'>
   // Duração do arquivo local (ffprobe); sem ela (ou se falhar), 0.
   sondar_duracao?: FuncaoSondar | null
   limite_arquivo?: number // padrão: 4 GB
 }
 
-const erro_ferramenta = () => new ErroOperacional(MSG_FERRAMENTA_DOWNLOAD, 'Abra Sistema e instale o download de vídeos.', 409)
 const nao_encontrada = () => new ErroOperacional('Referência não encontrada.', 'Atualize a lista de referências.', 404)
-const msg_erro = (e: unknown, padrao: string): string =>
-  e instanceof ErroOperacional ? e.mensagem : e instanceof Error && e.message ? e.message : padrao
 
 // Segmento de caminho seguro: sem barras, sem `..`, sem caracteres de controle.
 const segmento_seguro = (s: string): boolean =>
@@ -46,32 +37,7 @@ const segmento_seguro = (s: string): boolean =>
 export function registrar_rotas_referencias(app: Express, ctx: ContextoRotasReferencias): void {
   const refs = (): Referencias => criar_referencias({ banco: ctx.banco })
   const pasta_ref = (id: string): string => path.join(ctx.resolver_workspace(), 'referencias', id)
-  const download_pronto = async (): Promise<boolean> => {
-    try { return (await ctx.sondar_download()).estado === 'pronto' } catch { return false }
-  }
   const exigir = (id: string) => refs().obter(id) ?? (() => { throw nao_encontrada() })()
-
-  // Listagem em segundo plano (a resposta 201 já saiu): erro vira estado `erro` com a mensagem.
-  function listar_em_segundo_plano(id: string, tipo: 'canal' | 'video', url: string): void {
-    void (async () => {
-      const r = refs()
-      try {
-        const yt = ctx.youtube()
-        if (tipo === 'canal') {
-          const achado = { nome: '' }
-          const itens = await yt.listar_canal(url, (n) => { achado.nome = n })
-          if (achado.nome) r.definir_nome(id, achado.nome)
-          r.gravar_videos(id, itens)
-        } else {
-          const item = await yt.obter_video(url)
-          r.definir_nome(id, item.titulo)
-          r.gravar_videos(id, [item])
-        }
-      } catch (e: unknown) {
-        try { r.definir_estado(id, 'erro', msg_erro(e, 'Não foi possível listar os vídeos.')) } catch { /* referência apagada */ }
-      }
-    })()
-  }
 
   app.get('/api/referencias', (_req, res) => {
     const corpo: RespostaListaReferencias = { referencias: refs().listar() }
@@ -84,21 +50,10 @@ export function registrar_rotas_referencias(app: Express, ctx: ContextoRotasRefe
   })
 
   app.post('/api/referencias', async (req, res) => {
-    const url = typeof req.body?.url === 'string' ? req.body.url : ''
-    const n = normalizar_url_youtube(url)
-    if (!n) throw new ErroOperacional(MSG_URL_INVALIDA, 'Cole o link de um canal (/@nome) ou de um vídeo.', 400)
-    const r = refs()
-    const existente = r.obter_por_url(n.url)
-    if (existente) {
-      const corpo: RespostaReferencia = { referencia: existente }
-      res.status(200).json(corpo)
-      return
-    }
-    if (!(await download_pronto())) throw erro_ferramenta()
-    const ref = r.criar({ tipo: n.tipo, url: n.url, nome: n.url })
-    const corpo: RespostaReferencia = { referencia: ref }
-    res.status(201).json(corpo)
-    listar_em_segundo_plano(ref.id, n.tipo, n.url)
+    const pedido = (req.body ?? {}) as Partial<PedidoReferencia>
+    const { referencia, criada } = await ctx.cadastro.cadastrar(typeof pedido.url === 'string' ? pedido.url : '', pedido.estudar === true)
+    const corpo: RespostaReferencia = { referencia }
+    res.status(criada ? 201 : 200).json(corpo)
   })
 
   // Arquivo local: corpo cru transmitido em stream para `<ws>/referencias/<id>/tmp/<video>/<nome>`.
@@ -158,34 +113,7 @@ export function registrar_rotas_referencias(app: Express, ctx: ContextoRotasRefe
   })
 
   app.post('/api/referencias/:id/estudar', async (req, res) => {
-    const ref = exigir(req.params.id)
-    if (ref.estado === 'listando') {
-      throw new ErroOperacional('A lista de vídeos ainda está carregando.', 'Espere a listagem terminar e estude de novo.', 409)
-    }
-    if (ref.tipo !== 'arquivo' && !(await download_pronto())) throw erro_ferramenta()
-    const ativos = new Set(
-      listar_jobs(ctx.banco)
-        .filter((j) => j.nome === NOME_JOB_ESTUDAR && (j.status === 'pendente' || j.status === 'executando'))
-        .map((j) => j.referencia),
-    )
-    let jobs = 0
-    for (const v of ref.videos) {
-      if (!v.selecionado || v.ficha) continue
-      const referencia = `video:${ref.id}:${v.video_id}`
-      if (ativos.has(referencia)) continue
-      ctx.executor.enfileirar({
-        nome: NOME_JOB_ESTUDAR,
-        prioridade: 'batch',
-        projeto_id: null,
-        referencia,
-        parametros: ref.tipo === 'arquivo'
-          ? { referencia_id: ref.id, video_id: v.video_id, arquivo_local: v.titulo }
-          : { referencia_id: ref.id, video_id: v.video_id },
-      })
-      jobs++
-    }
-    if (jobs > 0) refs().definir_estado(ref.id, 'estudando')
-    res.json({ jobs })
+    res.json({ jobs: await ctx.cadastro.estudar(exigir(req.params.id)) })
   })
 
   app.delete('/api/referencias/:id', (req, res) => {

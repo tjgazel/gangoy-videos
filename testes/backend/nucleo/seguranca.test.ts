@@ -37,6 +37,12 @@ beforeEach(async () => {
   app.get('/api/referencias/:id', (_req, res) => {
     res.json({})
   })
+  app.get('/api/radar/temas/:id/thumbs/:canal/:arquivo', (_req, res) => {
+    res.send('thumb')
+  })
+  app.get('/api/radar/temas/:id', (_req, res) => {
+    res.send('tema')
+  })
   app.get('/api/canais/:id/logo', (_req, res) => {
     res.send('logo')
   })
@@ -102,6 +108,17 @@ describe('token na query só para eventos e mídia', () => {
     const r = await fetch(`${base}/api/referencias/r1/quadros/abc/quadro_001.jpg?t=${TOKEN}`)
     expect(r.status).toBe(200)
     expect(await r.text()).toBe('quadro')
+  })
+
+  it('thumbnail_do_radar_com_t_servida', async () => {
+    const r = await fetch(`${base}/api/radar/temas/t1/thumbs/UC1/v1.jpg?t=${TOKEN}`)
+    expect(r.status).toBe(200)
+    expect(await r.text()).toBe('thumb')
+  })
+
+  it('detalhe_do_tema_com_t_recusado', async () => {
+    const r = await fetch(`${base}/api/radar/temas/t1?t=${TOKEN}`)
+    expect(r.status).toBe(401)
   })
 
   it('logo_do_canal_com_t_servido', async () => {

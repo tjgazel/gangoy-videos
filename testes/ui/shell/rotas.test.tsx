@@ -26,6 +26,7 @@ vi.mock('@/telas/canais', () => ({ default: () => <p data-testid="stub-canais" /
 vi.mock('@/telas/novo_projeto', () => ({ default: () => <p data-testid="stub-novo_projeto" /> }))
 vi.mock('@/telas/canal/layout_canal', () => ({ default: () => <p data-testid="stub-layout_canal" /> }))
 vi.mock('@/telas/referencias', () => ({ default: () => <p data-testid="stub-referencias" /> }))
+vi.mock('@/telas/descobrir/radar', () => ({ default: () => <p data-testid="stub-radar" /> }))
 vi.mock('@/telas/jobs', () => ({ default: () => <p data-testid="stub-jobs" /> }))
 vi.mock('@/telas/modelos', () => ({ default: () => <p data-testid="stub-modelos" /> }))
 vi.mock('@/telas/sistema', () => ({ default: () => <p data-testid="stub-sistema" /> }))
@@ -66,7 +67,8 @@ describe('rotas do estúdio', () => {
   it.each([
     ['/', '/inicio'],
     ['/jobs', '/fila'],
-    ['/referencias', '/descobrir'],
+    ['/referencias', '/descobrir/biblioteca'],
+    ['/descobrir', '/descobrir/radar'],
     ['/projetos', '/canais'],
     ['/projetos/novo', '/canais'],
     ['/canais/x', '/canais/x/visao-geral'],
@@ -108,7 +110,8 @@ describe('rotas do estúdio', () => {
       ['/canais', 'stub-canais', 'Canais'],
       ['/canais/x/series', 'stub-layout_canal', 'Canais'],
       ['/fila', 'stub-jobs', 'Fila e GPU'],
-      ['/descobrir', 'stub-referencias', 'Descobrir'],
+      ['/descobrir/radar', 'stub-radar', 'Descobrir'],
+      ['/descobrir/biblioteca', 'stub-referencias', 'Descobrir'],
       ['/modelos', 'stub-modelos', 'Modelos'],
     ]
     for (const [caminho, stub, migalha] of casos) {

@@ -97,10 +97,14 @@ import { criar_executar_ffmpeg } from './executar_ffmpeg'
 import { gpu_voz_efetiva } from '../fila/agendador_gpu'
 import { registrar_rotas_vozes_locais } from '../voz/rotas_vozes_locais'
 import { registrar_rotas_referencias, type ContextoRotasReferencias } from '../referencias/rotas_referencias'
+import { registrar_rotas_radar } from '../radar/rotas_radar'
+import { agendar_retencao_radar } from '../radar/retencao'
+import { registrar_rotas_candidatos } from '../radar/rotas_candidatos'
+import { criar_cadastro_referencia, type ContextoCadastroReferencia } from '../referencias/cadastro_referencia'
 import { registrar_rotas_canais } from '../canais/rotas_canais'
 import { registrar_rotas_linha_do_tempo } from '../linha_do_tempo/rotas_linha_do_tempo'
 import { caminhos_download, sondar_download } from '../ferramentas/instalar_download'
-import { criar_youtube_download } from '../referencias/youtube_download'
+import { criar_youtube_download, type YoutubeDownload } from '../referencias/youtube_download'
 import { criar_router_projetos } from '../projetos/rotas_projetos'
 import { faixa_duracao } from '../modelos/visuais'
 import { estado_render_cenas, estado_render_final } from '../projetos/servico_estado_projeto'
@@ -144,7 +148,7 @@ export interface DepsServidor {
   // passa a sonda real em cache. Sem `motor`, o real (só sobe o Python na primeira síntese).
   // estudar-referencias · 3.3 · Sonda da ferramenta de download, yt-dlp, ffprobe e limite do arquivo
   // local injetáveis (testes). Sem eles, os reais: a sonda usa `probes.download` (ausente = não instalado).
-  deps_referencias?: Partial<Pick<ContextoRotasReferencias, 'sondar_download' | 'youtube' | 'sondar_duracao' | 'limite_arquivo'>>
+  deps_referencias?: Partial<Pick<ContextoCadastroReferencia, 'sondar_download' | 'youtube'> & Pick<ContextoRotasReferencias, 'sondar_duracao' | 'limite_arquivo'>>
   deps_voz_local?: {
     motor?: Pick<MotorVoxcpm, 'sintetizar' | 'encerrar'>
     pronto?: () => boolean | Promise<boolean>
@@ -170,6 +174,10 @@ export interface DepsServidor {
   // configuracao-provedores · 1.4 · Ambiente lido pelo repositório de provedores a cada uso.
   // Padrão: `process.env`.
   env_provedores?: Record<string, string | undefined>
+  // descobrir-canais · 2.4 · YouTube Data API: `fetch` e relógio da cota injetáveis (testes nunca saem para a rede).
+  deps_youtube_api?: { fetch?: typeof fetch; agora?: () => number }
+  // descobrir-canais · 4.6 · yt-dlp da busca sem API (testes injetam um falso; padrão: o mesmo das referências).
+  deps_radar?: { youtube?: () => Pick<YoutubeDownload, 'buscar_videos' | 'listar_canal'> }
   probes?: ProbesFerramentas
   deps_instalar?: DepsInstalarFerramentas
   // imagem-real-por-cena · D1/D2 · Raiz, catálogo e download injetáveis (testes).
@@ -255,7 +263,7 @@ export function criar_servidor(
   // vozes-gratis · 2.5 · VoxCPM2: o repositório segue o workspace atual (ele muda pelo PUT
   // /api/workspace), o motor só sobe na primeira síntese e o provedor entra no `servico_tts`.
   const voz_local = deps.deps_voz_local ?? {}
-  const workspace_vozes = (): string => obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+  const resolver_workspace = (): string => obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
   // ffmpeg do app resolvido a cada uso (pode ser instalado com o app aberto).
   const ffmpeg_vozes: ExecutarFfmpeg = voz_local.ffmpeg ?? (async (args, opcoes) => {
     const binario = (deps.probes ?? probes_reais()).ffmpeg_binario()
@@ -263,7 +271,7 @@ export function criar_servidor(
     await criar_executar_ffmpeg(binario)(args, opcoes)
   })
   const vozes_locais = () => criar_vozes_locais({
-    banco, workspace: workspace_vozes(), ffprobe: voz_local.ffprobe ?? deps.sondar ?? sondar_padrao, ffmpeg: ffmpeg_vozes,
+    banco, workspace: resolver_workspace(), ffprobe: voz_local.ffprobe ?? deps.sondar ?? sondar_padrao, ffmpeg: ffmpeg_vozes,
   })
   const motor_voxcpm = voz_local.motor ?? (() => {
     const c = caminhos_voz_local()
@@ -311,12 +319,19 @@ export function criar_servidor(
   const barramento = deps.barramento ?? criar_barramento()
   vincular_barramento(banco, barramento)
   const relogio = deps.relogio ?? relogio_real
+  // estudar-referencias · 3.3 · yt-dlp montado a cada uso (o ffmpeg pode ser instalado com o app aberto); as
+  // referências e os jobs do radar usam o mesmo, e os testes o trocam por `deps_referencias.youtube` e `deps_radar.youtube`.
+  const montar_youtube = (): YoutubeDownload => {
+    const binario = (deps.probes ?? probes_reais()).ffmpeg_binario()
+    if (!binario) throw new ErroOperacional('O ffmpeg não está instalado.', 'Instale o ffmpeg no painel Sistema e tente de novo.', 409)
+    return criar_youtube_download({ caminhos: caminhos_download(), ffmpeg: binario })
+  }
   // executor-jobs · D-6 · As GPUs são lidas da fonte a cada enfileirar (a detecção é sob demanda).
   const executor = criar_executor({
     banco,
     relogio,
     // executor-jobs · D-5 · Manipuladores reais + os injetados (os injetados prevalecem).
-    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus() }), ...deps.manipuladores },
+    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(), deps_radar: { resolver_workspace, provedores: repo_provedores, youtube: deps.deps_radar?.youtube ?? montar_youtube, fetch: deps.deps_youtube_api?.fetch } }), ...deps.manipuladores },
     gpus: () => fonte_recursos.listar_gpus(),
     // kits-e-motores · 3.5 (D7) · Lista efetiva de placas: um worker por placa pega o grupo do ComfyUI.
     placas_comfyui: () => placas_comfyui(config, banco, fonte_recursos),
@@ -630,9 +645,6 @@ export function criar_servidor(
   // telas-projeto (tela Render). O workspace é o escolhido pelo usuário
   // (F0 C-2, config do banco) ou o padrão em dev.
 
-  const resolver_workspace = (): string =>
-    obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
-
   registrar_rotas_workspace(app, { banco, resolver_workspace, dir_dados: deps.dir_dados, reiniciar })
   registrar_rotas_render(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
 
@@ -663,7 +675,12 @@ export function criar_servidor(
     })
   })
 
-  registrar_rotas_provedores(app, { repo: repo_provedores })
+  registrar_rotas_provedores(app, {
+    repo: repo_provedores,
+    banco,
+    fetch_youtube: deps.deps_youtube_api?.fetch,
+    agora: deps.deps_youtube_api?.agora,
+  })
   // vozes-gratis · 2.5/4.4 · Prévias na mesma GPU dos jobs de voz: a escolhida na tela Sistema ou a
   // automática (GPU ≠ "0" de maior VRAM livre); sem GPU, a "0".
   const gpu_voz = (): string => gpu_voz_efetiva(fonte_recursos.listar_gpus(), obter_config(banco, 'gpu_voz')) ?? '0'
@@ -672,23 +689,27 @@ export function criar_servidor(
   registrar_rotas_personagens(app, { banco })
   registrar_rotas_canais(app, { banco, resolver_workspace })
   registrar_rotas_linha_do_tempo(app, { banco, resolver_workspace, sondar: deps.sondar })
+  const sondar_ferramenta_download = async () => {
+    const p = deps.probes ?? probes_reais()
+    if (!p.download) return { estado: 'nao_instalado' as const, motivo: 'Sonda do download não configurada.' }
+    return sondar_download(p.download, p.caminhos_download ?? caminhos_download())
+  }
+  const cadastro_referencia = criar_cadastro_referencia({
+    banco,
+    executor,
+    sondar_download: deps.deps_referencias?.sondar_download ?? sondar_ferramenta_download,
+    youtube: deps.deps_referencias?.youtube ?? montar_youtube,
+  })
   registrar_rotas_referencias(app, {
     banco,
     resolver_workspace,
-    executor,
-    sondar_download: async () => {
-      const p = deps.probes ?? probes_reais()
-      if (!p.download) return { estado: 'nao_instalado', motivo: 'Sonda do download não configurada.' }
-      return sondar_download(p.download, p.caminhos_download ?? caminhos_download())
-    },
-    youtube: () => {
-      const binario = (deps.probes ?? probes_reais()).ffmpeg_binario()
-      if (!binario) throw new ErroOperacional('O ffmpeg não está instalado.', 'Instale o ffmpeg no painel Sistema e tente de novo.', 409)
-      return criar_youtube_download({ caminhos: caminhos_download(), ffmpeg: binario })
-    },
-    sondar_duracao: deps.sondar ?? null,
-    ...deps.deps_referencias,
+    cadastro: cadastro_referencia,
+    sondar_duracao: deps.deps_referencias?.sondar_duracao ?? deps.sondar ?? null,
+    limite_arquivo: deps.deps_referencias?.limite_arquivo,
   })
+  // descobrir-canais · 5.1 · Temas e busca do radar; o cadastro e a ferramenta de download são os das referências.
+  registrar_rotas_radar(app, { banco, resolver_workspace, executor, provedores: repo_provedores, cadastro: cadastro_referencia, agora: deps.deps_youtube_api?.agora })
+  registrar_rotas_candidatos(app, { banco, resolver_workspace, executor, cadastro: cadastro_referencia })
 
   // estudio-shell-ui · Router de projetos (pipeline), antes do 404 genérico.
   app.use('/api/projetos', criar_router_projetos({ banco, resolver_workspace }))
@@ -702,6 +723,7 @@ export function criar_servidor(
   app.use(tratar_erro)
 
   let timer_limpeza: ReturnType<typeof setInterval> | null = null
+  let parar_retencao_radar: (() => void) | null = null
   const instancia: InstanciaServidor = {
     porta: 0,
     servidor: null,
@@ -717,6 +739,9 @@ export function criar_servidor(
         if (timer_limpeza) clearInterval(timer_limpeza)
         timer_limpeza = setInterval(() => { limpar_jobs_antigos(banco, relogio.agora()) }, 24 * 60 * 60 * 1000)
         timer_limpeza.unref?.()
+        // descobrir-canais · 8.1 · Retenção de 30 dias dos dados de terceiros do radar: no boot e a cada 24 h.
+        parar_retencao_radar?.()
+        parar_retencao_radar = agendar_retencao_radar(banco, resolver_workspace, relogio.agora)
         const s = app.listen(porta, '127.0.0.1', () => {
           const endereco = s.address()
           // O express pode rodar este callback com address() null quando o bind
@@ -746,6 +771,8 @@ export function criar_servidor(
     parar: async () => {
       if (timer_limpeza) clearInterval(timer_limpeza)
       timer_limpeza = null
+      parar_retencao_radar?.()
+      parar_retencao_radar = null
       await executor.parar()
       // endurecer-app · D10 · Encerra o ComfyUI que esta API lançou (registro vazio = não toca em nada).
       await encerrar_comfyui()

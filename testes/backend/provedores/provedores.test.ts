@@ -52,7 +52,31 @@ describe('registro', () => {
     expect(youtube.campos.map((c) => [c.id, c.tipo])).toEqual([
       ['client_id', 'texto'],
       ['client_secret', 'segredo'],
+      ['api_key', 'segredo'],
     ])
+  })
+})
+
+describe('API key do YouTube', () => {
+  const CHAVE = 'AIzaTeste_1234567890wxyz'
+
+  it('salva cifrada, mascarada na listagem e sem o texto puro no banco', async () => {
+    const repo = criar_repo_provedores({ banco, cifra: cifra_falsa(), env: {} })
+    await repo.salvar('youtube', { api_key: CHAVE })
+    const campo = (await repo.listar())[0].campos.find((c) => c.id === 'api_key')!
+    expect(campo).toMatchObject({ configurado: true, origem: 'banco', final: 'wxyz' })
+    expect(JSON.stringify(campo)).not.toContain(CHAVE)
+    const linha = linhas().find((l) => l.campo === 'api_key')!
+    expect(linha.secreto).toBe(1)
+    expect(linha.valor).not.toContain(CHAVE)
+    expect(await repo.valor('youtube', 'api_key')).toEqual({ valor: CHAVE, origem: 'banco' })
+  })
+
+  it('sem chave salva, usa YOUTUBE_API_KEY com a origem ambiente', async () => {
+    const repo = criar_repo_provedores({ banco, cifra: cifra_falsa(), env: { YOUTUBE_API_KEY: CHAVE } })
+    expect(await repo.valor('youtube', 'api_key')).toEqual({ valor: CHAVE, origem: 'ambiente' })
+    const campo = (await repo.listar())[0].campos.find((c) => c.id === 'api_key')!
+    expect(campo).toMatchObject({ configurado: true, origem: 'ambiente', final: 'wxyz' })
   })
 })
 

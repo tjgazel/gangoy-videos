@@ -30,8 +30,16 @@ import { probes_reais } from '../ferramentas/ferramentas'
 import { criar_manipulador_estudar_video, deps_estudar_video_padrao, type DepsEstudarVideo } from '../referencias/job_estudar_video'
 import { criar_referencias } from '../referencias/referencias'
 import { criar_ao_concluir_estudo, criar_manipulador_resumir_canal, deps_resumir_canal_padrao } from '../referencias/job_resumir_canal'
+import type { YoutubeDownload } from '../referencias/youtube_download'
+import type { RepoProvedores } from '../provedores/provedores'
+import { encadear_descobrir_canais, encadear_triar_canal } from '../radar/encadeamento'
+import { criar_manipulador_avaliar_nicho, deps_avaliar_nicho_padrao } from '../radar/job_avaliar_nicho'
+import { criar_manipulador_descobrir_canais, deps_descobrir_canais_padrao } from '../radar/job_descobrir_canais'
+import { criar_manipulador_gerar_termos, deps_gerar_termos_padrao } from '../radar/job_gerar_termos'
+import { criar_manipulador_triar_canal, deps_triar_canal_padrao } from '../radar/job_triar_canal'
+import { criar_radar } from '../radar/radar'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -54,6 +62,15 @@ export interface DepsManipuladores {
   listar_gpus?: () => Gpu[]
   // estudar-referencias · 3.1 · Dependências do `estudar_video` (testes trocam download, ffmpeg e Ollama).
   deps_estudar_video?: Partial<DepsEstudarVideo>
+  // descobrir-canais · 4.6 · Workspace, chave do YouTube e yt-dlp dos jobs do radar. Sem isto (testes de outros
+  // jobs), os jobs do radar não são registrados.
+  deps_radar?: {
+    resolver_workspace: () => string
+    provedores: Pick<RepoProvedores, 'valor'>
+    youtube: () => Pick<YoutubeDownload, 'buscar_videos' | 'listar_canal'>
+    // Testes simulam a YouTube Data API por aqui (nunca saem para a rede).
+    fetch?: typeof fetch
+  }
 }
 
 export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<NomeJob, ManipuladorJob>> {
@@ -104,6 +121,32 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       ...deps.deps_estudar_video,
     }),
     resumir_canal: criar_manipulador_resumir_canal(deps_resumir_canal_padrao({ banco: deps.banco, url_ollama: deps.url_ollama, chat })),
+    ...(deps.deps_radar ? manipuladores_radar(deps, deps.deps_radar, chat) : {}),
+  }
+}
+
+// descobrir-canais · 4.6 · D8 · Jobs do radar. Com o executor disponível, o fim da busca enfileira a triagem
+// e o último `triar_canal` da busca enfileira o parecer (sem executor, como nos testes, não há encadeamento).
+function manipuladores_radar(
+  deps: DepsManipuladores,
+  radar_deps: NonNullable<DepsManipuladores['deps_radar']>,
+  chat: FuncaoChatOllama,
+): Partial<Record<NomeJob, ManipuladorJob>> {
+  const { banco, url_ollama } = deps
+  const { resolver_workspace } = radar_deps
+  const { obter_executor } = deps
+  const encadeamento = obter_executor
+    ? { banco, radar: criar_radar({ banco, resolver_workspace }), obter_executor, agora: () => deps.relogio.agora() }
+    : null
+  const descobrir = criar_manipulador_descobrir_canais(
+    deps_descobrir_canais_padrao({ banco, resolver_workspace, provedores: radar_deps.provedores, youtube: radar_deps.youtube, fetch: radar_deps.fetch, agora: () => deps.relogio.agora() }),
+  )
+  const triar = criar_manipulador_triar_canal(deps_triar_canal_padrao({ banco, resolver_workspace, url_ollama, chat }))
+  return {
+    gerar_termos: criar_manipulador_gerar_termos(deps_gerar_termos_padrao({ banco, resolver_workspace, url_ollama, chat })),
+    descobrir_canais: encadeamento ? encadear_descobrir_canais(descobrir, encadeamento) : descobrir,
+    triar_canal: encadeamento ? encadear_triar_canal(triar, encadeamento) : triar,
+    avaliar_nicho: criar_manipulador_avaliar_nicho(deps_avaliar_nicho_padrao({ banco, resolver_workspace, url_ollama, chat })),
   }
 }
 

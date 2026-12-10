@@ -7,6 +7,8 @@ import Canais from './telas/canais'
 import NovoProjeto from './telas/novo_projeto'
 import LayoutCanal from './telas/canal/layout_canal'
 import Referencias from './telas/referencias'
+import LayoutDescobrir from './telas/descobrir/layout_descobrir'
+import Radar from './telas/descobrir/radar'
 import Jobs from './telas/jobs'
 import Modelos from './telas/modelos'
 import Sistema from './telas/sistema'
@@ -74,14 +76,25 @@ export const rotas: RouteObject[] = [
         }),
       ),
       { path: 'canais/:id/:aba', loader: ({ params }) => redirect(`/canais/${params.id}/visao-geral`) },
-      { path: 'descobrir', id: 'descobrir', element: <Referencias />, handle: meta({ migalha: 'Descobrir' }) },
+      // Descobrir: abas Radar e Biblioteca. A migalha fica nas filhas também (a mais interna vence no topo).
+      {
+        path: 'descobrir',
+        id: 'descobrir',
+        element: <LayoutDescobrir />,
+        handle: meta({ migalha: 'Descobrir' }),
+        children: [
+          { index: true, loader: para('/descobrir/radar') },
+          { path: 'radar', id: 'descobrir-radar', element: <Radar />, handle: meta({ migalha: 'Descobrir' }) },
+          { path: 'biblioteca', id: 'descobrir-biblioteca', element: <Referencias />, handle: meta({ migalha: 'Descobrir' }) },
+        ],
+      },
       { path: 'fila', id: 'fila', element: <Jobs />, handle: meta({ migalha: 'Fila e GPU' }) },
       { path: 'modelos', id: 'modelos', element: <Modelos />, handle: meta({ migalha: 'Modelos' }) },
       { path: 'sistema', id: 'sistema', element: <Sistema />, handle: meta({ migalha: 'Sistema' }) },
       { path: 'configuracoes', id: 'configuracoes', element: <Configuracoes />, handle: meta({ migalha: 'Configurações' }) },
       // Rotas antigas (redirect não deixa a antiga no histórico, como replace).
       { path: 'jobs', loader: ({ request }) => redirect(`/fila${new URL(request.url).search}`) },
-      { path: 'referencias', loader: para('/descobrir') },
+      { path: 'referencias', loader: para('/descobrir/biblioteca') },
       { path: 'projetos', loader: para('/canais') },
       { path: 'projetos/novo', loader: para('/canais') },
       // Projeto com etapas: o pai carrega o projeto e mostra as abas.

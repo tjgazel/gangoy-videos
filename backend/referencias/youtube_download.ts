@@ -117,6 +117,60 @@ export function nome_canal(json: unknown): string | null {
   return null
 }
 
+// descobrir-canais · 2.5 · Resultado de `ytsearch`: o vídeo mais o canal dono (sem shorts nem lives).
+export const DURACAO_MAX_SHORT_S = 60
+
+export interface VideoBusca extends ItemVideo {
+  canal_yt_id: string
+  canal_nome: string
+  canal_url: string
+  inscritos: number | null
+}
+
+export interface CanalBusca {
+  canal_yt_id: string
+  nome: string
+  url: string
+  inscritos: number | null
+}
+
+function texto_nao_vazio(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v.trim() : null
+}
+
+export function interpretar_busca(json: unknown): VideoBusca[] {
+  const entries = json && typeof json === 'object' ? (json as { entries?: unknown }).entries : undefined
+  if (!Array.isArray(entries)) return []
+  const videos: VideoBusca[] = []
+  for (const e of entries) {
+    const item = interpretar_item(e)
+    if (!item || item.duracao_s <= DURACAO_MAX_SHORT_S) continue
+    const o = e as Record<string, unknown>
+    if (typeof o.url === 'string' && o.url.includes('/shorts/')) continue
+    const canal_yt_id = texto_nao_vazio(o.channel_id)
+    if (!canal_yt_id) continue
+    videos.push({
+      ...item,
+      canal_yt_id,
+      canal_nome: texto_nao_vazio(o.channel) ?? texto_nao_vazio(o.uploader) ?? canal_yt_id,
+      canal_url: texto_nao_vazio(o.channel_url) ?? `${BASE}/channel/${canal_yt_id}`,
+      inscritos: num(o.channel_follower_count),
+    })
+  }
+  return videos
+}
+
+// Um canal por id, na ordem em que aparece; os inscritos vêm do primeiro vídeo que os trouxer.
+export function canais_distintos(videos: VideoBusca[]): CanalBusca[] {
+  const canais = new Map<string, CanalBusca>()
+  for (const v of videos) {
+    const atual = canais.get(v.canal_yt_id)
+    if (!atual) canais.set(v.canal_yt_id, { canal_yt_id: v.canal_yt_id, nome: v.canal_nome, url: v.canal_url, inscritos: v.inscritos })
+    else atual.inscritos ??= v.inscritos
+  }
+  return [...canais.values()]
+}
+
 // ---------- erros ----------
 
 const RE_RECUSA = /sign in to confirm|not a bot|http error 403|age[- ]restrict|confirm your age|inappropriate for some users|private video|video is private/i
@@ -153,8 +207,11 @@ export interface DepsYoutube {
 
 export interface YoutubeDownload {
   // `ao_nome` recebe o título do canal, se o JSON da listagem trouxer (`channel`, `uploader` ou `title`).
-  listar_canal(url_canal: string, ao_nome?: (nome: string) => void): Promise<ItemVideo[]>
+  // `limite_completar`: quantos vídeos sem views ou data completar, um a um (padrão LIMITE_COMPLETAR).
+  listar_canal(url_canal: string, ao_nome?: (nome: string) => void, limite_completar?: number): Promise<ItemVideo[]>
   obter_video(url: string): Promise<ItemVideo>
+  // descobrir-canais · 2.5 · Busca por termo sem API (`ytsearch<n>:`), até `n` vídeos.
+  buscar_videos(termo: string, n: number): Promise<VideoBusca[]>
   baixar_video(id: string, pasta: string, signal?: AbortSignal): Promise<string>
 }
 
@@ -216,13 +273,13 @@ export function criar_youtube_download(deps: DepsYoutube): YoutubeDownload {
 
   const detalhes = (id: string): Promise<unknown> => rodar_json(['--skip-download', '-J', `${BASE}/watch?v=${id}`])
 
-  async function listar_canal(url_canal: string, ao_nome?: (nome: string) => void): Promise<ItemVideo[]> {
+  async function listar_canal(url_canal: string, ao_nome?: (nome: string) => void, limite_completar = LIMITE_COMPLETAR): Promise<ItemVideo[]> {
     const raiz = url_canal.replace(/\/+$/, '')
     const json = await rodar_json(['--flat-playlist', '-J', `${raiz}/videos`])
     const nome = nome_canal(json)
     if (nome) ao_nome?.(nome)
     const itens = interpretar_listagem(json)
-    const faltando = itens.filter((i) => i.views === null || i.publicado_em === null).slice(0, LIMITE_COMPLETAR)
+    const faltando = itens.filter((i) => i.views === null || i.publicado_em === null).slice(0, limite_completar)
     for (const item of faltando) {
       try {
         const completo = interpretar_item(await detalhes(item.id))
@@ -244,6 +301,10 @@ export function criar_youtube_download(deps: DepsYoutube): YoutubeDownload {
     return item
   }
 
+  async function buscar_videos(termo: string, n: number): Promise<VideoBusca[]> {
+    return interpretar_busca(await rodar_json(['--flat-playlist', '-J', `ytsearch${n}:${termo}`]))
+  }
+
   async function baixar_video(id: string, pasta: string, signal?: AbortSignal): Promise<string> {
     const r = await rodar([
       '-f', FORMATO_720,
@@ -258,5 +319,5 @@ export function criar_youtube_download(deps: DepsYoutube): YoutubeDownload {
     return path.join(pasta, escolhido)
   }
 
-  return { listar_canal, obter_video, baixar_video }
+  return { listar_canal, obter_video, buscar_videos, baixar_video }
 }

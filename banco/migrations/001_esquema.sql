@@ -248,3 +248,57 @@ CREATE TABLE jobs (
 
 CREATE INDEX idx_jobs_fila ON jobs (status, gpu, prioridade, criado_em);
 CREATE INDEX idx_jobs_status_finalizado_em ON jobs (status, finalizado_em);
+
+CREATE TABLE temas (
+  id             TEXT PRIMARY KEY,
+  nome           TEXT NOT NULL,
+  nome_chave     TEXT NOT NULL UNIQUE,
+  idiomas        TEXT NOT NULL,
+  palavras_chave TEXT NOT NULL,
+  exclusoes      TEXT NOT NULL,
+  termos         TEXT NOT NULL DEFAULT '{}',
+  canal_id       TEXT REFERENCES canais(id) ON DELETE SET NULL,
+  criado_em      INTEGER NOT NULL,
+  atualizado_em  INTEGER NOT NULL
+);
+
+CREATE TABLE buscas (
+  id             TEXT PRIMARY KEY,
+  tema_id        TEXT NOT NULL REFERENCES temas(id) ON DELETE CASCADE,
+  termos         TEXT NOT NULL,
+  fonte          TEXT NOT NULL CHECK (fonte IN ('api', 'ytdlp')),
+  estado         TEXT NOT NULL DEFAULT 'pendente' CHECK (estado IN ('pendente', 'executando', 'concluida', 'erro')),
+  erro           TEXT,
+  custo_estimado TEXT,
+  custo_real     TEXT,
+  painel         TEXT,
+  parecer        TEXT,
+  criada_em      INTEGER NOT NULL,
+  concluida_em   INTEGER
+);
+
+CREATE TABLE candidatos (
+  id                TEXT PRIMARY KEY,
+  tema_id           TEXT NOT NULL REFERENCES temas(id) ON DELETE CASCADE,
+  canal_yt_id       TEXT NOT NULL,
+  nome              TEXT NOT NULL,
+  url               TEXT NOT NULL,
+  idioma            TEXT NOT NULL CHECK (idioma IN ('pt', 'en')),
+  pais              TEXT,
+  inscritos         INTEGER,
+  views_total       INTEGER,
+  num_videos        INTEGER,
+  criado_no_youtube TEXT,
+  amostra           TEXT NOT NULL,
+  nota              REAL,
+  componentes       TEXT,
+  anterior          TEXT,
+  parcial           INTEGER NOT NULL DEFAULT 0 CHECK (parcial IN (0, 1)),
+  triagem           TEXT,
+  estado            TEXT NOT NULL DEFAULT 'novo' CHECK (estado IN ('novo', 'salvo', 'descartado', 'referencia')),
+  referencia_id     TEXT REFERENCES referencias(id) ON DELETE SET NULL,
+  busca_id          TEXT REFERENCES buscas(id) ON DELETE SET NULL,
+  criado_em         INTEGER NOT NULL,
+  atualizado_em     INTEGER NOT NULL,
+  UNIQUE (tema_id, canal_yt_id)
+);

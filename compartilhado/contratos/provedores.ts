@@ -30,6 +30,13 @@ export interface ProvedorListadoApi {
   campos: CampoListadoApi[]
   // Só no YouTube: estado da conta (a conexão OAuth vem na `publicacao-automatica`).
   conta?: string
+  // Só no YouTube (descobrir-canais): o estado da API key e o das credenciais OAuth, em separado.
+  credenciais?: CredenciaisYoutubeApi
+}
+
+export interface CredenciaisYoutubeApi {
+  api_key: boolean
+  oauth: boolean
 }
 
 export const CONTA_NAO_CONECTADA = 'Conta não conectada'
@@ -37,3 +44,7 @@ export const CONTA_NAO_CONECTADA = 'Conta não conectada'
 // Corpo do PUT: campo → valor. Segredo vazio, null ou ausente mantém o atual.
 export const esquema_salvar_provedor = z.record(z.string(), z.union([z.string(), z.number(), z.null()]))
 export type CorpoSalvarProvedor = z.infer<typeof esquema_salvar_provedor>
+
+// descobrir-canais · 2.4 · POST /api/provedores/youtube/testar: 200 com o resultado do teste
+// (chave recusada, API desativada e cota esgotada são `ok: false`); 409 quando não há chave.
+export type RespostaTestarYoutube = { ok: true } | { ok: false; erro: string; sugestao: string }

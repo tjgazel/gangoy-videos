@@ -34,6 +34,8 @@ export const REGISTRO_PROVEDORES: readonly DefinicaoProvedor[] = [
     campos: [
       { id: 'client_id', rotulo: 'Client ID', tipo: 'texto' },
       { id: 'client_secret', rotulo: 'Client Secret', tipo: 'segredo' },
+      // descobrir-canais · 2.1 · Leitura de dados públicos pelo radar (separada do OAuth).
+      { id: 'api_key', rotulo: 'API key', tipo: 'segredo', env: 'YOUTUBE_API_KEY' },
     ],
   },
 ]

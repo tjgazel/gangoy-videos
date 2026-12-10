@@ -23,6 +23,7 @@ import type {
   CampoListadoApi,
   CorpoSalvarProvedor,
   ProvedorListadoApi,
+  RespostaTestarYoutube,
 } from '@compartilhado/contratos/provedores';
 import type {
   CorpoPreviaVozLocal,
@@ -41,6 +42,24 @@ import type {
   RespostaReferencia,
   VideoReferencia,
 } from '@compartilhado/contratos/referencias';
+import type {
+  Candidato,
+  DetalheTema,
+  EstadoCandidato,
+  FiltrosRanking,
+  FonteBusca,
+  ItemComparacao,
+  RespostaBusca,
+  RespostaComparacao,
+  RespostaCusto,
+  RespostaEstudoCandidato,
+  RespostaJobRadar,
+  RespostaTema,
+  RespostaTemas,
+  ResumoTema,
+  Tema as TemaRadar,
+  TemaEntrada,
+} from '@compartilhado/contratos/radar';
 import { API_BASE, obter_token } from './config';
 
 type ProblemaErro = NonNullable<Erro['problemas']>[number];
@@ -996,7 +1015,7 @@ export async function gerar_voz_cena(id: string, ordem: number): Promise<JobsEnf
 }
 
 // configuracao-provedores · 2.1 · Provedores (design D5). Segredos nunca voltam inteiros: só `final`.
-export type { ProvedorListadoApi, CampoListadoApi, CorpoSalvarProvedor };
+export type { ProvedorListadoApi, CampoListadoApi, CorpoSalvarProvedor, RespostaTestarYoutube };
 
 // GET /api/provedores → lista dos provedores com os campos e a origem de cada valor.
 export async function listar_provedores(): Promise<ProvedorListadoApi[]> {
@@ -1017,6 +1036,12 @@ export async function remover_campo_provedor(id: string, campo: string): Promise
   return request<ProvedorListadoApi>(`/api/provedores/${encodeURIComponent(id)}/${encodeURIComponent(campo)}`, {
     method: 'DELETE',
   });
+}
+
+// descobrir-canais · 6.1 · POST /api/provedores/youtube/testar → resultado do teste da API key
+// (chave recusada e cota esgotada vêm como `ok: false`; sem chave é 409 e vira ErroApi).
+export async function testar_api_key_youtube(): Promise<RespostaTestarYoutube> {
+  return request<RespostaTestarYoutube>('/api/provedores/youtube/testar', { method: 'POST' });
 }
 
 // estudar-referencias · 4.1 · Referências estudadas localmente (contrato em referencias.ts; rotas em
@@ -1267,4 +1292,86 @@ export async function vincular_referencias(id: string, ids: string[]): Promise<C
 export async function listar_series(canal_id: string): Promise<Projeto[]> {
   const r = await request<{ series: Projeto[] }>(`${caminho_canal(canal_id)}/series`);
   return r.series;
+}
+
+// descobrir-canais · 6.3 · Radar de nichos (rotas em backend/radar/rotas_radar.ts e rotas_candidatos.ts).
+// Erros viram ErroApi (400 de validação, 409 de nome repetido, de busca em andamento e de cota).
+const caminho_tema_radar = (id: string): string => `/api/radar/temas/${encodeURIComponent(id)}`;
+const caminho_candidato_radar = (id: string): string => `/api/radar/candidatos/${encodeURIComponent(id)}`;
+
+function enviar_json(metodo: string, corpo?: object): RequestInit {
+  return { method: metodo, headers: JSON_HEADERS, ...(corpo ? { body: JSON.stringify(corpo) } : {}) };
+}
+
+// GET /api/radar/temas → { temas } com a última busca de cada um.
+export async function listar_temas_radar(): Promise<ResumoTema[]> {
+  return (await request<RespostaTemas>('/api/radar/temas')).temas;
+}
+
+// POST /api/radar/temas → 201 { tema }
+export async function criar_tema_radar(dados: TemaEntrada): Promise<TemaRadar> {
+  return (await request<RespostaTema>('/api/radar/temas', enviar_json('POST', dados))).tema;
+}
+
+// PUT /api/radar/temas/:id → { tema }. `termos` e `canal_id` ausentes mantêm o que o tema já tem.
+export async function editar_tema_radar(id: string, dados: TemaEntrada): Promise<TemaRadar> {
+  return (await request<RespostaTema>(caminho_tema_radar(id), enviar_json('PUT', dados))).tema;
+}
+
+// DELETE /api/radar/temas/:id → 204 (apaga buscas, candidatos e thumbnails; as referências ficam)
+export async function apagar_tema_radar(id: string): Promise<void> {
+  await request<void>(caminho_tema_radar(id), { method: 'DELETE' });
+}
+
+// GET /api/radar/temas/:id → tema, histórico das buscas e ranking por idioma (com os filtros da query).
+export async function obter_tema_radar(id: string, filtros: FiltrosRanking = {}): Promise<DetalheTema> {
+  const query = new URLSearchParams(Object.entries(filtros).map(([chave, valor]): [string, string] => [chave, String(valor)])).toString();
+  return request<DetalheTema>(`${caminho_tema_radar(id)}${query ? `?${query}` : ''}`);
+}
+
+// POST /api/radar/temas/:id/termos → 202 { job }: a IA local sugere os termos; nunca dispara a busca.
+export async function gerar_termos_radar(id: string): Promise<RespostaJobRadar['job']> {
+  return (await request<RespostaJobRadar>(`${caminho_tema_radar(id)}/termos`, { method: 'POST' })).job;
+}
+
+// GET /api/radar/temas/:id/custo → custo estimado da busca e saldo de cota do dia.
+export async function obter_custo_radar(id: string): Promise<RespostaCusto> {
+  return request<RespostaCusto>(`${caminho_tema_radar(id)}/custo`);
+}
+
+// POST /api/radar/temas/:id/buscar → 202 { busca, job }. Sem `fonte`: API com chave, yt-dlp sem chave.
+export async function buscar_radar(id: string, fonte?: FonteBusca): Promise<RespostaBusca> {
+  return request<RespostaBusca>(`${caminho_tema_radar(id)}/buscar`, enviar_json('POST', fonte ? { fonte } : {}));
+}
+
+// POST /api/radar/temas/:id/parecer → 202 { job }: parecer da IA sobre a última busca concluída.
+export async function pedir_parecer_radar(id: string): Promise<RespostaJobRadar['job']> {
+  return (await request<RespostaJobRadar>(`${caminho_tema_radar(id)}/parecer`, { method: 'POST' })).job;
+}
+
+// GET /api/radar/comparar?temas=a,b → painel e parecer da última busca de cada tema (de 2 a 4 temas).
+export async function comparar_temas_radar(ids: string[]): Promise<ItemComparacao[]> {
+  const r = await request<RespostaComparacao>(`/api/radar/comparar?temas=${ids.map(encodeURIComponent).join(',')}`);
+  return r.itens;
+}
+
+// PUT /api/radar/candidatos/:id → { candidato } (novo, salvo ou descartado)
+export async function definir_estado_candidato_radar(id: string, estado: Exclude<EstadoCandidato, 'referencia'>): Promise<Candidato> {
+  return (await request<{ candidato: Candidato }>(caminho_candidato_radar(id), enviar_json('PUT', { estado }))).candidato;
+}
+
+// POST /api/radar/candidatos/:id/avaliar → 202 { job }: triagem "é dark?" avulsa (não gera parecer).
+export async function avaliar_candidato_radar(id: string): Promise<RespostaJobRadar['job']> {
+  return (await request<RespostaJobRadar>(`${caminho_candidato_radar(id)}/avaliar`, { method: 'POST' })).job;
+}
+
+// POST /api/radar/candidatos/:id/estudar → { candidato, referencia }: cadastra o canal e estuda.
+export async function estudar_candidato_radar(id: string): Promise<RespostaEstudoCandidato> {
+  return request<RespostaEstudoCandidato>(`${caminho_candidato_radar(id)}/estudar`, { method: 'POST' });
+}
+
+// URL de uma thumbnail do ranking (`DetalheTema.ranking[...].thumbnails`) para <img>: o token vai em `?t=`.
+export function url_thumbnail_radar(caminho: string): string {
+  const token = obter_token();
+  return `${API_BASE}${caminho}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
 }

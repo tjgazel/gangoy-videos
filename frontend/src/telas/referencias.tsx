@@ -13,7 +13,7 @@ export default function Referencias() {
   const { confirmar, dialogo } = use_confirmar()
 
   return (
-    <div className="mx-auto max-w-5xl p-6" data-testid="tela-referencias">
+    <div className="mx-auto max-w-5xl pb-6" data-testid="tela-referencias">
       <CabecalhoPagina titulo="Referências" subtitulo="Canais e vídeos estudados localmente para guiar o estilo." />
       <FormularioAdicionar
         adicionando={r.adicionando}

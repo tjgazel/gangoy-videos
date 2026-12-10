@@ -13,9 +13,9 @@ let caminho: string
 let banco: DatabaseSync
 
 const TABELAS = [
-  'canais', 'canal_referencias', 'cenas', 'config', 'documento_paginas', 'episodios', 'fatos_documento',
-  'jobs', 'linhas_do_tempo', 'migrations', 'personagens', 'projetos', 'provedores', 'referencias',
-  'referencias_videos', 'sugestoes_cena', 'vozes_locais',
+  'buscas', 'canais', 'canal_referencias', 'candidatos', 'cenas', 'config', 'documento_paginas', 'episodios',
+  'fatos_documento', 'jobs', 'linhas_do_tempo', 'migrations', 'personagens', 'projetos', 'provedores',
+  'referencias', 'referencias_videos', 'sugestoes_cena', 'temas', 'vozes_locais',
 ]
 
 function abrir(): DatabaseSync {
@@ -26,6 +26,24 @@ function inserir_projeto(id: string, canal_id: string | null, extra = ''): void 
   banco
     .prepare(`INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id${extra ? ', ' + extra.split('=')[0] : ''}) VALUES (?, 'T', 'm', 1, 1, ?${extra ? ', ' + extra.split('=')[1] : ''})`)
     .run(id, canal_id)
+}
+
+function inserir_tema(id: string, nome = id, canal_id: string | null = null): void {
+  banco
+    .prepare("INSERT INTO temas (id, nome, nome_chave, idiomas, palavras_chave, exclusoes, canal_id, criado_em, atualizado_em) VALUES (?, ?, ?, '[\"pt\"]', '[\"x\"]', '[]', ?, 1, 1)")
+    .run(id, nome, nome.toLowerCase(), canal_id)
+}
+
+function inserir_busca(id: string, tema_id: string, fonte = 'api', estado = 'pendente'): void {
+  banco
+    .prepare("INSERT INTO buscas (id, tema_id, termos, fonte, estado, criada_em) VALUES (?, ?, '{}', ?, ?, 1)")
+    .run(id, tema_id, fonte, estado)
+}
+
+function inserir_candidato(id: string, tema_id: string, canal_yt_id: string, extra: { estado?: string; referencia_id?: string | null } = {}): void {
+  banco
+    .prepare("INSERT INTO candidatos (id, tema_id, canal_yt_id, nome, url, idioma, amostra, estado, referencia_id, criado_em, atualizado_em) VALUES (?, ?, ?, 'N', 'https://www.youtube.com/channel/x', 'pt', '[]', ?, ?, 1, 1)")
+    .run(id, tema_id, canal_yt_id, extra.estado ?? 'novo', extra.referencia_id ?? null)
 }
 
 beforeEach(() => {
@@ -40,7 +58,7 @@ afterEach(() => {
 })
 
 describe('esquema único', () => {
-  it('banco novo: só 001_esquema.sql, 17 tabelas e sem sqlite_sequence', () => {
+  it('banco novo: só 001_esquema.sql, 20 tabelas e sem sqlite_sequence', () => {
     expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(['001_esquema.sql'])
     const migracoes = (banco.prepare('SELECT nome FROM migrations').all() as { nome: string }[]).map((l) => l.nome)
     expect(migracoes).toEqual(['001_esquema.sql'])
@@ -147,5 +165,64 @@ describe('esquema único', () => {
     const texto = plano.map((p) => p.detail).join(' | ')
     expect(texto).toMatch(/USING (COVERING )?INDEX idx_jobs_/)
     expect(texto).not.toMatch(/SCAN jobs(?! USING)/)
+  })
+
+  // descobrir-canais · 1.2 · Tabelas do radar e de candidatos.
+  it('apagar o tema leva as buscas e os candidatos (CASCADE)', () => {
+    inserir_tema('t1')
+    inserir_tema('t2')
+    inserir_busca('b1', 't1')
+    inserir_busca('b2', 't1')
+    inserir_busca('b3', 't2')
+    for (const c of ['c1', 'c2', 'c3']) inserir_candidato(`k-${c}`, 't1', c)
+    inserir_candidato('k-outro', 't2', 'c1')
+    banco.prepare('DELETE FROM temas WHERE id = ?').run('t1')
+    expect(banco.prepare("SELECT COUNT(*) AS n FROM buscas WHERE tema_id = 't1'").get()).toEqual({ n: 0 })
+    expect(banco.prepare("SELECT COUNT(*) AS n FROM candidatos WHERE tema_id = 't1'").get()).toEqual({ n: 0 })
+    expect(banco.prepare("SELECT COUNT(*) AS n FROM buscas WHERE tema_id = 't2'").get()).toEqual({ n: 1 })
+    expect(banco.prepare("SELECT COUNT(*) AS n FROM candidatos WHERE tema_id = 't2'").get()).toEqual({ n: 1 })
+  })
+
+  it('o nome do tema é único e a busca de tema inexistente é recusada', () => {
+    inserir_tema('t1', 'Mistérios')
+    expect(() => inserir_tema('t2', 'Mistérios')).toThrow(/UNIQUE/i)
+    expect(() => inserir_busca('b1', 'fantasma')).toThrow(/FOREIGN KEY/i)
+  })
+
+  it('busca com fonte ou estado fora da lista é recusada', () => {
+    inserir_tema('t1')
+    expect(() => inserir_busca('b1', 't1', 'site')).toThrow(/CHECK/i)
+    expect(() => inserir_busca('b2', 't1', 'api', 'pausada')).toThrow(/CHECK/i)
+    for (const [i, estado] of ['pendente', 'executando', 'concluida', 'erro'].entries()) inserir_busca(`ok${i}`, 't1', 'ytdlp', estado)
+  })
+
+  it('apagar o canal do tema deixa o tema com canal_id nulo (SET NULL)', () => {
+    const canal = canal_semente(banco)
+    inserir_tema('t1', 't1', canal)
+    banco.prepare('DELETE FROM canais WHERE id = ?').run(canal)
+    expect(banco.prepare("SELECT canal_id FROM temas WHERE id = 't1'").get()).toEqual({ canal_id: null })
+  })
+
+  it('o mesmo canal do YouTube é único por tema, mas pode estar em outro tema', () => {
+    inserir_tema('t1')
+    inserir_tema('t2')
+    inserir_candidato('k1', 't1', 'UC1')
+    expect(() => inserir_candidato('k2', 't1', 'UC1')).toThrow(/UNIQUE/i)
+    expect(() => inserir_candidato('k3', 't2', 'UC1')).not.toThrow()
+  })
+
+  it('candidato com estado ou idioma fora da lista é recusado', () => {
+    inserir_tema('t1')
+    expect(() => inserir_candidato('k1', 't1', 'UC1', { estado: 'talvez' })).toThrow(/CHECK/i)
+    expect(() => banco.prepare("INSERT INTO candidatos (id, tema_id, canal_yt_id, nome, url, idioma, amostra, criado_em, atualizado_em) VALUES ('k2', 't1', 'UC2', 'N', 'u', 'es', '[]', 1, 1)").run()).toThrow(/CHECK/i)
+    for (const [i, estado] of ['novo', 'salvo', 'descartado', 'referencia'].entries()) inserir_candidato(`ok${i}`, 't1', `UCok${i}`, { estado })
+  })
+
+  it('apagar a referência do candidato deixa referencia_id nulo (SET NULL)', () => {
+    inserir_tema('t1')
+    banco.prepare("INSERT INTO referencias (id, tipo, url, nome, estado, criada_em, atualizada_em) VALUES ('r1', 'canal', 'https://www.youtube.com/@x', 'X', 'pronta', 1, 1)").run()
+    inserir_candidato('k1', 't1', 'UC1', { estado: 'referencia', referencia_id: 'r1' })
+    banco.prepare('DELETE FROM referencias WHERE id = ?').run('r1')
+    expect(banco.prepare("SELECT referencia_id, estado FROM candidatos WHERE id = 'k1'").get()).toEqual({ referencia_id: null, estado: 'referencia' })
   })
 })
