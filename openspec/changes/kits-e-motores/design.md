@@ -2,7 +2,7 @@
 
 ## Contexto medido (testes de 09–10/12/2026)
 
-Máquina: GPU 0 RTX 5070 Ti 16 GB (PCIe x16), GPU 1 RTX 5060 Ti 16 GB (PCIe x4), 64 GB de RAM. Tempos (GPU 0 / GPU 1): Z-Image Turbo bf16 1280x720 7 / 15 s; Wan 2.2 14B + lightx2v 4 passos 832x480 81 quadros 75 / 139 s (RAM do sistema até 47 GB); ACE-Step 60 s 8–12 s; MMAudio bf16 5 s de vídeo 12 s; SeedVR2 3B 50 s. Tudo coube em 16 GB. Scripts e resultados: scratchpad `vram/resultados.md` (fora do repositório).
+Máquina: GPU 0 RTX 5070 Ti 16 GB (PCIe x16), GPU 1 RTX 5060 Ti 16 GB (PCIe x4), 64 GB de RAM. Tempos (GPU 0 / GPU 1): Z-Image Turbo bf16 1280x720 7 / 15 s; Wan 2.2 14B + lightx2v 4 passos 832x480 81 quadros 75 / 139 s (RAM do sistema até 47 GB); ACE-Step 60 s 8–12 s; MMAudio bf16 5 s de vídeo 12 s; SeedVR2 3B 50 s. Tudo coube em 16 GB. Resultados completos em `testes-vram.md`, nesta pasta.
 
 ## Decisões
 
