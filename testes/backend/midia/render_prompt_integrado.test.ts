@@ -184,24 +184,26 @@ describe('imagem-real-por-cena 4.3 — render integrado', () => {
     expect(validar_grafo_comfyui(grafo)).toEqual([])
   })
 
-  it('render de tudo responde com os jobs de imagem; o vídeo é encadeado depois (video-ken-burns D-5)', async () => {
+  it('render de cena responde com o job de imagem; o vídeo é encadeado depois (video-ken-burns D-5)', async () => {
     instalar_checkpoint()
     await subir()
     const projeto = await criar_projeto_com_ana()
-    const res = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })
+    const res = await fetch(`${base}/api/render/${projeto.id}/cena/2`, { method: 'POST' })
     expect(res.status).toBe(202)
     const corpo = (await res.json()) as RespostaJobs
-    expect(corpo.jobs.map((j) => j.referencia)).toEqual([
-      `imagem:${projeto.id}:cena_1`,
-      `imagem:${projeto.id}:cena_2`,
-    ])
+    expect(corpo.jobs.map((j) => j.referencia)).toEqual([`imagem:${projeto.id}:cena_2`])
     await aguardar_jobs(inst, corpo.jobs)
     const videos = listar_jobs(inst.banco).filter((j) => j.nome === 'render_video')
-    expect(videos.map((j) => j.referencia).sort()).toEqual([
-      `video:${projeto.id}:cena_1`,
-      `video:${projeto.id}:cena_2`,
-    ])
+    expect(videos.map((j) => j.referencia)).toEqual([`video:${projeto.id}:cena_2`])
     await aguardar_jobs(inst, videos)
+  })
+
+  it('render de tudo foi removido: POST /api/render/:id responde 404', async () => {
+    await subir()
+    const projeto = await criar_projeto_com_ana()
+    const res = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })
+    expect(res.status).toBe(404)
+    expect(listar_jobs(inst.banco)).toHaveLength(0)
   })
 
   it('kit imagem não instalado: 422 com sugestão, nenhum /prompt e nenhum job', async () => {
@@ -214,7 +216,5 @@ describe('imagem-real-por-cena 4.3 — render integrado', () => {
     expect(corpo.sugestao).toContain('tela Modelos')
     expect(comfy.prompts).toHaveLength(0)
     expect(listar_jobs(inst.banco)).toHaveLength(0)
-    const res_tudo = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })
-    expect(res_tudo.status).toBe(422)
   })
 })

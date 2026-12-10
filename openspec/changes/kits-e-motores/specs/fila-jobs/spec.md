@@ -29,3 +29,22 @@ O backend SHALL executar os pendentes da fila persistida com um worker por recur
 #### Scenario: Imagem e movimento no mesmo worker (teste automatizado)
 - **WHEN** a lista do ComfyUI é `["1"]` e são enfileirados um `render_imagem` e um `render_movimento`
 - **THEN** os dois jobs gravam `gpu = "1"` ao começar e nunca estão `executando` ao mesmo tempo
+
+## REMOVED Requirements
+
+### Requirement: Rotas de produção assíncronas
+**Reason**: `POST /api/render/:id` (renderizar todas as cenas) sai; nenhuma tela pede o render de todas as cenas de uma vez.
+**Migration**: Ver o requisito "Rotas de produção assíncronas por cena" desta spec.
+
+## ADDED Requirements
+
+### Requirement: Rotas de produção assíncronas por cena
+`POST /api/render/:id/cena/:ordem`, `POST /api/voz/:id`, `POST /api/voz/:id/cena/:ordem` e `POST /api/exportar/:id` SHALL validar a entrada, enfileirar os jobs e responder `202 { jobs: [{ id, referencia }] }` sem esperar a execução. As validações existentes (404, 400, 422 de pré-condição) SHALL continuar síncronas. As rotas `POST /api/jobs/:id/iniciar`, `POST /api/jobs/:id/concluir` e `POST /api/render/:id` (renderizar todas as cenas) SHALL deixar de existir.
+
+#### Scenario: Render da cena enfileira (teste automatizado)
+- **WHEN** `POST /api/render/:id/cena/:ordem` é chamado numa cena válida
+- **THEN** a resposta é 202 com o job `imagem:<id>:cena_<ordem>`, e o PNG aparece depois que o executor o conclui
+
+#### Scenario: Rotas de transição removidas (teste automatizado)
+- **WHEN** o cliente chama `POST /api/jobs/:id/iniciar`, `POST /api/jobs/:id/concluir` ou `POST /api/render/:id`
+- **THEN** a resposta é 404

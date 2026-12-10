@@ -160,25 +160,6 @@ describe('F2 T-4 — rotas render/export (E2E)', () => {
     expect(existsSync(path.join(pasta, 'video.mp4')), 'video.mp4 na cena').toBe(true)
   })
 
-  it('POST /api/render/:id (tudo): renderiza as cenas 1 e 2', async () => {
-    const projeto = await criar_projeto('Render tudo duplo')
-    const res = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })
-    expect(res.status).toBe(202)
-    const corpo = (await res.json()) as RespostaJobs
-    expect(corpo.jobs.map((j) => j.referencia)).toEqual([
-      `imagem:${projeto.id}:cena_1`,
-      `imagem:${projeto.id}:cena_2`,
-    ])
-    const finais = await aguardar_jobs(inst!, corpo.jobs)
-    expect(finais.map((j) => j.status)).toEqual(['concluido', 'concluido'])
-    expect(finais.every((j) => j.projeto_id === projeto.id)).toBe(true)
-
-    for (const ordem of [1, 2]) {
-      const pasta = path.join(pasta_projeto(projeto.alias), `cena_${ordem}`)
-      expect(existsSync(path.join(pasta, 'imagem.png'))).toBe(true)
-    }
-  })
-
   it('POST /api/render/:id/cena/99: cena fora do range do projeto → 400', async () => {
     const projeto = await criar_projeto('Render invalido')
     const res = await fetch(`${base}/api/render/${projeto.id}/cena/99`, { method: 'POST' })
@@ -202,9 +183,11 @@ describe('F2 T-4 — rotas render/export (E2E)', () => {
     expect(corpo0.final.caminho).toBeNull()
 
     // Após renderizar: as duas cenas têm imagem e vídeo.
-    const render = await fetch(`${base}/api/render/${projeto.id}`, { method: 'POST' })
-    expect(render.status).toBe(202)
-    await aguardar_jobs(inst!, ((await render.json()) as RespostaJobs).jobs)
+    for (const ordem of [1, 2]) {
+      const render = await fetch(`${base}/api/render/${projeto.id}/cena/${ordem}`, { method: 'POST' })
+      expect(render.status).toBe(202)
+      await aguardar_jobs(inst!, ((await render.json()) as RespostaJobs).jobs)
+    }
     gravar_clipes(projeto.alias, [1, 2])
     const r1 = await fetch(`${base}/api/projetos/${projeto.id}/estado-render`)
     const corpo1 = (await r1.json()) as {
@@ -235,18 +218,6 @@ describe('F2 T-4 — rotas render/export (E2E)', () => {
 
     const depois = listar_jobs(inst!.banco).filter((j) => j.nome === 'exportar').length
     expect(depois, 'job exportar NÃO enfileirado (spec)').toBe(antes)
-  })
-
-  it('POST /api/render/:id: opções inválidas → 400 sem job novo', async () => {
-    const projeto = await criar_projeto('Render opcao invalida')
-    const antes = listar_jobs(inst!.banco).length
-    const res = await fetch(`${base}/api/render/${projeto.id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ duracao_s: 99 }),
-    })
-    expect(res.status).toBe(400)
-    expect(listar_jobs(inst!.banco).length).toBe(antes)
   })
 
   it('projetos inexistentes: 404 nas rotas render e exportar', async () => {

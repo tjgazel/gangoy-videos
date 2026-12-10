@@ -206,23 +206,22 @@ describe('video-ken-burns 4.1 — rotas de vídeo', () => {
   })
 })
 
-describe('video-ken-burns 4.2 — encadeamento em "Renderizar tudo"', () => {
+describe('video-ken-burns 4.2 — encadeamento no render da cena', () => {
   async function esperar_video(ref: string): Promise<void> {
     const job = listar_jobs(inst.banco).find((j) => j.referencia === ref)
     expect(job, `job ${ref} deve existir`).toBeDefined()
     expect((await inst.executor.aguardar(job!.id)).status).toBe('concluido')
   }
 
-  it('renderizar_tudo_encadeia_video', async () => {
+  it('render_da_cena_encadeia_video', async () => {
     await subir()
     const p = await criar_projeto({ num_cenas: 2 })
-    const res = await post(`/api/render/${p.id}`)
+    const res = await post(`/api/render/${p.id}/cena/1`)
     expect(res.status).toBe(202)
     const corpo = (await res.json()) as RespostaJobs
-    expect(corpo.jobs.map((j) => j.referencia)).toEqual([`imagem:${p.id}:cena_1`, `imagem:${p.id}:cena_2`])
+    expect(corpo.jobs.map((j) => j.referencia)).toEqual([`imagem:${p.id}:cena_1`])
     await aguardar_jobs(inst, corpo.jobs)
     await esperar_video(`video:${p.id}:cena_1`)
-    await esperar_video(`video:${p.id}:cena_2`)
     expect(existsSync(path.join(pasta_cena(workspace, p.alias, 1), 'video.mp4'))).toBe(true)
   })
 
@@ -230,20 +229,20 @@ describe('video-ken-burns 4.2 — encadeamento em "Renderizar tudo"', () => {
     await subir()
     comfy_estado.falhar = true
     const p = await criar_projeto({ num_cenas: 2 })
-    const corpo = (await (await post(`/api/render/${p.id}`)).json()) as RespostaJobs
+    const corpo = (await (await post(`/api/render/${p.id}/cena/1`)).json()) as RespostaJobs
     const finais = await aguardar_jobs(inst, corpo.jobs)
-    expect(finais.map((j) => j.status)).toEqual(['erro', 'erro'])
+    expect(finais.map((j) => j.status)).toEqual(['erro'])
     expect(listar_jobs(inst.banco).some((j) => j.nome === 'render_video')).toBe(false)
   })
 
   it('modo_movimento: encadeia render_movimento, nunca render_video', async () => {
     await subir()
     const p = await criar_projeto({ num_cenas: 2, modo_video: 'movimento' })
-    const corpo = (await (await post(`/api/render/${p.id}`)).json()) as RespostaJobs
+    const corpo = (await (await post(`/api/render/${p.id}/cena/1`)).json()) as RespostaJobs
     await aguardar_jobs(inst, corpo.jobs)
     const nomes = listar_jobs(inst.banco).map((j) => j.nome)
     expect(nomes.some((n) => n === 'render_video')).toBe(false)
-    expect(nomes.filter((n) => n === 'render_movimento')).toHaveLength(2)
+    expect(nomes.filter((n) => n === 'render_movimento')).toHaveLength(1)
     for (const j of listar_jobs(inst.banco)) await inst.executor.aguardar(j.id)
   })
 })
@@ -284,10 +283,10 @@ describe('voz-exclusiva-personagem 3.1 — vídeo bloqueado sem voz de personage
   it('imagens liberadas: a imagem conclui e não encadeia o vídeo enquanto Rui está sem voz', async () => {
     await subir()
     const p = await projeto_rui('personagens')
-    const res = await post(`/api/render/${p.id}`)
+    const res = await post(`/api/render/${p.id}/cena/1`)
     expect(res.status).toBe(202)
     const finais = await aguardar_jobs(inst, ((await res.json()) as RespostaJobs).jobs)
-    expect(finais.map((j) => j.status)).toEqual(['concluido', 'concluido'])
+    expect(finais.map((j) => j.status)).toEqual(['concluido'])
     expect(listar_jobs(inst.banco).some((j) => j.nome === 'render_video')).toBe(false)
   })
 })

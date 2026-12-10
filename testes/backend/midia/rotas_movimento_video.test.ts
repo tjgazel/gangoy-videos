@@ -171,11 +171,11 @@ describe('movimento-real-comfyui 4.6 — encadeamento', () => {
   it('imagem concluída em projeto movimento encadeia render_movimento', async () => {
     await subir()
     const p = await criar_projeto({ modelo_movimento: 'wan' })
-    const corpo = (await (await post(`/api/render/${p.id}`)).json()) as RespostaJobs
+    const corpo = (await (await post(`/api/render/${p.id}/cena/2`)).json()) as RespostaJobs
     await aguardar_jobs(inst, corpo.jobs)
     const videos = listar_jobs(inst.banco).filter((j) => j.referencia?.startsWith('video:'))
-    expect(videos.map((j) => j.nome)).toEqual(['render_movimento', 'render_movimento'])
-    expect(videos.map((j) => j.referencia).sort()).toEqual([`video:${p.id}:cena_1`, `video:${p.id}:cena_2`])
+    expect(videos.map((j) => j.nome)).toEqual(['render_movimento'])
+    expect(videos.map((j) => j.referencia)).toEqual([`video:${p.id}:cena_2`])
     for (const j of videos) await inst.executor.aguardar(j.id)
   })
 })

@@ -82,7 +82,7 @@ function esperar_409(corpo: Record<string, string>): void {
 describe('render bloqueado sem o inglês', () => {
   it('ficha da personagem presente só em português → 409 e nenhum job', async () => {
     await preparar()
-    for (const rota of [`/api/render/${pid}/cena/1`, `/api/render/${pid}`, `/api/projetos/${pid}/episodios/1/midia`]) {
+    for (const rota of [`/api/render/${pid}/cena/1`, `/api/projetos/${pid}/episodios/1/midia`]) {
       const res = await post(rota)
       expect(res.status, rota).toBe(409)
       const corpo = (await res.json()) as Record<string, string>

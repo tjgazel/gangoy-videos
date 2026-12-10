@@ -3,17 +3,16 @@
 // manipulador encadeia o `render_video` (modo `ken_burns`); as rotas de vídeo abaixo geram só os
 // vídeos (por cena ou pendentes). Respondem 202 `{ jobs: [{ id, referencia }] }`. O prompt, o seed e
 // o negativo vêm de `prompt_da_cena`; o kit `imagem` (Z-Image) é conferido por
-// `garantir_kit_imagem` antes do 202. "Renderizar tudo" é batch; cena avulsa é interativa.
+// `garantir_kit_imagem` antes do 202. A cena avulsa é interativa; os vídeos pendentes são batch.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Express } from 'express'
 import type { ExecutorJobs } from '../fila/executor_jobs'
-import type { PrioridadeJob } from '../fila/fila_jobs'
-import { obter_projeto, type Projeto } from '../projetos/projetos'
+import { obter_projeto } from '../projetos/projetos'
 import { garantir_kit_imagem, type DepsModelos } from '../modelos/catalogo_modelos'
 import { ErroOperacional } from '../nucleo/erros'
-import { enfileirar_imagem_cena, type JobEnfileirado } from './enfileirar_midia'
+import { enfileirar_imagem_cena } from './enfileirar_midia'
 import { enfileirar_video_cena } from './enfileirar_video'
 import { garantir_kit } from '../modelos/kits'
 import { exigir_ingles } from '../traducao/traduzir_prompts'
@@ -26,39 +25,11 @@ export interface ContextoRotasRender {
   deps_modelos?: DepsModelos
 }
 
-// Corpo opcional de render:
-//  - duracao_s: ausente → duração do projeto; inteiro 3-6 → o próprio; senão → 400.
-type OpcRender = { duracao_s: number | undefined }
-
-function ler_opcoes_render(body: unknown): OpcRender | { erro: string } {
-  const opcoes = (body ?? {}) as Record<string, unknown>
-
-  let duracao_s: number | undefined
-  if (opcoes.duracao_s !== undefined) {
-    const d = opcoes.duracao_s
-    if (typeof d !== 'number' || !Number.isInteger(d) || d < 3 || d > 6) {
-      return { erro: 'duracao_s inválida: deve ser inteiro entre 3 e 6 segundos.' }
-    }
-    duracao_s = d
-  }
-
-  return { duracao_s }
-}
-
 export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): void {
   const { banco, executor, resolver_workspace, deps_modelos } = ctx
 
-  // Enfileira só a imagem da cena (D11), com o prompt montado a partir da cena e dos personagens.
-  function enfileirar_cena(
-    projeto: Projeto,
-    ordem: number,
-    prioridade: PrioridadeJob,
-    workspace: string,
-  ): JobEnfileirado[] {
-    return [enfileirar_imagem_cena(banco, executor, projeto, ordem, prioridade, workspace)]
-  }
-
-  // Render de UMA cena (spec render-comfyui): imagem + vídeo, interativo.
+  // Render de UMA cena (spec render-comfyui): enfileira a imagem (D11), interativa; o vídeo é
+  // encadeado quando ela conclui. O prompt é montado a partir da cena e dos personagens.
   app.post('/api/render/:id/cena/:ordem', (req, res) => {
     const projeto = obter_projeto(banco, req.params.id)
     if (!projeto) {
@@ -70,37 +41,11 @@ export function registrar_rotas_render(app: Express, ctx: ContextoRotasRender): 
       res.status(400).json({ erro: `Cena inválida: use um número entre 1 e ${projeto.num_cenas}.` })
       return
     }
-    const opcoes = ler_opcoes_render(req.body)
-    if ('erro' in opcoes) {
-      res.status(400).json({ erro: opcoes.erro })
-      return
-    }
     exigir_ingles(banco, projeto.id, ordem)
     // Lança ErroOperacional (422) antes do 202 se o kit `imagem` não estiver instalado.
     garantir_kit_imagem(deps_modelos)
-    res.status(202).json({ jobs: enfileirar_cena(projeto, ordem, 'interativo', resolver_workspace()) })
-  })
-
-  // "Renderizar tudo" (telas-projeto): todas as cenas, em ordem, batch.
-  app.post('/api/render/:id', (req, res) => {
-    const projeto = obter_projeto(banco, req.params.id)
-    if (!projeto) {
-      res.status(404).json({ erro: 'Projeto não encontrado.' })
-      return
-    }
-    const opcoes = ler_opcoes_render(req.body)
-    if ('erro' in opcoes) {
-      res.status(400).json({ erro: opcoes.erro })
-      return
-    }
-    for (let ordem = 1; ordem <= projeto.num_cenas; ordem++) exigir_ingles(banco, projeto.id, ordem)
-    garantir_kit_imagem(deps_modelos)
-    const workspace = resolver_workspace()
-    const jobs: Array<{ id: string; referencia: string }> = []
-    for (let ordem = 1; ordem <= projeto.num_cenas; ordem++) {
-      jobs.push(...enfileirar_cena(projeto, ordem, 'batch', workspace))
-    }
-    res.status(202).json({ jobs })
+    const job = enfileirar_imagem_cena(banco, executor, projeto, ordem, 'interativo', resolver_workspace())
+    res.status(202).json({ jobs: [job] })
   })
 
   // video-ken-burns · D-5 · Vídeo de UMA cena: refaz mesmo com vídeo existente; exige imagem.

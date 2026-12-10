@@ -10,3 +10,29 @@ O sistema SHALL oferecer os visuais `desenho_2d` (movimento suave), `animacao_3d
 #### Scenario: Baixar agora pelo card (verificação na tela)
 - **WHEN** o usuário escolhe `animacao_3d` no passo Técnica sem o kit `video_ia` e clica em "Baixar agora"
 - **THEN** o kit começa a baixar com progresso no card, e o card deixa de mostrar a falta ao terminar
+
+### Requirement: Aplicar o visual
+O projeto SHALL guardar `visual` (um dos ids ou `personalizado`). Criar ou salvar o projeto com um `visual` SHALL gravar junto o modo e o modelo de movimento do visual; o texto de estilo do visual entra no prompt da imagem no render. Mudar o modo de vídeo em "Avançado" SHALL gravar `visual` como `personalizado`. As imagens e vídeos já gerados SHALL ficar desatualizados pela assinatura, sem nada ser refeito sozinho.
+
+#### Scenario: Escolher Animação 3D (teste automatizado)
+- **WHEN** o cliente salva o projeto com `visual: "animacao_3d"`
+- **THEN** o projeto fica com `modo_video` `movimento` e `modelo_movimento` `wan`
+
+#### Scenario: Ajuste no Avançado (teste automatizado)
+- **WHEN** o projeto em `livro_ilustrado` é salvo com `modo_video` `movimento`
+- **THEN** o `visual` passa a `personalizado`, e o modo novo é gravado
+
+#### Scenario: Troca marca para refazer (teste automatizado)
+- **WHEN** uma cena tem imagem gerada em `livro_ilustrado` e o visual muda para `desenho_2d`
+- **THEN** o estado de render traz a imagem da cena como desatualizada, e nenhum job é criado
+
+### Requirement: Visual na tela
+O passo Técnica do wizard e a aba Configurações SHALL mostrar os visuais como cards com nome e descrição, o escolhido em destaque. Um visual com kits faltando SHALL mostrar "Precisa baixar N MB/GB" com os nomes dos kits e o botão "Baixar agora", que instala os kits que faltam com o progresso. Salvar SHALL ser permitido mesmo com faltas; a geração de imagem SHALL recusar sem o kit `imagem`.
+
+#### Scenario: Visual com download (teste automatizado)
+- **WHEN** o usuário escolhe "Realista" sem o kit `video_ia` instalado
+- **THEN** o card mostra "Precisa baixar" com o tamanho e o nome do kit "Vídeo por IA", e "Baixar agora" chama a instalação do kit `video_ia`
+
+#### Scenario: Escolher pelo card (verificação na tela)
+- **WHEN** o usuário escolhe "Livro ilustrado" na aba Configurações, salva e gera a imagem de uma cena
+- **THEN** a imagem sai em aquarela, sem ele ter escolhido modelo nem estilo
