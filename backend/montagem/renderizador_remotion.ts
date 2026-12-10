@@ -65,7 +65,7 @@ const serve_url_padrao = criar_resolvedor_serve_url(() => {
     dir_video_bundle,
     raiz_app,
     empacotado: (process.env.GANGOY_DIR_VIDEO_BUNDLE ?? '').trim() !== '',
-    fazer_bundle: (raiz) => import('@remotion/bundler').then(({ bundle }) => bundle({ entryPoint: path.join(raiz, 'video', 'raiz.tsx'), rootDir: raiz })),
+    fazer_bundle: (raiz) => import('@remotion/bundler').then(({ bundle }) => bundle({ entryPoint: path.join(raiz, 'compartilhado', 'video', 'raiz.tsx'), rootDir: raiz })),
   }
 })
 

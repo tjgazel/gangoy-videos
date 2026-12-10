@@ -11,7 +11,7 @@ import { plugin_meta_token } from './electron/scripts/token_dev.cjs'
 
 export default defineConfig({
   main: {
-    // @remotion/bundler é devDependency (só o dev usa, para empacotar video/ na hora): fica externo,
+    // @remotion/bundler é devDependency (só o dev usa, para empacotar compartilhado/video/ na hora): fica externo,
     // senão o build do main tenta empacotar o webpack/lightningcss dele.
     plugins: [externalizeDepsPlugin({ include: ['@remotion/bundler'] })],
     build: {
@@ -43,7 +43,6 @@ export default defineConfig({
       alias: {
         '@compartilhado': path.join(__dirname, 'compartilhado'),
         // Composição do Remotion (preview com @remotion/player).
-        '@video': path.join(__dirname, 'video'),
         '@': path.join(__dirname, 'frontend/src'),
       },
     },

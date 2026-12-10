@@ -1,4 +1,5 @@
 // Spec estrutura-codigo (change organizar-backend-electron): onde fica cada parte do código.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -120,3 +121,26 @@ describe('Testes espelham as pastas do servidor', () => {
   })
 })
 
+
+describe('Pastas da raiz e código compartilhado', () => {
+  // Versionadas ou novas (não ignoradas pelo .gitignore): uma pasta nova na raiz falha aqui.
+  const PASTAS_RAIZ = ['.claude', '.dsh', '.opencode', 'backend', 'banco', 'compartilhado', 'electron', 'ferramentas', 'frontend', 'openspec', 'testes']
+
+  it('a raiz só tem as pastas combinadas', () => {
+    const saida = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: RAIZ, encoding: 'utf8' })
+    const pastas = [...new Set(saida.split('\n').filter((l) => l.includes('/')).map((l) => l.split('/')[0]))]
+      .filter((p) => existe(p))
+      .sort()
+    expect(pastas).toEqual([...PASTAS_RAIZ].sort())
+  })
+
+  it('código usado pelo frontend e pelo backend (ou pelo vídeo) fica em compartilhado/', () => {
+    expect(subpastas('compartilhado')).toEqual(['contratos', 'video'])
+  })
+
+  it('compartilhado/ não importa backend/, frontend/, electron/ nem o alias @/', () => {
+    const re = /from\s+['"](?:@\/|(?:\.\.\/)+(?:backend|frontend|electron)\/)/
+    const ruins = listar('compartilhado').filter((a) => /\.tsx?$/.test(a) && re.test(ler(a)))
+    expect(ruins).toEqual([])
+  })
+})

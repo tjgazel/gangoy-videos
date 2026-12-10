@@ -1,6 +1,6 @@
 // narracao-primeiro · 5.3 · Visual de uma cena: imagem com Ken Burns, vídeo (com último quadro congelado) ou espera.
 import { AbsoluteFill, OffthreadVideo, useVideoConfig } from 'remotion'
-import type { ItemCena } from '../compartilhado/contratos/linha_do_tempo'
+import type { ItemCena } from '../contratos/linha_do_tempo'
 import { familia_fonte } from './fontes'
 import { KenBurns } from './ken_burns'
 

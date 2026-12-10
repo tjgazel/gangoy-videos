@@ -1,4 +1,4 @@
-// Entrada do bundle do Remotion (registerRoot). Também é a raiz de entrada de `video/` para o sem_orfaos.
+// Entrada do bundle do Remotion (registerRoot); o backend empacota a partir deste arquivo.
 import { Composition, registerRoot } from 'remotion'
 import { ALTURA, calcular_metadados, Episodio, FPS, LARGURA, LINHA_DO_TEMPO_PADRAO, type PropsEpisodio } from './episodio'
 

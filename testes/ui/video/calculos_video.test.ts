@@ -8,7 +8,7 @@ import {
   palavra_ativa_no_quadro,
   progresso_da_cena,
   transformacao_ken_burns,
-} from '../../../video/calculos'
+} from '../../../compartilhado/video/calculos'
 
 const FPS = 30
 const visual = { tipo: 'espera', numero: 1 } as const

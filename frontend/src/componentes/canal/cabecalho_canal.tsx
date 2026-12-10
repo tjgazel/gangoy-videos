@@ -1,7 +1,7 @@
 // Cabeçalho da tela do canal: faixa com as cores da marca, avatar, nome na fonte dos títulos, idioma e selo infantil.
 import { Languages } from 'lucide-react'
 import { url_logo, type CanalDetalhado } from '@/api'
-import { familia_fonte } from '@/lib/fontes'
+import { familia_fonte } from '@compartilhado/video/familia_fonte'
 import { Badge } from '@/components/ui/badge'
 import { AvatarCanal } from '@/componentes/comum/avatar_canal'
 import { nome_idioma } from '@/lib/idiomas'

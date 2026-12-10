@@ -8,6 +8,8 @@ context: |
   O modelo roda no Ollama local, com janela de contexto curta (cerca de 98k tokens)
   e limite de saída de 8k: artefatos enxutos, sem repetir texto entre eles.
   Termos técnicos consagrados (commit, branch, mock, deploy) ficam em inglês.
+  Onde fica cada parte do código: spec estrutura-codigo (conferida por
+  testes/estrutura/estrutura_codigo.test.ts). Código usado por mais de um lado vai em compartilhado/.
 
 rules:
   proposal:
@@ -18,6 +20,7 @@ rules:
     - Marque cada cenário como teste automatizado ou verificação na tela.
   design:
     - Registre só decisões e alternativas descartadas; não repita o proposal.
+    - Todo arquivo novo segue a spec estrutura-codigo; pasta nova (na raiz, em backend/ ou em compartilhado/) entra com delta de estrutura-codigo e ajuste do teste de estrutura.
   tasks:
     - Cada tarefa mexe em no máximo 5 arquivos; se passar disso, divida em outra tarefa antes de gravar.
     - Cada tarefa cita os requisitos ou cenários que cobre e só depende de tarefas anteriores.

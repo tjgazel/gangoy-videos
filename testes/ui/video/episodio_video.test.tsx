@@ -3,7 +3,7 @@ import { render, waitFor } from '@testing-library/react'
 import { Player } from '@remotion/player'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LinhaDoTempo } from '@compartilhado/contratos/linha_do_tempo'
-import { Episodio, metadados_episodio } from '@video/episodio'
+import { Episodio, metadados_episodio } from '@compartilhado/video/episodio'
 
 const FPS = 30
 // 3 cenas: [0; 2,4] imagem, [2,4; 4] espera, [4; 5,8] imagem. Duas falas.

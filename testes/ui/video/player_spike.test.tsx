@@ -2,7 +2,7 @@
 import { render, waitFor } from '@testing-library/react'
 import { Player } from '@remotion/player'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Episodio, LINHA_DO_TEMPO_PADRAO, metadados_episodio } from '@video/episodio'
+import { Episodio, LINHA_DO_TEMPO_PADRAO, metadados_episodio } from '@compartilhado/video/episodio'
 import type { LinhaDoTempo } from '@compartilhado/contratos/linha_do_tempo'
 
 describe('Player do Remotion no renderer', () => {

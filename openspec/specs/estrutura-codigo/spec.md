@@ -55,3 +55,14 @@ Cada subpasta de `testes/backend/` SHALL ter o mesmo nome de uma pasta de `backe
 #### Scenario: Testes do Electron (teste automatizado)
 - **WHEN** o teste procura, fora de `testes/electron/`, arquivos de teste que importam `electron/`
 - **THEN** nenhum é encontrado
+
+### Requirement: Pastas da raiz e código compartilhado
+A raiz do repositório SHALL ter só as pastas combinadas; pastas ignoradas pelo `.gitignore` não contam. Código usado por mais de um lado (frontend, backend, Electron ou a composição do vídeo do Remotion) SHALL ficar em `compartilhado/`, que SHALL NOT importar `backend/`, `frontend/`, `electron/` nem o alias `@/`.
+
+#### Scenario: Pasta nova na raiz (teste automatizado)
+- **WHEN** o teste lista as pastas da raiz versionadas ou novas não ignoradas
+- **THEN** elas são exatamente `backend/`, `banco/`, `compartilhado/`, `electron/`, `ferramentas/`, `frontend/`, `openspec/`, `testes/`, `.claude/`, `.dsh/` e `.opencode/`, e uma pasta a mais faz o teste falhar
+
+#### Scenario: Código compartilhado (teste automatizado)
+- **WHEN** o teste lista as subpastas de `compartilhado/` e os imports dos seus arquivos
+- **THEN** as subpastas são `contratos` (contratos zod) e `video` (composição do Remotion, usada na prévia e no render), e nenhum arquivo importa `backend/`, `frontend/`, `electron/` ou `@/`

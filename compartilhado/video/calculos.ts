@@ -6,7 +6,7 @@ import type {
   LinhaDoTempo,
   MovimentoKenBurnsLinha,
   PalavraLegenda,
-} from '../compartilhado/contratos/linha_do_tempo'
+} from '../contratos/linha_do_tempo'
 
 // Mesmo zoom máximo do Ken Burns do ffmpeg (backend/midia/ken_burns.ts).
 export const ZOOM_MAXIMO_KEN_BURNS = 0.15

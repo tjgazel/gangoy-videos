@@ -6,7 +6,7 @@ import '@fontsource/bebas-neue/400.css'
 import '@fontsource/oswald/400.css'
 import '@fontsource/playfair-display/400.css'
 import '@fontsource/cinzel/400.css'
-import { familia_fonte } from '../frontend/src/lib/fontes'
+import { familia_fonte } from './familia_fonte'
 
 export { familia_fonte }
 

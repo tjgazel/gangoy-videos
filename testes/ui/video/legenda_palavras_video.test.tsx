@@ -3,8 +3,8 @@ import { render, waitFor } from '@testing-library/react'
 import { Player } from '@remotion/player'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EstiloLegenda, ItemLegenda } from '@compartilhado/contratos/linha_do_tempo'
-import { LegendaPalavras } from '@video/legenda_palavras'
-import { familia_fonte } from '@video/fontes'
+import { LegendaPalavras } from '@compartilhado/video/legenda_palavras'
+import { familia_fonte } from '@compartilhado/video/familia_fonte'
 
 const FPS = 30
 const estilo: EstiloLegenda = {

@@ -28,6 +28,11 @@ Funcionalidade nova ou grande (lógica nova em mais de 1 arquivo, ou mais de 3 t
 - As regras específicas deste projeto (tamanho de tarefa, teste primeiro, resumo por tarefa) estão em `openspec/config.yaml` e já entram nos artefatos e no `apply`.
 - Ao receber "continuar" ou uma ordem de executar, aja na mesma resposta (chame a ferramenta). Nunca encerre o turno só descrevendo o que vai fazer.
 
+## Estrutura do código (vale para toda change)
+- A spec `openspec/specs/estrutura-codigo/spec.md` diz onde fica cada parte, e `testes/estrutura/estrutura_codigo.test.ts` a confere: pasta nova na raiz, pasta nova em `backend/` ou `compartilhado/`, ou import fora do lugar faz a suíte falhar.
+- Código usado por mais de um lado (frontend, backend, Electron, vídeo do Remotion) fica em `compartilhado/`; ele não importa `backend/`, `frontend/` nem `electron/`.
+- Ao propor uma change que cria pasta ou move código entre lados, inclua o delta de `estrutura-codigo` e o ajuste do teste. Não crie pasta na raiz sem isso.
+
 ## Testes visuais (obrigatório)
 - **Toda verificação na tela usa o Chrome** (Claude in Chrome, a extensão no Chrome do usuário). Não troque por outro navegador nem dê a verificação visual por feita só pela API ou pelos testes automatizados.
 - Se o Chrome não estiver disponível, pare e avise o usuário em vez de usar outro caminho.

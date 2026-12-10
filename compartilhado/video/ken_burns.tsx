@@ -1,6 +1,6 @@
 // narracao-primeiro · 5.3 · Imagem com Ken Burns: escala em torno do centro e deslocamento em fração do quadro.
 import { AbsoluteFill, Img, useCurrentFrame } from 'remotion'
-import type { MovimentoKenBurnsLinha } from '../compartilhado/contratos/linha_do_tempo'
+import type { MovimentoKenBurnsLinha } from '../contratos/linha_do_tempo'
 import { transformacao_ken_burns } from './calculos'
 
 // Dentro de uma `Sequence` da cena: o quadro local vai de 0 a `duracao_quadros`.

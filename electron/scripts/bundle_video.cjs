@@ -8,7 +8,7 @@ async function main() {
   const raiz = path.resolve(__dirname, '../..')
   const saida = path.join(raiz, 'out', 'video-bundle')
   await bundle({
-    entryPoint: path.join(raiz, 'video', 'raiz.tsx'),
+    entryPoint: path.join(raiz, 'compartilhado', 'video', 'raiz.tsx'),
     outDir: saida,
     rootDir: raiz,
   })

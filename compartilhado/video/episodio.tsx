@@ -9,7 +9,7 @@ import {
   type ItemLegenda,
   type ItemNarracao,
   type LinhaDoTempo,
-} from '../compartilhado/contratos/linha_do_tempo'
+} from '../contratos/linha_do_tempo'
 import { duracao_em_quadros } from './calculos'
 import { LegendaPalavras } from './legenda_palavras'
 import { VisualCena } from './visual_cena'

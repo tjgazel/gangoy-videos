@@ -4,7 +4,7 @@
 import { useState, type FormEvent } from 'react'
 import { Check, LoaderCircle } from 'lucide-react'
 import { url_logo, type CanalDetalhado, type IdiomaCanal } from '@/api'
-import { familia_fonte } from '@/lib/fontes'
+import { familia_fonte } from '@compartilhado/video/familia_fonte'
 import { FONTES_TITULOS, type FonteTitulos } from '@compartilhado/contratos/canal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

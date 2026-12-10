@@ -4,7 +4,7 @@
 // - @fontsource/jetbrains-mono, bebas-neue, oswald, playfair-display e cinzel (peso 400, estáticos)
 //   registram o próprio nome ('JetBrains Mono', 'Bebas Neue', 'Oswald', 'Playfair Display', 'Cinzel').
 // Ao trocar um pacote por outro (ex.: estático → variável), ajuste a família aqui.
-import type { FonteTitulos } from '@compartilhado/contratos/canal'
+import type { FonteTitulos } from '../contratos/canal'
 
 const FAMILIA: Record<FonteTitulos, string> = {
   Inter: "'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",

@@ -69,7 +69,7 @@ Ao abrir um banco cuja tabela `migrations` cita um arquivo que não existe na pa
 
 #### Scenario: Banco das migrações antigas (teste automatizado)
 - **WHEN** o banco é aberto sobre um arquivo cuja `migrations` tem `041_canais.sql` e 1 projeto
-- **THEN** existe `gangoy.sqlite.antigo-<data>` com o projeto, o banco novo tem só `001_esquema.sql` em `migrations` e o log cita o arquivo guardado
+- **THEN** existe `gangoy.sqlite.antigo-<data>` com o projeto, o banco novo tem em `migrations` todas as migrações da pasta e o log cita o arquivo guardado
 
 #### Scenario: Renomeação falha (teste automatizado)
 - **WHEN** o arquivo antigo não pode ser renomeado

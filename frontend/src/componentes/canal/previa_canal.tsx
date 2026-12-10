@@ -1,4 +1,4 @@
-import { familia_fonte } from '@/lib/fontes'
+import { familia_fonte } from '@compartilhado/video/familia_fonte'
 import { iniciais } from '@/componentes/comum/avatar_canal'
 
 export interface PreviaCanalProps {

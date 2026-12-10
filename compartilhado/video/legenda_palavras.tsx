@@ -1,7 +1,7 @@
 // narracao-primeiro · 5.2 · Legenda queimada: um bloco por vez, a palavra falada na cor de destaque.
 import { useEffect, useState } from 'react'
 import { AbsoluteFill, cancelRender, continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion'
-import type { EstiloLegenda, ItemLegenda } from '../compartilhado/contratos/linha_do_tempo'
+import type { EstiloLegenda, ItemLegenda } from '../contratos/linha_do_tempo'
 import { legenda_no_quadro, palavra_ativa_no_quadro } from './calculos'
 import { aguardar_fonte, familia_fonte } from './fontes'
 

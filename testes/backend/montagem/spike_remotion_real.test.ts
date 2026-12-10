@@ -51,7 +51,7 @@ describe('spike do Remotion (render real)', () => {
     const pronto = path.join(raiz, 'out', 'video-bundle')
     const serveUrl = existsSync(path.join(pronto, 'index.html'))
       ? pronto
-      : await bundle({ entryPoint: path.join(raiz, 'video', 'raiz.tsx'), rootDir: raiz })
+      : await bundle({ entryPoint: path.join(raiz, 'compartilhado', 'video', 'raiz.tsx'), rootDir: raiz })
     const linha_do_tempo = {
       versao: 1, fps: 30, largura: 1080, altura: 1920, duracao_s: 3,
       estilo_legenda: { fonte: 'Inter', cor_texto: '#FFFFFF', cor_destaque: '#F5B700', posicao: 'baixo', max_palavras: 4 },
