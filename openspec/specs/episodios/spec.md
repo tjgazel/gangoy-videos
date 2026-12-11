@@ -125,11 +125,11 @@ Depois do último bloco, se a soma do episódio ficar abaixo de `(duracao_min �
 ### Requirement: Normalização e nova tentativa na fase 2
 Antes de validar a resposta da fase 2, o app SHALL normalizar cada cena:
 - `texto_fala` ausente vira "";
-- `duracao_s` é arredondada e fica entre 3 e 6, nunca abaixo de `ceil(palavras da fala × 60 / ppm) + 1` (o tempo da fala no ritmo do formato da série, com folga).
+- `duracao_s` é arredondada e fica na faixa do modo de vídeo da série (`ken_burns` de 3 a 12 s; `movimento` de 3 a 6 s, porque o vídeo IA não passa de 6 s), nunca abaixo de `ceil(palavras da fala × 60 / ppm) + 1` (o tempo da fala no ritmo do formato da série, com folga).
 
 #### Scenario: Duração ajustada (teste automatizado)
-- **WHEN** numa série com `ppm` 150 o fake devolve cenas com `duracao_s` 7, 2 e 4,6, e uma fala de 12 palavras com `duracao_s` 3
-- **THEN** as cenas são gravadas com 6, 3, 5 e 6 s, sem erro
+- **WHEN** numa série em `ken_burns` com `ppm` 150 o fake devolve cenas com `duracao_s` 7, 2 e 4,6, e uma fala de 12 palavras com `duracao_s` 3
+- **THEN** as cenas são gravadas com 7, 3, 5 e 6 s, sem erro
 
 ### Requirement: Fala longa dividida e nova tentativa
 O prompt da fase 2 SHALL pedir falas de até `round(ppm / 60 × duracao_s)` palavras, com o `ppm` do formato da série. Depois da normalização, o servidor SHALL dividir em cenas seguidas uma fala com mais palavras que `round(ppm / 60 × d)`, sendo `d` a maior duração da faixa do projeto, cortando no fim de frase, no ponto e vírgula ou na vírgula mais perto do meio (ou no espaço, se não houver nenhum). As cenas resultantes SHALL ter o mesmo falante, a mesma descrição e o mesmo prompt visual, e cada uma SHALL ter a duração recalculada.
