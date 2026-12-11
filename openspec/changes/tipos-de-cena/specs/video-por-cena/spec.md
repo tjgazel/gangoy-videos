@@ -23,7 +23,7 @@ A duração do clipe de vídeo de uma cena `video_ia` SHALL ser a do áudio da v
 
 ### Requirement: Movimento Ken Burns determinístico
 **Reason**: a imagem passa a ser animada só no Remotion; o clipe Ken Burns em ffmpeg sai (design D7).
-**Migration**: o movimento da imagem pela seed está em `render-remotion` ("Imagem animada no Remotion"); os `video.mp4` antigos de cenas de imagem são ignorados.
+**Migration**: a imagem já é animada com Ken Burns na composição (specs `linha-do-tempo` e `render-remotion`); os `video.mp4` antigos de cenas de imagem são ignorados.
 
 ### Requirement: Job de vídeo Ken Burns
 **Reason**: o job `render_video` e o `ken_burns.ts` de ffmpeg saem (design D7).

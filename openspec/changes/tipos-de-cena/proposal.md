@@ -1,39 +1,36 @@
 # Proposal: tipos-de-cena
 
 ## Why
-Hoje todo episódio é uma sequência de imagens com o mesmo tratamento (Ken Burns ou vídeo IA para o projeto inteiro), sem gráficos, música nem efeitos sonoros. O app idealizado alterna tipos de cena (gráfico com a identidade do canal, imagem animada, vídeo IA só nos momentos-chave) e tem trilha sonora própria, tudo local. Os motores e os kits já estão prontos (change kits-e-motores); falta usá-los no episódio.
+Hoje todo episódio é uma sequência de imagens com o mesmo tratamento (Ken Burns ou vídeo IA para a série inteira), sem gráficos, música nem efeitos sonoros. O formato da série já guarda o estilo de cena (proporção de gráficos e de vídeo IA, gráficos usados, clima da música, efeitos), mas nada o usa. Os motores e os kits já estão prontos (change kits-e-motores); falta usá-los no episódio, guiados pelo formato.
 
 ## What Changes
-- **Tipo por cena:** cada cena passa a ter `tipo` = `grafico`, `imagem` (animada com Ken Burns no Remotion) ou `video_ia` (Wan 2.2 14B). A IA escolhe o tipo ao escrever as cenas; o usuário troca na tela do episódio. **BREAKING:** saem do projeto `modo_video`, `modelo_movimento` e `fallback_ken_burns`; o vídeo IA sem kit ou sem memória cai sempre para imagem animada.
-- **Gráficos programáticos** desenhados no Remotion com cor, fonte e logo do canal: cartela de título/capítulo, destaque de número/data (entra na palavra falada), citação/manchete e item de lista/Top N. Cena de gráfico não gera imagem.
-- **Música por bloco:** a IA divide o episódio em 2-3 blocos (abertura, meio, final) com o clima de cada um; o ACE-Step 1.5 gera uma faixa por bloco, com transição entre elas e volume que abaixa sozinho sob a narração (ducking).
-- **Efeitos sonoros** só nas cenas que pedirem: a IA descreve o som; o MMAudio (bf16) gera o efeito, guiado pelo vídeo nas cenas de vídeo IA.
-- **Linha do tempo versão 2** com as trilhas `musica` e `efeitos` e o visual `grafico`. **BREAKING:** a versão 1 deixa de ser aceita.
-- **Remove** o Ken Burns em ffmpeg (`render_video`, `video.mp4` de cena de imagem): a imagem é animada só no Remotion.
+- **Tipo por cena:** cada cena passa a ter `tipo` = `grafico`, `imagem` (animada com Ken Burns no Remotion, como já é hoje) ou `video_ia` (Wan 2.2 14B). A IA escolhe o tipo ao escrever cada bloco, dentro dos tetos do `estilo_cena` do formato e do que o visual permite; o usuário troca na tela do episódio. **BREAKING:** saem do projeto `modo_video`, `modelo_movimento` e `fallback_ken_burns`; o vídeo IA sem kit ou sem memória cai sempre para imagem animada.
+- **Gráficos programáticos** desenhados no Remotion com cor, fonte e logo do canal: cartela, número/data (entra na palavra falada), citação/manchete e item de lista/Top N, só os modelos que o formato lista. Cena de gráfico não gera imagem.
+- **Música por bloco de escrita:** cada bloco traz o seu clima, guiado pelo `clima_musica` do formato; o ACE-Step 1.5 gera uma faixa por bloco, com crossfade entre elas e ducking sob a narração.
+- **Efeitos sonoros** na quantidade que o formato pede (`nenhum`, `poucos`, `frequentes`): a IA descreve o som; o MMAudio gera o efeito, guiado pelo vídeo nas cenas de vídeo IA.
+- **Linha do tempo versão 2** com as trilhas `musica` e `efeitos`, o visual `grafico` e a `marca`. **BREAKING:** a versão 1 deixa de ser aceita.
+- **Remove** o Ken Burns em ffmpeg (`render_video`, `video.mp4` de cena de imagem).
 
-Fora do escopo: transições entre cenas, mapas e infográficos, formatos e pacote de publicação (ponto 4 do roteiro), upscale SeedVR2, música com letra, sincronia labial, shorts.
+Fora do escopo: transições entre cenas, mapas e infográficos, referências visuais de personagem e cenário (change `referencias-visuais`), upscale SeedVR2, música com letra, sincronia labial, shorts, edição do clima da música.
 
 ## Capabilities
 
 ### New Capabilities
 - `graficos-cena`: modelos de gráfico programático, seus campos e o desenho no Remotion com a identidade do canal.
-- `trilha-sonora`: blocos de música do episódio, efeitos sonoros por cena, jobs do ACE-Step e do MMAudio, mixagem e ducking.
+- `trilha-sonora`: música por bloco, efeitos sonoros por cena, jobs do ACE-Step e do MMAudio, mixagem e ducking.
 
 ### Modified Capabilities
-- `enredo-cenas`: o LLM devolve `tipo`, campos de gráfico, efeito sonoro e blocos de música.
-- `edicao-cena`: tipo editável por cena; assinaturas de efeito e música.
-- `linha-do-tempo`: versão 2 com trilhas `musica` e `efeitos` e visual `grafico`.
-- `render-remotion`: desenha gráficos e mistura música e efeitos com ducking.
-- `video-por-cena`: vídeo IA só para cenas `video_ia`; sai o Ken Burns em ffmpeg.
-- `movimento-ia`: o job vale por cena e sempre cai para imagem animada.
-- `projetos`: saem `modo_video`, `modelo_movimento` e `fallback_ken_burns`.
-- `visual-projeto`: o visual diz se permite vídeo IA, em vez de fixar o modo de vídeo.
-- `tela-episodio`: seletor de tipo, editor de gráfico, efeito sonoro e painel de música.
+- `formatos-serie`: o `estilo_cena` passa a guiar a geração.
+- `enredo-cenas`, `episodios`: tipo, gráfico, efeito e clima na resposta do bloco; faixa de duração pelo visual.
+- `edicao-cena`, `tela-episodio`: tipo editável, editor de gráfico, efeito, painel de música.
+- `linha-do-tempo`, `render-remotion`: versão 2, gráficos, música e efeitos.
+- `video-por-cena`, `movimento-ia`, `render-comfyui`, `permissoes-ferramentas`, `pipeline-producao`: vídeo IA só nas cenas `video_ia`; sai o Ken Burns em ffmpeg.
+- `instancias-comfyui`: jobs de música e efeito no grupo do ComfyUI.
+- `projetos`, `visual-projeto`, `painel-projeto`, `telas-projeto`, `esquema-banco`: sai o modo de vídeo; o visual diz se permite vídeo IA.
 
 ## Impact
-- Banco (`001_esquema.sql` reescrita): colunas novas em `cenas` e `episodios`; colunas removidas em `projetos`. Banco de teste recriado.
-- Backend: `backend/roteiro` (esquema e prompts do LLM), `backend/midia` (plano de mídia por tipo, jobs novos `gerar_musica` e `gerar_efeito`), `backend/comfyui` (grafos ACE-Step e MMAudio), `backend/linha_do_tempo`, `backend/fila/manipuladores_jobs.ts`.
-- Contratos: `linha_do_tempo.ts` (v2), `cena.ts`, `projeto.ts`, `episodio`.
-- Remotion (`compartilhado/video/`): componentes de gráfico e áudio.
-- Frontend: tela do episódio e configurações da série.
-- Exige o kit `base` (ACE-Step, MMAudio) instalado para música e efeitos.
+- Banco: migração nova em `banco/migrations/` (recria `projetos`, colunas novas em `cenas` e `episodios`), preservando os dados.
+- Backend: `backend/roteiro`, `backend/midia`, `backend/comfyui`, `backend/linha_do_tempo`, `backend/modelos/visuais.ts`, `backend/fila`.
+- Contratos: `linha_do_tempo.ts` (v2), `cena.ts`, `projeto.ts`, `grafico.ts` (novo).
+- Remotion (`compartilhado/video/`): gráficos e áudio. Frontend: tela do episódio e aba Configurações.
+- Exige o kit `base` (ACE-Step, MMAudio) para música e efeitos. Depende da change `referencias-visuais` para as tarefas de mídia da cena (design D12).

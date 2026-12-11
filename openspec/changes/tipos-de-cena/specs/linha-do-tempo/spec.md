@@ -16,7 +16,7 @@ A linha do tempo SHALL ser um JSON com `versao` (inteiro, hoje 2), `fps`, `largu
 - **THEN** a validação falha citando o tipo de trilha
 
 ### Requirement: Visual da cena na linha do tempo
-Cada item da trilha `cenas` SHALL dizer o visual da cena: `grafico` (o gráfico da cena, com os seus campos e o instante de entrada), `video` (o vídeo de movimento por IA de uma cena `video_ia`, com o último quadro congelado se for mais curto que a cena), `imagem` (a imagem da cena animada, na duração toda da cena, também para a cena `video_ia` que caiu para imagem) ou `espera` (sem imagem nem vídeo).
+Cada item da trilha `cenas` SHALL dizer o visual da cena: `grafico` (o gráfico da cena, com os seus campos e o instante de entrada), `video` (o vídeo de movimento por IA de uma cena `video_ia`, com o último quadro congelado se for mais curto que a cena), `imagem` (a imagem da cena com o movimento Ken Burns escolhido, na duração toda da cena, também para a cena `video_ia` que caiu para imagem) ou `espera` (sem imagem nem vídeo).
 
 #### Scenario: Vídeo mais curto que a fala (teste automatizado)
 - **WHEN** a cena `video_ia` tem `video.mp4` de 4 s e a fala ocupa 7 s
