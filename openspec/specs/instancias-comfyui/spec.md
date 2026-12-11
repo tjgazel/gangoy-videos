@@ -51,3 +51,10 @@ A tela Sistema SHALL mostrar uma linha por GPU com nome, VRAM, se o ComfyUI roda
 #### Scenario: Duas instâncias reais (verificação na tela)
 - **WHEN** o app inicia com as duas placas ligadas e o usuário renderiza as imagens de um episódio
 - **THEN** a tela Sistema mostra as duas instâncias ativas, e as imagens saem das duas placas (coluna `gpu` dos jobs com `0` e `1`)
+
+### Requirement: Job de candidata no grupo do ComfyUI
+O job `render_referencia` SHALL entrar na fila sem placa fixa, no grupo do ComfyUI, com as mesmas regras de escolha de placa e de tempo estimado dos outros jobs do grupo, gravando a placa em `gpu` ao começar e usando só a instância dessa placa.
+
+#### Scenario: Candidatas nas duas placas (teste automatizado)
+- **WHEN** há duas placas no grupo, sem histórico de tempo, e chegam os 4 jobs `render_referencia` de uma ficha
+- **THEN** as duas placas executam ao mesmo tempo, dois jobs por vez, e cada job usa a URL da porta da sua placa
