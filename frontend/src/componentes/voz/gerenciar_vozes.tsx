@@ -44,7 +44,7 @@ export function GerenciarVozes({ on_fechar, on_vozes_alteradas }: GerenciarVozes
                 key={v.id} voz={v} editando={g.editando === v.id} nome_editado={g.nome_editado} salvando_nome={g.salvando_nome}
                 tocando={g.tocando === v.id} on_nome_editado={g.set_nome_editado} on_salvar_nome={() => void g.salvar_renomear()}
                 on_cancelar_nome={g.cancelar_renomear} on_ouvir={() => void g.ouvir(v.id)}
-                on_renomear={() => g.abrir_renomear(v)} on_excluir={() => g.set_a_excluir(v)}
+                on_renomear={() => g.abrir_renomear(v)} on_excluir={() => g.set_a_excluir(v)} usos={g.usos_de(v.id)}
               />
             ))}
           </ul>
@@ -67,7 +67,7 @@ export function GerenciarVozes({ on_fechar, on_vozes_alteradas }: GerenciarVozes
         </div>
         <DialogoConfirmar
           aberto={g.a_excluir !== null} titulo={`Apagar a voz "${g.a_excluir?.nome ?? ''}"?`}
-          descricao={`A voz sai da lista. Se ela estiver em uso num projeto, o app avisa e não apaga.${g.a_excluir?.padrao ? ' Uma voz padrão pode voltar com "Restaurar vozes padrão".' : ''}`}
+          descricao={`A voz sai da lista e o arquivo dela é apagado.${g.a_excluir?.padrao ? ' Uma voz padrão pode voltar com "Restaurar vozes padrão".' : ''}`}
           texto_confirmar="Apagar" destrutivo ocupado={g.excluindo} testid="confirmar-exclusao"
           testid_confirmar="confirmar-exclusao-sim" testid_cancelar="confirmar-exclusao-nao"
           on_confirmar={() => void g.confirmar_exclusao()} on_cancelar={() => g.set_a_excluir(null)}

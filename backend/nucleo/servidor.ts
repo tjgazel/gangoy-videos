@@ -4,7 +4,7 @@ import express from 'express'
 import { type Server } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { type DatabaseSync } from 'node:sqlite'
 import path from 'node:path'
 import { abrir_banco, definir_config, obter_config } from './banco'
@@ -60,7 +60,8 @@ import { CHAVE_GPUS_COMFYUI, registrar_rotas_recursos, type OpcoesRecursos } fro
 import { gpus_comfyui_efetivas } from '../fila/agendador_gpu'
 import { fonte_sistema, type FonteRecursos } from '../sistema/perfil_recursos'
 // F1 · T-3 · Projetos + Personagens (C-1, C-2).
-import { criar_projeto, atualizar_projeto, obter_projeto, listar_projetos, excluir_projeto } from '../projetos/projetos'
+import { criar_projeto, atualizar_projeto, obter_projeto, listar_projetos } from '../projetos/projetos'
+import { apagar_serie, resumo_exclusao } from '../projetos/apagar_serie'
 import { criar_personagem, obter_personagem, listar_personagens, atualizar_voz_personagem } from '../personagens/personagens'
 import { validar_projeto, validar_projeto_criacao } from '../projetos/esquema_projeto'
 import { validar_personagem, validar_voz_personagem } from '../personagens/esquema_personagem'
@@ -203,6 +204,8 @@ export interface DepsServidor {
   relogio?: Relogio
   // executor-jobs · D-6 · Manipuladores por nome de job (testes registram os seus).
   manipuladores?: Partial<Record<string, ManipuladorJob>>
+  // apagar-serie · D1 · Teto da espera pelos jobs em execução ao apagar a série (padrão 10 s; testes baixam).
+  espera_apagar_serie_ms?: number
   // video-ken-burns · ffmpeg do vídeo Ken Burns (testes injetam binário e executor falsos).
   deps_video?: Partial<DepsVideoKenBurns>
   // voz-e-montagem-na-tela · D13 · Sonda de duração (ffprobe) da rota de montagem. Sem ela (testes),
@@ -575,20 +578,20 @@ export function criar_servidor(
     res.json({ projeto })
   })
 
-  app.delete('/api/projetos/:id', (req, res) => {
-    const projeto = obter_projeto(banco, req.params.id)
-    if (!projeto) {
+  // apagar-serie · D3 · Resumo do que a exclusão apaga (sem efeito colateral).
+  app.get('/api/projetos/:id/exclusao', (req, res) => {
+    const resumo = resumo_exclusao(banco, req.params.id)
+    if (!resumo) {
       res.status(404).json({ erro: 'Projeto não encontrado.' })
       return
     }
-    excluir_projeto(banco, req.params.id)
-    // A pasta `projetos/<alias>` sai junto; sem alias válido não apaga nada (nunca a pasta `projetos`).
-    const alias = projeto.alias
-    if (alias && !alias.includes('/') && !alias.includes('\\') && alias !== '.' && alias !== '..') {
-      const workspace = obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
-      rmSync(pasta_projeto(workspace, alias), { recursive: true, force: true })
-    }
-    res.json({ ok: true })
+    res.json(resumo)
+  })
+
+  // apagar-serie · D1 · Cancela os jobs, apaga a série e a pasta; as vozes dela ficam sem dono.
+  app.delete('/api/projetos/:id', async (req, res) => {
+    const workspace = obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+    res.json(await apagar_serie({ banco, executor, workspace, espera_max_ms: deps.espera_apagar_serie_ms }, req.params.id))
   })
 
   // F1 · T-3 · Personagens (C-2): seed determinístico (DT-2); 409 em nome duplicado.

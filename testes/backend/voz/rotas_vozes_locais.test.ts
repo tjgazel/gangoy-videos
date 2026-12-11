@@ -382,7 +382,7 @@ describe('rotas de vozes próprias', () => {
     expect(((await r2.json()) as { erro: string }).erro).toBe('Voz não encontrada.')
   })
 
-  it('DELETE de voz em uso: 409 em pt-BR citando o projeto, com a lista de usos', async () => {
+  it('DELETE de voz em uso: 409 em pt-BR citando canal e série, com os usos {canal, serie, onde}', async () => {
     const criada = await fetch(`${baseA}/api/vozes-locais/desenhada`, json({ nome: 'Em uso', descricao: 'voz do narrador', semente: 11 }))
     const { voz } = (await criada.json()) as RespostaVozLocal
     const p = await fetch(`${baseA}/api/projetos`, json({ titulo: 'Projeto Narrado', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(baseA), formato_id: 'pronto:ficcao' }))
@@ -391,9 +391,19 @@ describe('rotas de vozes próprias', () => {
     instA!.banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run(voz.voz_id, projeto.id)
     const r = await fetch(`${baseA}/api/vozes-locais/${voz.id}`, { method: 'DELETE' })
     expect(r.status).toBe(409)
-    const corpo = (await r.json()) as { erro: string; usos: string[] }
+    const corpo = (await r.json()) as { erro: string; sugestao: string; usos: { canal: string | null; serie: string; onde: string }[] }
+    const canal = (instA!.banco.prepare('SELECT c.nome AS n FROM canais c JOIN projetos p ON p.canal_id = c.id WHERE p.id = ?').get(projeto.id) as { n: string }).n
     expect(corpo.erro).toContain('está em uso')
-    expect(corpo.usos).toEqual(['narrador do projeto "Projeto Narrado"'])
+    expect(corpo.erro).toContain(`${canal} › Projeto Narrado`)
+    expect(corpo.sugestao).toContain('Troque a voz')
+    expect(corpo.usos).toEqual([{ canal, serie: 'Projeto Narrado', onde: 'narrador' }])
+    // a lista traz os usos de cada voz; voz sem uso traz lista vazia
+    const lista = ((await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais).vozes
+    expect(lista.find((v) => v.id === voz.id)!.usos).toEqual(corpo.usos)
+    expect(lista.filter((v) => v.id !== voz.id).every((v) => (v.usos ?? []).length === 0)).toBe(true)
+    // trocada a voz no narrador, a exclusão passa (204)
+    instA!.banco.prepare('UPDATE projetos SET voz_narrador = NULL WHERE id = ?').run(projeto.id)
+    expect((await fetch(`${baseA}/api/vozes-locais/${voz.id}`, { method: 'DELETE' })).status).toBe(204)
   })
 
   // renomear-voz · 1.2 · PATCH /api/vozes-locais/:id: só o nome muda.

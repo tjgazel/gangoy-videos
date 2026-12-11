@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { CampoLogoCanal } from '@/componentes/canal/campo_logo_canal'
 import { PreviaCanal } from '@/componentes/canal/previa_canal'
+import { SecaoApagarCanal } from '@/componentes/canal/secao_apagar_canal'
 import { CampoCor } from '@/componentes/comum/campo_cor'
 import { useCanaisStore } from '@/stores/canais'
 
@@ -184,6 +185,8 @@ export default function Identidade({ canal }: { canal: CanalDetalhado }) {
         fonte={fonte}
         logo={logo}
       />
+
+      <SecaoApagarCanal canal_id={canal.id} nome={canal.nome} />
     </div>
   )
 }

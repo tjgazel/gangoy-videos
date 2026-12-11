@@ -9,12 +9,20 @@
 //        direto no <audio>, sem header extra a expor no CORS).
 // POST   /api/vozes-locais/checagem  (CorpoChecagemVozLocal, JSON até 5 MB) → 200 ChecagemVoz
 //        (vozes-automaticas · 4.2 · D9). Roda na CPU e não salva nada; WAV inválido → 400.
-// DELETE /api/vozes-locais/:id        → 204 | 404 | 409 { erro, sugestao, usos: string[] }
+// DELETE /api/vozes-locais/:id        → 204 | 404 | 409 { erro, sugestao, usos: UsoVozApi[] }
+//        (apagar-serie · D8: voz em uso em qualquer série não se apaga; cada voz de GET traz `usos`).
 // Erros: { erro, sugestao } em pt-BR (400 nos dados inválidos).
 
 export type TipoVozLocalApi = 'desenhada' | 'clonada'
 export type GeneroVozLocalApi = 'feminino' | 'masculino'
 export type FaixaEtariaVozLocalApi = 'crianca' | 'adulto' | 'idoso'
+
+// apagar-serie · 2.1 (D8) · Onde a voz é usada: `canal` nulo = série sem canal; `onde` = "narrador" ou "personagem <nome>".
+export interface UsoVozApi {
+  canal: string | null
+  serie: string
+  onde: string
+}
 
 export interface VozLocalApi {
   id: string
@@ -37,6 +45,8 @@ export interface VozLocalApi {
   link_fonte: string | null
   // vozes-automaticas · 1.3: série dona da voz gerada (nulo nas vozes padrão e do usuário).
   projeto_id: string | null
+  // apagar-serie · 2.1: usos da voz (só em GET /api/vozes-locais); lista vazia = pode apagar.
+  usos?: UsoVozApi[]
 }
 
 export interface RespostaListaVozesLocais {

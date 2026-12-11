@@ -7,6 +7,7 @@ import { mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { VOZES_PADRAO, e_voz_padrao, id_voz_padrao, type IdiomaVozPadrao, type VozPadrao } from '../../compartilhado/contratos/vozes_padrao'
+import type { UsoVozApi } from '../../compartilhado/contratos/vozes_locais'
 import { ErroOperacional } from '../nucleo/erros'
 import type { ExecutarFfmpeg, FuncaoSondar } from '../nucleo/executar_ffmpeg'
 import { criar_semeador_vozes_padrao, type AvisoVozesPadrao, type NovaVozPadrao } from './semear_vozes_padrao'
@@ -80,12 +81,16 @@ export interface DepsVozesLocais {
   avisar?: (mensagem: string) => void // padrão: console.warn (amostra ausente no pacote)
 }
 
+export type UsoVoz = UsoVozApi
+
 export interface VozesLocais {
   listar(): VozLocal[]
   obter(id: string): VozLocal | null
   criar_desenhada(dados: DadosVozDesenhada): VozLocal
   clonar(dados: DadosVozClonada): Promise<VozLocal>
   excluir(id: string): void
+  // apagar-serie · 2.1 (D8): onde a voz (`voxcpm/<id>`) é usada, com canal e série.
+  usos(voz_id: string): UsoVoz[]
   // renomear-voz · 1.2 · Troca só o nome (id, tipo, descrição, semente, gênero e faixa ficam).
   renomear(id: string, nome: string): VozLocal
   // vozes-padrao: cadastra as chaves ainda não semeadas neste workspace e devolve as inseridas.
@@ -211,20 +216,24 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
     return obter(l.id)!
   }
 
-  // Onde a voz é usada: narrador de projetos e vozes de personagens.
-  const usos = (voz_id: string): string[] => {
+  // Onde a voz é usada, em qualquer série de qualquer canal: narrador e vozes de personagens.
+  const usos = (voz_id: string): UsoVoz[] => {
     const narrador = banco
-      .prepare('SELECT titulo FROM projetos WHERE voz_narrador = ? ORDER BY titulo')
-      .all(voz_id) as { titulo: string }[]
+      .prepare(
+        `SELECT cn.nome AS canal, p.titulo AS serie FROM projetos p LEFT JOIN canais cn ON cn.id = p.canal_id
+         WHERE p.voz_narrador = ? ORDER BY cn.nome, p.titulo`,
+      )
+      .all(voz_id) as { canal: string | null; serie: string }[]
     const personagens = banco
       .prepare(
-        `SELECT p.titulo AS titulo, c.nome AS nome FROM personagens c JOIN projetos p ON p.id = c.projeto_id
-         WHERE c.voz = ? ORDER BY p.titulo, c.nome`,
+        `SELECT cn.nome AS canal, p.titulo AS serie, c.nome AS nome
+         FROM personagens c JOIN projetos p ON p.id = c.projeto_id LEFT JOIN canais cn ON cn.id = p.canal_id
+         WHERE c.voz = ? ORDER BY cn.nome, p.titulo, c.nome`,
       )
-      .all(voz_id) as { titulo: string; nome: string }[]
+      .all(voz_id) as { canal: string | null; serie: string; nome: string }[]
     return [
-      ...narrador.map((u) => `narrador do projeto "${u.titulo}"`),
-      ...personagens.map((u) => `projeto "${u.titulo}", personagem ${u.nome}`),
+      ...narrador.map((u) => ({ canal: u.canal ?? null, serie: u.serie, onde: 'narrador' })),
+      ...personagens.map((u) => ({ canal: u.canal ?? null, serie: u.serie, onde: `personagem ${u.nome}` })),
     ]
   }
 
@@ -341,14 +350,17 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
       return obter(id)!
     },
 
+    usos,
+
     excluir(id) {
       const voz = obter(id)
       if (!voz) throw new ErroOperacional('Voz não encontrada.', 'Atualize a lista de vozes.', 404)
       const lista = usos(voz.voz_id)
       if (lista.length > 0) {
+        const onde = lista.map((u) => `${u.canal ? `${u.canal} › ` : ''}${u.serie} (${u.onde})`)
         throw new ErroOperacional(
-          `A voz "${voz.nome}" está em uso: ${lista.join('; ')}.`,
-          'Troque a voz nesses lugares antes de excluí-la.',
+          `A voz "${voz.nome}" está em uso em ${onde.join('; ')}.`,
+          'Troque a voz nessas séries antes de apagá-la.',
           409,
           { usos: lista },
         )

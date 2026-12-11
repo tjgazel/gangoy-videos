@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   excluir_voz_local, listar_vozes_locais, obter_vozes_padrao, renomear_voz_local, restaurar_vozes_padrao,
-  type VozLocalApi,
+  type UsoVozApi, type VozLocalApi,
 } from '@/api'
 import { vozes_do_seletor, type VozSeletor } from '@/componentes/voz/ordem_vozes'
 import { use_ouvir_voz } from './use_ouvir_voz'
@@ -30,6 +30,9 @@ export function use_gerenciar_vozes(on_vozes_alteradas?: () => void) {
     })),
     null, null,
   ), [vozes_api])
+
+  // apagar-serie · 2.3: usos de cada voz (chave = id `voxcpm/<id>` do seletor).
+  const usos_de = (id: string): UsoVozApi[] => vozes_api.find((v) => v.voz_id === id)?.usos ?? []
 
   const carregar = useCallback(async () => {
     try {
@@ -117,7 +120,7 @@ export function use_gerenciar_vozes(on_vozes_alteradas?: () => void) {
   }
 
   return {
-    vozes, carregando_lista, faltam_padrao,
+    vozes, usos_de, carregando_lista, faltam_padrao,
     erro: erro || previa.erro, tocando: previa.carregando, ouvir,
     editando, nome_editado, set_nome_editado, salvando_nome, abrir_renomear, cancelar_renomear, salvar_renomear,
     a_excluir, set_a_excluir, excluindo, confirmar_exclusao, restaurando, restaurar,

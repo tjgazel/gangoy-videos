@@ -20,7 +20,7 @@ const TABELAS = [
   'referencias', 'referencias_videos', 'sugestoes_cena', 'temas', 'vozes_locais',
 ]
 
-const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql', '004_pacotes.sql', '005_vozes_idioma_licenca.sql', '006_vozes_da_serie.sql']
+const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql', '004_pacotes.sql', '005_vozes_idioma_licenca.sql', '006_vozes_da_serie.sql', '007_vozes_sem_dono.sql']
 
 function abrir(): DatabaseSync {
   return abrir_banco(caminho, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
@@ -62,7 +62,7 @@ afterEach(() => {
 })
 
 describe('esquema único', () => {
-  it('banco novo: 001 a 006, 22 tabelas e sem sqlite_sequence', () => {
+  it('banco novo: 001 a 007, 22 tabelas e sem sqlite_sequence', () => {
     expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(MIGRACOES)
     const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
     expect(migracoes).toEqual(MIGRACOES)
@@ -75,11 +75,11 @@ describe('esquema único', () => {
     banco.close()
     banco = abrir()
     const n = banco.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }
-    expect(Number(n.n)).toBe(6)
+    expect(Number(n.n)).toBe(7)
   })
 
   // modelo-padrao · 3.1 (D9a): banco em uso (só o 001) preserva os dados e roda só a 002.
-  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002 a 006 rodam e os dados ficam', () => {
+  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002 a 007 rodam e os dados ficam', () => {
     banco.close()
     const dir_so_001 = path.join(dir, 'migracoes-001')
     mkdirSync(dir_so_001)
@@ -130,7 +130,7 @@ describe('esquema único', () => {
     expect(indices).toEqual(expect.arrayContaining(['idx_projetos_alias', 'idx_projetos_canal', 'idx_projetos_criado_em']))
   })
 
-  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 a 006 rodam e tudo fica', () => {
+  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 a 007 rodam e tudo fica', () => {
     banco.close()
     const dir_antigo = path.join(dir, 'migracoes-001-002')
     mkdirSync(dir_antigo)

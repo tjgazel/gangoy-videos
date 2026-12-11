@@ -34,12 +34,6 @@ export function VozConfig(p: VozConfigProps) {
   const sem_vozes = p.vozes.length === 0
   const bloqueado = !!p.desabilitado || sem_vozes
 
-  // vozes-padrao · 4.6 · Voz apagada no seletor: recarrega a lista e o estado do "Restaurar".
-  function ao_excluir_voz() {
-    p.on_vozes_alteradas?.()
-    void padrao.recarregar()
-  }
-
   return (
     <Card className="mb-4" data-testid="cartao-config">
       <CardContent className="grid gap-3">
@@ -63,18 +57,18 @@ export function VozConfig(p: VozConfigProps) {
         {/* O narrador fala nos dois modos: no modo personagens ele conta o que não é diálogo. */}
         <SeletorVoz
           className="max-w-sm" valor={c.narrador} items={p.vozes} idioma={c.idioma} projeto_id={p.projeto_id} disabled={bloqueado} label="Voz do narrador"
-          dono={{ chave: 'narrador', nome: 'Narrador' }} uso={p.uso} em_uso={c.em_uso_de('narrador')} excluir
+          dono={{ chave: 'narrador', nome: 'Narrador' }} uso={p.uso} em_uso={c.em_uso_de('narrador')}
           data-testid="select-voz-narrador"
-          on_change={(v) => void c.trocar_voz_narrador(v)} on_vozes_alteradas={ao_excluir_voz}
+          on_change={(v) => void c.trocar_voz_narrador(v)}
         />
 
         {c.modo === 'personagens' && p.personagens.map((personagem, indice) => (
           <SeletorVoz
             key={personagem.id} className="max-w-sm" valor={c.vozes_personagens[personagem.id]} items={p.vozes} idioma={c.idioma} projeto_id={p.projeto_id}
             disabled={bloqueado} label={personagem.nome} dono={{ chave: personagem.id, nome: personagem.nome }}
-            uso={p.uso} em_uso={c.em_uso_de(personagem.id)} genero={personagem.genero} excluir
+            uso={p.uso} em_uso={c.em_uso_de(personagem.id)} genero={personagem.genero}
             data-testid={`select-voz-p-${indice}`}
-            on_change={(v) => void c.trocar_voz_personagem(personagem, v)} on_vozes_alteradas={ao_excluir_voz}
+            on_change={(v) => void c.trocar_voz_personagem(personagem, v)}
           />
         ))}
 

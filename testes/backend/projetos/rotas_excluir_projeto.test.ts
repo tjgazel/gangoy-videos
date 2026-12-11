@@ -8,14 +8,20 @@ import { definir_config } from '../../../backend/nucleo/banco'
 import { CHAVE_CAMINHO } from '../../../backend/sistema/workspace'
 import { canal_padrao } from '../../apoio/canal_padrao'
 import { atualizar_progresso, criar_job } from '../../../backend/fila/fila_jobs'
+import type { ManipuladorJob } from '../../../backend/fila/ciclo_job'
+import type { RespostaApagarSerie, ResumoExclusaoSerie } from '../../../compartilhado/contratos'
 
 const TOKEN = 'token-de-teste'
 let dir: string
 let workspace: string
 let inst: InstanciaServidor
 let base: string
+// apagar-serie · 1.4 · Manipulador de `render_imagem` controlado pelo teste.
+let manipulador_render: ManipuladorJob = async () => {}
+const proximo_ciclo = (): Promise<void> => new Promise((r) => setImmediate(r))
 
 beforeEach(async () => {
+  manipulador_render = async () => {}
   dir = mkdtempSync(path.join(tmpdir(), 'gangoy-excluir-'))
   workspace = path.join(dir, 'ws')
   mkdirSync(workspace)
@@ -25,6 +31,8 @@ beforeEach(async () => {
     url_ollama: 'http://127.0.0.1:1',
     url_comfyui: 'http://127.0.0.1:1',
     seguranca: { token: TOKEN, origens: [] },
+    manipuladores: { render_imagem: (ctx) => manipulador_render(ctx) },
+    espera_apagar_serie_ms: 60,
   })
   definir_config(inst.banco, CHAVE_CAMINHO, workspace)
   await inst.iniciar()
@@ -114,5 +122,65 @@ describe('DELETE /api/projetos/:id', () => {
     // atualizar o progresso de um job já apagado não lança
     expect(() => atualizar_progresso(inst.banco, jobs[a.id], 50)).not.toThrow()
     expect(atualizar_progresso(inst.banco, jobs[a.id], 50)).toBeNull()
+  })
+})
+
+describe('DELETE /api/projetos/:id: jobs e vozes (apagar-serie)', () => {
+  const inserir_voz = (id: string, nome: string, projeto_id: string | null): void => {
+    inst.banco.prepare("INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, criada_em, projeto_id) VALUES (?, ?, 'desenhada', 'voz', 1, 1, ?)").run(id, nome, projeto_id)
+  }
+
+  it('responde com jobs_cancelados e vozes_sem_dono, e a voz continua sem dono', async () => {
+    const a = await criar('Série com job')
+    inserir_voz('v1', 'Voz da série', a.id)
+    manipulador_render = ({ signal }) => new Promise<void>((_, rejeitar) => signal.addEventListener('abort', () => rejeitar(new Error('abortado'))))
+    inst.executor.enfileirar({ nome: 'render_imagem', projeto_id: a.id })
+    inst.executor.enfileirar({ nome: 'render_imagem', projeto_id: a.id })
+    await proximo_ciclo()
+
+    const res = await excluir(a.id)
+    expect(res.status).toBe(200)
+    expect((await res.json()) as RespostaApagarSerie).toEqual({ ok: true, jobs_cancelados: 2, vozes_sem_dono: ['Voz da série'] })
+    expect(inst.banco.prepare("SELECT projeto_id FROM vozes_locais WHERE id = 'v1'").get()).toEqual({ projeto_id: null })
+  })
+
+  it('job que não para: 409 e a série continua', async () => {
+    const a = await criar('Série com job preso')
+    let liberar!: () => void
+    const preso = new Promise<void>((r) => { liberar = r })
+    manipulador_render = () => preso
+    const job = inst.executor.enfileirar({ nome: 'render_imagem', projeto_id: a.id })
+    await proximo_ciclo()
+
+    const res = await excluir(a.id)
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { erro: string }).erro).toMatch(/job/i)
+    expect(inst.banco.prepare('SELECT COUNT(*) AS n FROM projetos WHERE id = ?').get(a.id)).toEqual({ n: 1 })
+    liberar()
+    await inst.executor.aguardar(job.id)
+  })
+})
+
+describe('GET /api/projetos/:id/exclusao', () => {
+  const resumo = (id: string): Promise<Response> => fetch(`${base}/api/projetos/${id}/exclusao`, { headers: { 'X-Gangoy-Token': TOKEN } })
+
+  it('resume episódios, áudios, vozes sem dono e jobs ativos sem mudar nada', async () => {
+    const a = await criar('Série para resumir')
+    for (const n of [1, 2, 3]) inst.banco.prepare("INSERT INTO episodios (projeto_id, numero, titulo, resumo) VALUES (?, ?, 't', 'r')").run(a.id, n)
+    inst.banco.prepare("INSERT INTO cenas (id, projeto_id, ordem, descricao, seed, criado_em, voz_audio) VALUES ('c1', ?, 1, 'd', 's', 1, 'a.wav'), ('c2', ?, 2, 'd', 's', 1, 'b.wav'), ('c3', ?, 3, 'd', 's', 1, NULL)").run(a.id, a.id, a.id)
+    inst.banco.prepare("INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, criada_em, projeto_id) VALUES ('v1', 'Voz X', 'desenhada', 'v', 1, 1, ?)").run(a.id)
+    const job = criar_job(inst.banco, { nome: 'render_imagem', projeto_id: a.id })
+
+    const res = await resumo(a.id)
+    expect(res.status).toBe(200)
+    const corpo = (await res.json()) as ResumoExclusaoSerie
+    expect(corpo).toMatchObject({ titulo: 'Série para resumir', episodios: 3, audios: 2, vozes_sem_dono: ['Voz X'], jobs_ativos: 1 })
+    expect(typeof corpo.canal_id).toBe('string')
+    expect(inst.banco.prepare('SELECT status FROM jobs WHERE id = ?').get(job.id)).toEqual({ status: 'pendente' })
+    expect(inst.banco.prepare("SELECT projeto_id FROM vozes_locais WHERE id = 'v1'").get()).toEqual({ projeto_id: a.id })
+  })
+
+  it('série inexistente: 404', async () => {
+    expect((await resumo('nao-existe')).status).toBe(404)
   })
 })

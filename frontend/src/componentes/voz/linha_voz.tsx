@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import type { UsoVozApi } from '@/api'
 
 const COR_ETIQUETA: Record<ReturnType<typeof etiqueta_voz>, string> = {
   Padrão: 'bg-primary/15 text-primary',
@@ -25,12 +26,20 @@ export interface LinhaVozProps {
   on_ouvir: () => void
   on_renomear: () => void
   on_excluir: () => void
+  usos?: UsoVozApi[] // apagar-serie · 2.3: onde a voz é usada; com usos, o Apagar fica desabilitado
+}
+
+// "Em uso em Contos › Mistérios (narrador); Outra série (personagem Ana)"
+export function texto_uso_voz(usos: UsoVozApi[]): string {
+  return `Em uso em ${usos.map((u) => `${u.canal ? `${u.canal} › ` : ''}${u.serie} (${u.onde})`).join('; ')}`
 }
 
 export function LinhaVoz(p: LinhaVozProps) {
   const { voz } = p
   const faixa = etiqueta_faixa(voz)
   const etiqueta = etiqueta_voz(voz)
+  const usos = p.usos ?? []
+  const em_uso = usos.length > 0
   return (
     <li className="flex items-center gap-1 py-1.5" data-testid="linha-voz">
       <div className="min-w-0 flex-1">
@@ -49,6 +58,11 @@ export function LinhaVoz(p: LinhaVozProps) {
           </div>
         ) : (
           <span className="truncate text-sm">{voz.nome}</span>
+        )}
+        {em_uso && (
+          <p className="text-xs text-muted-foreground" data-testid="aviso-uso-voz">
+            {texto_uso_voz(usos)}. Troque a voz nessas séries para poder apagá-la.
+          </p>
         )}
         {voz.fonte && (
           <p className="truncate text-xs text-muted-foreground" data-testid="origem-fonte-voz">
@@ -70,7 +84,7 @@ export function LinhaVoz(p: LinhaVozProps) {
       <Button type="button" variant="ghost" size="icon-sm" aria-label={`Renomear ${voz.nome}`} data-testid="renomear-voz-gerenciar" onClick={p.on_renomear}>
         <Pencil aria-hidden="true" />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Apagar ${voz.nome}`} data-testid="excluir-voz-gerenciar" onClick={p.on_excluir}>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Apagar ${voz.nome}`} data-testid="excluir-voz-gerenciar" disabled={em_uso} title={em_uso ? 'Voz em uso: troque-a nas séries antes de apagar' : undefined} onClick={p.on_excluir}>
         <Trash2 aria-hidden="true" />
       </Button>
     </li>

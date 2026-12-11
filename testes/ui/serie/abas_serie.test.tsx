@@ -157,6 +157,13 @@ describe('aba_configuracoes', () => {
     api.listar_formatos.mockResolvedValue(FORMATOS_PRONTOS.map((f) => ({ ...f, referencias_ids: [], criado_em: 1, atualizado_em: 1 })))
   })
 
+  it('apagar-serie: a seção "Apagar série" fica fora do formulário', async () => {
+    const { container } = await montar_aba()
+    const secao = screen.getByTestId('secao-apagar-serie')
+    expect(secao.closest('form')).toBeNull()
+    expect(container.querySelector('form')).not.toContainElement(secao)
+  })
+
   it('Avançado recolhido: vê os cards e só vê o modo de vídeo ao abrir (sem estilo nem checkpoint)', async () => {
     const user = userEvent.setup()
     const { container } = await montar_aba()

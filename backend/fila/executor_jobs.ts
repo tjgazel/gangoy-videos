@@ -57,6 +57,9 @@ export interface ExecutorJobs {
   enfileirar(pedido: PedidoJob): Job
   // Resolve quando o job chega a um estado final ('concluido', 'erro' ou 'interrompido').
   aguardar(id: string): Promise<Job>
+  // apagar-serie · D1 · Resolve quando o manipulador do job terminou de fato (um job cancelado já consta
+  // 'interrompido' enquanto o manipulador ainda encerra). Sem execução em curso, resolve já.
+  aguardar_fim(id: string): Promise<void>
   // Pendente → 'interrompido' (nunca executa); executando → 'interrompido' e abort no
   // manipulador. Já final ou inexistente → null (a rota responde 409/404).
   cancelar(id: string): Job | null
@@ -88,6 +91,7 @@ export function criar_executor(deps: DepsExecutor): ExecutorJobs {
   const url_placa = deps.url_placa ?? url_da_placa
   const workers = new Map<string, Promise<void>>()
   const controladores = new Map<string, AbortController>()
+  const execucoes = new Map<string, Promise<unknown>>()
   const aguardando = new Map<string, Array<(job: Job) => void>>()
   let parando = false
 
@@ -154,9 +158,11 @@ export function criar_executor(deps: DepsExecutor): ExecutorJobs {
           },
           manipuladores[job.nome] ?? manipulador_ausente(job.nome),
         )
+        execucoes.set(job.id, execucao)
         if (terminou_um) acordar_grupo()
         await execucao
         controladores.delete(job.id)
+        execucoes.delete(job.id)
         resolver_aguardando(job.id)
         terminou_um = true
       }
@@ -237,6 +243,9 @@ export function criar_executor(deps: DepsExecutor): ExecutorJobs {
       if (!executando) return null
       controladores.get(id)?.abort()
       return executando
+    },
+    async aguardar_fim(id) {
+      await execucoes.get(id)
     },
     aguardar(id) {
       const job = obter_job(banco, id)

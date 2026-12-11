@@ -62,6 +62,19 @@ async function escolher(user: ReturnType<typeof userEvent.setup>, indice: number
 }
 
 describe('voz_config', () => {
+  // apagar-serie · 2.4 (D8): sem lixeira nos seletores; voz só se apaga pelo "Gerenciar vozes".
+  it('nenhuma opção dos seletores tem lixeira (excluir-voz)', async () => {
+    const user = userEvent.setup()
+    await montar({ modo: 'personagens' })
+    for (let i = 0; i < 3; i++) {
+      await user.click(combos()[i]!)
+      const lista = await screen.findByRole('listbox')
+      expect(within(lista).getAllByTestId('nome-voz').length).toBeGreaterThan(0)
+      expect(within(lista).queryAllByTestId('excluir-voz')).toHaveLength(0)
+      await user.keyboard('{Escape}')
+    }
+  })
+
   it('rollback_modo_em_erro', async () => {
     const user = userEvent.setup()
     const salvar_modo = vi.fn(async () => { throw new Error('Falha ao salvar o modo') })

@@ -1,7 +1,6 @@
 // vozes-femininas · 3.2 · Seletor de voz com prévia: play em cada opção e botão "Ouvir".
 // vozes-padrao · 4.4 · Só o VoxCPM2: etiquetas "Padrão", "Design" ou "Clonada" e a faixa etária.
-// vozes-padrao · 4.6 · Com `excluir`, cada opção tem uma lixeira: confirma, apaga pela API e chama
-// `on_vozes_alteradas` para o pai recarregar a lista. Voz em uso: o backend recusa e a mensagem aparece.
+// apagar-serie · 2.4 (D8): sem lixeira; voz só se apaga pelo "Gerenciar vozes".
 //
 // Uso: <SeletorVoz valor={voz} items={vozes} label="Voz" on_change={(id) => ...} />
 //  - `valor`: id da voz (com ou sem `voxcpm/`) ou null; `items`: vozes do catálogo (VozSeletor).
@@ -9,11 +8,10 @@
 //  - `dono`, `uso`, `ignorar_episodio`: marcador "Voz de <nome>", "usada por <nome>" e alerta de
 //    continuidade (sem bloquear a troca).
 //  - `em_uso`: id da voz → "em uso por <nome>"; essas vozes ficam desativadas, menos a atual do dono.
-//  - `excluir` + `on_vozes_alteradas`: lixeira por opção.
 //  - `data-testid` vai ao campo (combobox); `className`, ao contêiner.
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo } from 'react'
 import { Volume2, LoaderCircle } from 'lucide-react'
-import { excluir_voz_local, type IdiomaVoz, type UsoVoz } from '@/api'
+import type { IdiomaVoz, UsoVoz } from '@/api'
 import { mesma_voz, normalizar_id_voz, vozes_do_seletor, type GeneroSeletor, type VozSeletor } from '@/componentes/voz/ordem_vozes'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
@@ -23,7 +21,6 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { lista_pt, use_episodios_alerta, type DonoVoz } from './continuidade_voz'
-import { DialogoConfirmar } from '@/componentes/comum/dialogo_confirmar'
 import { OpcaoVoz } from './opcao_voz'
 import { use_ouvir_voz } from './use_ouvir_voz'
 
@@ -40,19 +37,15 @@ export interface SeletorVozProps {
   dono?: DonoVoz
   uso?: UsoVoz[]
   ignorar_episodio?: number
-  excluir?: boolean
   em_uso?: Record<string, string>
   className?: string
   'data-testid'?: string
   on_change: (valor: string | null) => void
-  on_vozes_alteradas?: () => void
 }
 
 export function SeletorVoz(p: SeletorVozProps) {
   const id = useId()
   const previa = use_ouvir_voz()
-  const [a_excluir, set_a_excluir] = useState<VozSeletor | null>(null)
-  const [excluindo, set_excluindo] = useState(false)
 
   // Rótulo "em uso por <nome>" com os ids normalizados; a voz atual nunca fica bloqueada.
   const em_uso_normalizado = useMemo(() => Object.fromEntries(
@@ -78,21 +71,6 @@ export function SeletorVoz(p: SeletorVozProps) {
 
   const episodios = use_episodios_alerta(p.valor, p.dono, p.uso, p.ignorar_episodio)
 
-  async function confirmar_exclusao() {
-    if (!a_excluir) return
-    set_excluindo(true)
-    previa.limpar_erro()
-    try {
-      await excluir_voz_local(a_excluir.id.replace(/^voxcpm\//, ''))
-      p.on_vozes_alteradas?.()
-    } catch (e) {
-      previa.set_erro(e instanceof Error && e.message ? e.message : 'Não foi possível apagar a voz.')
-    } finally {
-      set_excluindo(false)
-      set_a_excluir(null)
-    }
-  }
-
   return (
     <div className={cn('grid min-w-0 gap-1.5', p.className)}>
       {p.dono && <Badge variant="secondary" className="w-fit" data-testid="marcador-dono">Voz de {p.dono.nome}</Badge>}
@@ -110,8 +88,7 @@ export function SeletorVoz(p: SeletorVozProps) {
               <SelectItem key={voz.id} value={voz.id} textValue={voz.nome} disabled={em_uso_de(voz.id) !== null}>
                 <OpcaoVoz
                   voz={voz} em_uso={em_uso_de(voz.id)} usada_por={usada_por(voz.id)}
-                  carregando={previa.carregando === voz.id} excluir={!!p.excluir}
-                  on_ouvir={() => void previa.ouvir(voz.id)} on_excluir={() => set_a_excluir(voz)}
+                  carregando={previa.carregando === voz.id} on_ouvir={() => void previa.ouvir(voz.id)}
                 />
               </SelectItem>
             ))}
@@ -133,13 +110,6 @@ export function SeletorVoz(p: SeletorVozProps) {
           </AlertDescription>
         </Alert>
       )}
-      <DialogoConfirmar
-        aberto={a_excluir !== null} titulo={`Apagar a voz "${a_excluir?.nome ?? ''}"?`}
-        descricao={`A voz sai da lista. Se ela estiver em uso num projeto, o app avisa e não apaga.${a_excluir?.padrao ? ' Uma voz padrão pode voltar com "Restaurar vozes padrão".' : ''}`}
-        texto_confirmar="Apagar" destrutivo ocupado={excluindo} testid="confirmar-exclusao"
-        testid_confirmar="confirmar-exclusao-sim" testid_cancelar="confirmar-exclusao-nao"
-        on_confirmar={() => void confirmar_exclusao()} on_cancelar={() => set_a_excluir(null)}
-      />
     </div>
   )
 }

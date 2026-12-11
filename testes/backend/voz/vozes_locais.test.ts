@@ -163,6 +163,29 @@ describe('vozes próprias do VoxCPM2', () => {
     expect(total()).toBe(1)
   })
 
+  // apagar-serie · 2.1 (D8) · usos com canal, série e onde.
+  it('usos da voz: canal, série e onde (narrador e personagem), e 409 citando canal › série', () => {
+    vozes.criar_desenhada({ nome: 'Ana', descricao: 'voz jovem', semente: 3 })
+    const projeto = projeto_de_teste(tmp.banco)
+    const { titulo, canal } = tmp.banco
+      .prepare('SELECT p.titulo AS titulo, c.nome AS canal FROM projetos p JOIN canais c ON c.id = p.canal_id WHERE p.id = ?')
+      .get(projeto) as { titulo: string; canal: string }
+    tmp.banco.prepare('UPDATE projetos SET voz_narrador = ? WHERE id = ?').run('voxcpm/v1', projeto)
+    tmp.banco
+      .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, criado_em, voz) VALUES ('p1', ?, 'Ana', 'x', 's', 0, 'voxcpm/v1')")
+      .run(projeto)
+    expect(vozes.usos('voxcpm/v1')).toEqual([
+      { canal, serie: titulo, onde: 'narrador' },
+      { canal, serie: titulo, onde: 'personagem Ana' },
+    ])
+    expect(vozes.usos('voxcpm/outra')).toEqual([])
+    let erro: unknown
+    try { vozes.excluir('v1') } catch (e) { erro = e }
+    expect((erro as ErroOperacional).mensagem).toContain(`${canal} › ${titulo}`)
+    expect((erro as ErroOperacional).sugestao).toContain('Troque a voz')
+    expect((erro as ErroOperacional).extras).toEqual({ usos: vozes.usos('voxcpm/v1') })
+  })
+
   it('recusa excluir a voz de um personagem e cita o projeto e o personagem', () => {
     vozes.criar_desenhada({ nome: 'Ana', descricao: 'voz jovem', semente: 3 })
     const projeto = projeto_de_teste(tmp.banco)
@@ -247,6 +270,16 @@ describe('idioma e origem da voz', () => {
 
 // vozes-automaticas · 1.3 (D8) · Série dona da voz.
 describe('voz da série', () => {
+  // apagar-serie · 2.2 · Voz sem dono (a série foi apagada; a migração 007 faz o SET NULL): serve às séries do idioma.
+  it('voz da série apagada serve a outra série do idioma e não a de outro idioma', () => {
+    const a = projeto_de_teste(tmp.banco)
+    const b = projeto_de_teste(tmp.banco)
+    vozes.criar_desenhada({ nome: 'Ana · A', descricao: 'voz da A', semente: 2, projeto_id: a, idioma: 'pt' })
+    tmp.banco.prepare('UPDATE vozes_locais SET projeto_id = NULL WHERE projeto_id = ?').run(a)
+    expect(vozes_do_elenco(tmp.banco, 'pt', b).map((v) => v.id)).toEqual(['voxcpm/v1'])
+    expect(vozes_do_elenco(tmp.banco, 'en', b)).toEqual([])
+  })
+
   const ids = (idioma: 'pt' | 'en', projeto_id?: string) => vozes_do_elenco(tmp.banco, idioma, projeto_id).map((v) => v.id)
 
   it('voz da série fora das outras séries', () => {

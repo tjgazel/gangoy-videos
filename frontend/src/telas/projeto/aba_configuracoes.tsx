@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { DialogoConfirmar } from '@/componentes/comum/dialogo_confirmar'
 import { AvancadoConfiguracoes } from '@/componentes/serie/avancado_configuracoes'
 import { CamposPrincipais } from '@/componentes/serie/configuracoes/campos_principais'
+import { SecaoApagarSerie } from '@/componentes/serie/configuracoes/secao_apagar_serie'
 import { SecaoFormato } from '@/componentes/serie/configuracoes/secao_formato'
 import { InformacoesProjeto } from '@/componentes/serie/configuracoes/informacoes_projeto'
 import { use_form_configuracoes } from '@/componentes/serie/configuracoes/use_form_configuracoes'
@@ -79,6 +80,8 @@ export default function AbaConfiguracoes() {
           Salvar
         </Button>
       </form>
+
+      {c.projeto && <SecaoApagarSerie projeto_id={c.projeto.id} />}
 
       <DialogoConfirmar
         aberto={c.dialogo}

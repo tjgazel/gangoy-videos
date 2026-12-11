@@ -17,7 +17,9 @@ import type {
   PedidoVoz,
   Pipeline,
   ProjetoResposta,
+  RespostaApagarSerie,
   RespostaInstalarModelo,
+  ResumoExclusaoSerie,
 } from '@compartilhado/contratos';
 import type {
   CampoListadoApi,
@@ -35,6 +37,7 @@ import type {
   RespostaPreviaVozLocal,
   RespostaVozesPadrao,
   RespostaVozLocal,
+  UsoVozApi,
   VozLocalApi,
 } from '@compartilhado/contratos/vozes_locais';
 import type { RespostaVozAutomatica } from '@compartilhado/contratos/personagem';
@@ -422,7 +425,7 @@ export async function previa_voz(voz: string, texto?: string): Promise<Blob> {
 }
 
 // vozes-gratis · 4.2 · Vozes próprias do VoxCPM2 (design D3; contrato em vozes_locais.ts).
-export type { VozLocalApi };
+export type { UsoVozApi, VozLocalApi };
 
 export async function listar_vozes_locais(): Promise<VozLocalApi[]> {
   const { vozes } = await request<RespostaListaVozesLocais>('/api/vozes-locais');
@@ -628,6 +631,16 @@ export async function enviar_documento(
 
 export async function remover_documento(id: string): Promise<void> {
   await request(`/api/projetos/${id}/documento`, { method: 'DELETE' });
+}
+
+// apagar-serie · 3.1 · Resumo do que a exclusão apaga (sem efeito colateral) e a exclusão em si.
+// DELETE: 409 se um job da série não para (ErroApi com mensagem e sugestão); 404 se a série não existe.
+export async function resumo_exclusao(id: string): Promise<ResumoExclusaoSerie> {
+  return request<ResumoExclusaoSerie>(`/api/projetos/${encodeURIComponent(id)}/exclusao`);
+}
+
+export async function excluir_projeto(id: string): Promise<RespostaApagarSerie> {
+  return request<RespostaApagarSerie>(`/api/projetos/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 // episodios-e-documento · 6.1 · Plano de episódios e regeneração a partir de um episódio.

@@ -46,14 +46,15 @@ describe('migração 006: vozes da série', () => {
     expect(banco.prepare("SELECT nome, voz, voz_tentada_em FROM personagens WHERE id = 'pe1'").get()).toEqual({ nome: 'Ana', voz: 'voxcpm/u1', voz_tentada_em: null })
   })
 
-  it('apagar a série apaga as vozes dela e deixa as outras', () => {
+  it('apagar a série deixa a voz dela sem dono e as outras intactas (007)', () => {
     banco = abrir(DIR_MIGRATIONS)
     const projeto = projeto_de_teste(banco)
     inserir_voz(banco, 'da-serie', projeto)
     inserir_voz(banco, 'do-usuario', null)
     excluir_projeto(banco, projeto)
     const ids = (banco.prepare('SELECT id FROM vozes_locais ORDER BY id').all() as { id: string }[]).map((l) => l.id)
-    expect(ids).toEqual(['do-usuario'])
+    expect(ids).toEqual(['da-serie', 'do-usuario'])
+    expect(banco.prepare("SELECT projeto_id FROM vozes_locais WHERE id = 'da-serie'").get()).toEqual({ projeto_id: null })
   })
 
   it('série inexistente é recusada pelo banco', () => {

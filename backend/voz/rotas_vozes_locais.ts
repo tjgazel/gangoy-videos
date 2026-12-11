@@ -104,7 +104,8 @@ async function motor_pronto(ctx: ContextoRotasVozesLocais): Promise<boolean> {
 
 export function registrar_rotas_vozes_locais(app: Express, ctx: ContextoRotasVozesLocais): void {
   app.get('/api/vozes-locais', (_req, res) => {
-    const corpo: RespostaListaVozesLocais = { vozes: ctx.vozes().listar() }
+    const vozes = ctx.vozes()
+    const corpo: RespostaListaVozesLocais = { vozes: vozes.listar().map((v) => ({ ...v, usos: vozes.usos(v.voz_id) })) }
     res.json(corpo)
   })
 

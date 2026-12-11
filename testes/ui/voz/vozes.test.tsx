@@ -378,6 +378,37 @@ describe('gerenciar_vozes', () => {
     expect(on_vozes_alteradas).toHaveBeenCalledTimes(1)
   })
 
+  // apagar-serie · 2.3 (D8) · Voz em uso em qualquer série: aviso na linha e apagar desabilitado.
+  it('voz em uso: mostra "Em uso em canal › série (onde)" e o Apagar fica desabilitado, sem chamar a API', async () => {
+    api.listar_vozes_locais.mockResolvedValue([
+      voz('abc', 'Minha voz', {
+        usos: [
+          { canal: 'Contos', serie: 'Mistérios', onde: 'narrador' },
+          { canal: null, serie: 'Sem canal', onde: 'personagem Ana' },
+        ],
+      }),
+      voz('livre', 'Livre', { usos: [] }),
+    ])
+    const user = userEvent.setup()
+    await abrir()
+    const em_uso = linhas().find((l) => l.textContent?.includes('Minha voz'))!
+    const livre = linhas().find((l) => l.textContent?.includes('Livre'))!
+    expect(within(em_uso).getByTestId('aviso-uso-voz')).toHaveTextContent('Em uso em Contos › Mistérios (narrador); Sem canal (personagem Ana)')
+    expect(within(em_uso).getByTestId('excluir-voz-gerenciar')).toBeDisabled()
+    expect(within(livre).queryByTestId('aviso-uso-voz')).toBeNull()
+    expect(within(livre).getByTestId('excluir-voz-gerenciar')).toBeEnabled()
+    await user.click(within(em_uso).getByTestId('excluir-voz-gerenciar'))
+    expect(screen.queryByTestId('confirmar-exclusao')).toBeNull()
+    expect(api.excluir_voz_local).not.toHaveBeenCalled()
+  })
+
+  it('voz sem uso: a confirmação não fala em "o app avisa e não apaga"', async () => {
+    const user = userEvent.setup()
+    await abrir()
+    await user.click(screen.getAllByTestId('excluir-voz-gerenciar')[1]!)
+    expect(await screen.findByTestId('confirmar-exclusao')).not.toHaveTextContent('avisa e não apaga')
+  })
+
   it('voz em uso: mostra o erro do backend e mantém a voz', async () => {
     api.excluir_voz_local.mockRejectedValue(new Error('A voz "Ana" está em uso: narrador do projeto "Lendas".'))
     const user = userEvent.setup()

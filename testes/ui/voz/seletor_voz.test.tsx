@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { previa_voz, excluir_voz_local } = vi.hoisted(() => ({ previa_voz: vi.fn(), excluir_voz_local: vi.fn() }))
-vi.mock('@/api', async (original) => ({ ...(await original<object>()), previa_voz, excluir_voz_local }))
+const { previa_voz } = vi.hoisted(() => ({ previa_voz: vi.fn() }))
+vi.mock('@/api', async (original) => ({ ...(await original<object>()), previa_voz }))
 
 import type { UsoVoz } from '@/api'
 import type { VozSeletor } from '@/componentes/voz/ordem_vozes'
@@ -25,7 +25,6 @@ let console_error: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   limpar_cache_previas()
   previa_voz.mockReset().mockResolvedValue(new Blob(['x']))
-  excluir_voz_local.mockReset().mockResolvedValue(undefined)
   play.mockClear()
   pause.mockClear()
   vi.stubGlobal('Audio', AudioFalso)
@@ -36,10 +35,9 @@ beforeEach(() => {
 type Props = Partial<SeletorVozProps>
 function montar(props: Props) {
   const on_change = vi.fn()
-  const on_vozes_alteradas = vi.fn()
-  const base: SeletorVozProps = { valor: null, items: [], label: 'Voz', on_change, on_vozes_alteradas }
+  const base: SeletorVozProps = { valor: null, items: [], label: 'Voz', on_change }
   const r = render(<SeletorVoz {...base} {...props} />)
-  return { ...r, on_change, on_vozes_alteradas, props: { ...base, ...props } }
+  return { ...r, on_change, props: { ...base, ...props } }
 }
 
 async function abrir(user: ReturnType<typeof userEvent.setup>) {
@@ -245,56 +243,19 @@ describe('seletor_voz continuidade', () => {
   })
 })
 
-// vozes-padrao · 4.6 · Excluir voz pelo seletor (só com a prop `excluir`).
+// apagar-serie · 2.4 (D8) · A lixeira saiu do seletor: voz só se apaga pelo "Gerenciar vozes".
 describe('seletor_voz: excluir', () => {
   const lista_itens: VozSeletor[] = [
     { id: 'voxcpm/padrao-idoso_m1', nome: 'Vovô sábio', genero: 'masculino', origem: 'design', padrao: true },
     { id: 'voxcpm/abc', nome: 'Minha voz', genero: 'feminino', origem: 'design', padrao: false },
   ]
 
-  it('sem a prop excluir, não há lixeira', async () => {
+  it('não há lixeira nas opções, nem com a prop antiga `excluir`', async () => {
     const user = userEvent.setup()
-    montar({ items: lista_itens })
+    montar({ items: lista_itens, ...({ excluir: true } as object) })
     const lista = await abrir(user)
     expect(within(lista).queryAllByTestId('excluir-voz')).toHaveLength(0)
-  })
-
-  it('Apagar com confirmação: chama a API com o id sem prefixo e avisa o pai', async () => {
-    const user = userEvent.setup()
-    const { on_vozes_alteradas } = montar({ items: lista_itens, excluir: true })
-    const lista = await abrir(user)
-    const lixeiras = within(lista).getAllByTestId('excluir-voz')
-    expect(lixeiras).toHaveLength(2)
-    await user.click(lixeiras[1]!)
-    const dialogo = await screen.findByTestId('confirmar-exclusao')
-    expect(dialogo).toHaveTextContent('Minha voz')
-    expect(excluir_voz_local).not.toHaveBeenCalled()
-    await user.click(within(dialogo).getByTestId('confirmar-exclusao-sim'))
-    await waitFor(() => expect(excluir_voz_local).toHaveBeenCalledWith('abc'))
-    await waitFor(() => expect(on_vozes_alteradas).toHaveBeenCalledTimes(1))
-  })
-
-  it('Cancelar fecha o diálogo sem apagar', async () => {
-    const user = userEvent.setup()
-    const { on_vozes_alteradas } = montar({ items: lista_itens, excluir: true })
-    const lista = await abrir(user)
-    await user.click(within(lista).getAllByTestId('excluir-voz')[1]!)
-    await user.click(await screen.findByTestId('confirmar-exclusao-nao'))
-    await waitFor(() => expect(screen.queryByTestId('confirmar-exclusao')).toBeNull())
-    expect(excluir_voz_local).not.toHaveBeenCalled()
-    expect(on_vozes_alteradas).not.toHaveBeenCalled()
-  })
-
-  it('Voz em uso: mostra a mensagem do backend e não avisa o pai', async () => {
-    excluir_voz_local.mockRejectedValue(new Error('A voz "Vovô sábio" está em uso: narrador do projeto "Lendas".'))
-    const user = userEvent.setup()
-    const { on_vozes_alteradas } = montar({ items: lista_itens, excluir: true })
-    const lista = await abrir(user)
-    await user.click(within(lista).getAllByTestId('excluir-voz')[0]!)
-    await user.click(await screen.findByTestId('confirmar-exclusao-sim'))
-    await waitFor(() => expect(excluir_voz_local).toHaveBeenCalledWith('padrao-idoso_m1'))
-    expect(await screen.findByText(/está em uso: narrador do projeto "Lendas"/)).toBeInTheDocument()
-    expect(on_vozes_alteradas).not.toHaveBeenCalled()
+    expect(within(lista).queryAllByRole('button', { name: /^Apagar/ })).toHaveLength(0)
   })
 })
 
@@ -381,7 +342,7 @@ describe('seletor_voz: lista', () => {
 
   it('fumaça: sem title=/data-testid= aparecendo como texto e sem console.error', async () => {
     const user = userEvent.setup()
-    const { container } = montar({ valor: 'voxcpm/padrao-adulto_f1', items, dono: { chave: 'p', nome: 'Lia' }, excluir: true })
+    const { container } = montar({ valor: 'voxcpm/padrao-adulto_f1', items, dono: { chave: 'p', nome: 'Lia' } })
     await abrir(user)
     const texto = (container.textContent ?? '') + (document.body.textContent ?? '')
     expect(texto).not.toMatch(/title=|data-testid=/)

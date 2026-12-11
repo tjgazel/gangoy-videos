@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import { criar_personagem, obter_personagem, atualizar_voz_personagem } from '../../../backend/personagens/personagens'
-import { criar_vozes_locais, type VozesLocais } from '../../../backend/voz/vozes_locais'
+import { criar_vozes_locais, vozes_do_elenco, type VozesLocais } from '../../../backend/voz/vozes_locais'
 import { criar_manipulador_criar_voz_personagem, type DepsJobCriarVozPersonagem } from '../../../backend/voz/job_criar_voz_personagem'
 import { ler_medidas_voz } from '../../../backend/voz/medidas_voz'
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
@@ -79,6 +79,17 @@ describe('criar_voz_personagem', () => {
     expect(v.nome).toContain('Tonho')
     expect(sinteses[0].descricao).toMatch(/Brazilian/)
     expect(sinteses[0].descricao).toContain('warm')
+  })
+
+  it('Voz fica quando a série sai: sem dono, ela serve a outra série do idioma e o personagem a guarda', async () => {
+    checagens = [aprovada]
+    await rodar().fim
+    const v = vozes.listar().find((x) => x.projeto_id === projeto)!
+    // o que a migração 007 faz ao apagar a série (ON DELETE SET NULL)
+    tmp.banco.prepare('UPDATE vozes_locais SET projeto_id = NULL WHERE id = ?').run(v.id)
+    const outra = projeto_de_teste(tmp.banco, 1)
+    expect(vozes_do_elenco(tmp.banco, 'pt', outra).map((x) => x.id)).toContain(v.voz_id)
+    expect(vozes.obter(v.id)).not.toBeNull()
   })
 
   it('Troca ao terminar: o personagem passa a usar a voz nova e é marcado como tentado', async () => {
