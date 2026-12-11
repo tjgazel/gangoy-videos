@@ -1,6 +1,7 @@
 // Formatação e rótulos da tela Referências (sem React).
 import type { JobFila } from '@/stores/fila'
 import type { FichaVideo, MarcoFicha, Referencia, VideoReferencia } from '@compartilhado/contratos/referencias'
+import { LIMITES_NARRADOR, type PerfilNarrador, type PerfilNarradorCanal } from '@compartilhado/contratos/narrador'
 
 export const TIPOS: Record<Referencia['tipo'], string> = { canal: 'Canal', video: 'Vídeo', arquivo: 'Arquivo local' }
 
@@ -52,4 +53,27 @@ export const selecao_salva = (r: Referencia) => r.videos.filter((v) => v.selecio
 export function selecao_mudou(r: Referencia, selecao: string[]): boolean {
   const salva = selecao_salva(r)
   return salva.length !== selecao.length || salva.some((id) => !selecao.includes(id))
+}
+
+// Narrador da ficha (vozes-das-referencias 2.4). Só texto e números: o timbre nunca aparece na tela.
+const NAO_MEDIDO = 'não medido'
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+function ritmo(ppm: number): string {
+  const r = LIMITES_NARRADOR.ritmo
+  return ppm < r.lento_ppm ? 'lento' : ppm > r.rapido_ppm ? 'rápido' : 'normal'
+}
+function entonacao(st: number): string {
+  const e = LIMITES_NARRADOR.entonacao
+  return st < e.calma_st ? 'calma' : st > e.expressiva_st ? 'expressiva' : 'moderada'
+}
+export function linhas_narrador(n: PerfilNarrador | PerfilNarradorCanal): { rotulo: string; valor: string }[] {
+  return [
+    { rotulo: 'Gênero', valor: n.genero ? maiuscula(n.genero) : NAO_MEDIDO },
+    { rotulo: 'Idade aparente', valor: `${maiuscula(n.faixa_etaria)} (presumida)` },
+    { rotulo: 'Altura', valor: n.altura_hz === null ? NAO_MEDIDO : `${num(n.altura_hz)} Hz` },
+    { rotulo: 'Ritmo', valor: n.ppm_fala === null ? NAO_MEDIDO : `${num(n.ppm_fala)} palavras por minuto (${ritmo(n.ppm_fala)})` },
+    { rotulo: 'Entonação', valor: n.variacao_st === null ? NAO_MEDIDO : maiuscula(entonacao(n.variacao_st)) },
+    { rotulo: 'Tom do narrador', valor: n.tom.trim() ? n.tom : NAO_MEDIDO },
+    { rotulo: 'Sotaque', valor: n.sotaque ? `${maiuscula(n.sotaque)} (presumido)` : NAO_MEDIDO },
+  ]
 }

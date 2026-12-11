@@ -1,5 +1,6 @@
 // vozes-automaticas · 3.1 · Descrição da voz pela ficha (design D7): a moldura (gênero, faixa e sotaque)
 // é fixa no código; o modelo do sistema só escreve de 3 a 6 traços de timbre e jeito em inglês.
+import type { SotaqueNarrador } from '../../compartilhado/contratos/narrador'
 import { chamar_ollama_json, pedido_das_fases, type FuncaoChatOllama } from '../roteiro/enredo'
 
 export type GeneroVoz = 'feminino' | 'masculino'
@@ -24,16 +25,21 @@ const MAX_PALAVRAS = 30
 const MAX_TRACOS_CHARS = 200
 
 const SOTAQUE: Record<IdiomaDescricao, string> = { pt: 'Brazilian', en: 'American' }
+// vozes-das-referencias · 4.1 (D7) · Sotaques do narrador pedidos ao motor, em inglês.
+const SOTAQUE_NARRADOR: Record<SotaqueNarrador, string> = {
+  brasileiro: 'Brazilian', europeu: 'European Portuguese', americano: 'American', britanico: 'British',
+}
 const TEXTO_MOLDURA: Record<FaixaVoz, Record<GeneroVoz, string>> = {
   crianca: { masculino: 'boy around nine years old, child male voice', feminino: 'girl around nine years old, child female voice' },
   adulto: { masculino: 'man in his thirties, adult male voice', feminino: 'woman in her thirties, adult female voice' },
   idoso: { masculino: 'elderly gentleman in his seventies, elderly male voice', feminino: 'elderly lady in her seventies, elderly female voice' },
 }
 
-export function moldura(genero: GeneroVoz, faixa: FaixaVoz, idioma: IdiomaDescricao): string {
+export function moldura(genero: GeneroVoz, faixa: FaixaVoz, idioma: IdiomaDescricao, sotaque?: SotaqueNarrador | null): string {
   const texto = TEXTO_MOLDURA[faixa][genero]
-  const artigo = /^[aeiou]/i.test(SOTAQUE[idioma]) ? 'An' : 'A'
-  return `${artigo} ${SOTAQUE[idioma]} ${texto}`
+  const nome_sotaque = sotaque ? SOTAQUE_NARRADOR[sotaque] : SOTAQUE[idioma]
+  const artigo = /^[aeiou]/i.test(nome_sotaque) ? 'An' : 'A'
+  return `${artigo} ${nome_sotaque} ${texto}`
 }
 
 function montar_prompt(ficha: FichaVoz): string {
@@ -59,6 +65,11 @@ function limpar_tracos(bruto: unknown, faixa: FaixaVoz): string {
   return limpos.join(', ')
 }
 
+/** No máximo 30 palavras, sem terminar em vírgula, ponto e vírgula, ponto ou espaço. */
+export function limitar_palavras(texto: string, max = MAX_PALAVRAS): string {
+  return texto.split(/\s+/).filter((p) => p !== '').slice(0, max).join(' ').replace(/[\s,;.]+$/, '')
+}
+
 // Moldura fixa + traços do modelo, no máximo 30 palavras. Falha do modelo (não cancelamento) ou
 // modelo vazio: só a moldura.
 export async function descrever_voz(
@@ -78,7 +89,7 @@ export async function descrever_voz(
     return base
   }
   if (!tracos) return base
-  return `${base}, ${tracos}`.split(/\s+/).slice(0, MAX_PALAVRAS).join(' ')
+  return limitar_palavras(`${base}, ${tracos}`)
 }
 
 // Acrescenta o ajuste de altura à descrição (design D7): depois de falhas de altura no mesmo sentido.

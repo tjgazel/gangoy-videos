@@ -66,6 +66,10 @@ type PerfilNarradorCanal = Omit<PerfilNarrador, 'timbre' | 'trechos'> & { videos
 Decisão: o sotaque fica **declarado**, não medido: presumido pelo idioma no estudo, corrigível no diálogo, e entra na moldura. A checagem não ganha item de sotaque nem alerta (não há medida para alertar). Medir exige baixar um classificador (Open Question 6); decidido: não agora. A pendência do roteiro continua, com o texto atualizado no arquivamento ("o sotaque do narrador é declarado e vai na descrição; segue sem medida").
 
 **D11. Calibração com o motor real (tarefa 6.1).** Estudar de novo dois canais reais (um `pt` com trilha, um `en`), conferir gênero e altura contra o ouvido, gerar a voz de cada um e registrar aqui: tentativas até aprovar, altura e semelhança com a referência. Limiares de `LIMITES_NARRADOR` são ajustados ali, com os testes.
+Resultado da calibração (2026-12-11, só `pt`, por decisão do usuário; o `en` e o sotaque `britanico`/`europeu` ficam sem conferência de ouvido):
+- Canal "Amazônia Indecifrável" (documentário com trilha o tempo todo, LUFS −20), estudado de novo: 5 vídeos; 4 com narrador medido (5 trechos cada), o trailer de 28 s sem. Por vídeo: masculino, 106,3 / 112,6 / 117,3 Hz, entonação 4,9 / 5,5 / 6,6 st, 123–126 ppm. Perfil do canal: masculino, adulto, 109,8 Hz, 5,9 st, 122,6 ppm, sotaque brasileiro (presumido). Gênero e altura coerentes com a ficha descrita ("voz masculina grave, ~110–120 Hz").
+- Voz gerada pela tela: aprovada na 5ª tentativa (as 4 primeiras reprovadas na checagem); altura 110,7 Hz (alvo 109,8 Hz ± 3 semitons), entonação 3,4 st, semelhança com os timbres das referências 0,41 / 0,41 / 0,43 / 0,52 (limite 0,70). Os 3 semitons da altura alvo bastaram.
+- Ajuste: `LIMITES_NARRADOR.entonacao` provisório (2,5 e 5 st) chamava de "Expressiva" a narração calma de documentário (4,9–6,6 st); passa a calma < 4, moderada 4–7,5, expressiva > 7,5. O `tom` do LLM saía cortado no meio da frase e com números de um vídeo só; passa a ser só palavras, cortado em limite de frase.
 
 ## Risks / Trade-offs
 

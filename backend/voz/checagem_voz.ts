@@ -4,7 +4,7 @@
 // afetado fica `nao_verificada`.
 import { LIMITES_CHECAGEM_VOZ } from '../../compartilhado/contratos'
 import type {
-  ChecagemVoz, ItemChecagem,
+  ChecagemVoz, FaixaF0, ItemChecagem,
 } from '../../compartilhado/contratos'
 import type { FaixaEtariaVozLocalApi, GeneroVozLocalApi } from '../../compartilhado/contratos/vozes_locais'
 import { comparar_pronuncia } from './comparar_pronuncia'
@@ -54,21 +54,26 @@ export function avaliar_transcricao(
   return { idioma, clareza }
 }
 
-/** Altura (F0 mediana, Hz) contra a faixa do gênero e da faixa etária (sem faixa = adulto). */
+/**
+ * Altura (F0 mediana, Hz) contra a faixa do gênero e da faixa etária (sem faixa = adulto).
+ * Com `faixa_alvo` (altura do perfil), ela substitui a do gênero e o motivo diz "para o perfil".
+ */
 export function avaliar_altura(
   f0_hz: number | null,
   genero: GeneroVozLocalApi | null,
   faixa_etaria: FaixaEtariaVozLocalApi | null,
+  faixa_alvo?: FaixaF0 | null,
 ): ItemChecagem {
-  if (!genero) return item_nao_verificado('Gênero não informado.')
+  if (!faixa_alvo && !genero) return item_nao_verificado('Gênero não informado.')
   if (f0_hz === null || !Number.isFinite(f0_hz)) return item_nao_verificado('Não foi possível medir a altura da voz.')
-  const faixa = LIMITES_CHECAGEM_VOZ.faixas_f0[genero][faixa_etaria ?? 'adulto']
+  const faixa = faixa_alvo ?? LIMITES_CHECAGEM_VOZ.faixas_f0[genero as GeneroVozLocalApi][faixa_etaria ?? 'adulto']
+  const perfil = faixa_alvo ? ' para o perfil' : ''
   const valor = Math.round(f0_hz * 10) / 10
   if (f0_hz < faixa.min) {
-    return { estado: 'alerta', valor, motivo: `Voz grave demais: ${valor} Hz (esperado de ${faixa.min} a ${faixa.max} Hz).` }
+    return { estado: 'alerta', valor, motivo: `Voz grave demais${perfil}: ${valor} Hz (esperado de ${faixa.min} a ${faixa.max} Hz).` }
   }
   if (f0_hz > faixa.max) {
-    return { estado: 'alerta', valor, motivo: `Voz aguda demais: ${valor} Hz (esperado de ${faixa.min} a ${faixa.max} Hz).` }
+    return { estado: 'alerta', valor, motivo: `Voz aguda demais${perfil}: ${valor} Hz (esperado de ${faixa.min} a ${faixa.max} Hz).` }
   }
   return { estado: 'ok', valor, motivo: null }
 }
@@ -132,6 +137,10 @@ export interface PedidoChecagem {
   idioma?: string | null
   genero?: GeneroVozLocalApi | null
   faixa_etaria?: FaixaEtariaVozLocalApi | null
+  /** Altura alvo (Hz); substitui a faixa do gênero e da idade em `altura`. */
+  faixa_f0?: FaixaF0 | null
+  /** Timbres a evitar (ex.: narradores das referências), somados às vozes da série em `semelhanca`. */
+  evitar?: VozDeReferencia[]
   /** Série; sem ela a semelhança de timbre não é comparada. */
   projeto_id?: string | null
   /** Duração do áudio, para o tempo limite do transcritor. */
@@ -162,13 +171,14 @@ async function medir_seguro(deps: DepsChecagem, pedido: PedidoChecagem, signal?:
 async function semelhanca_do_pedido(
   deps: DepsChecagem, pedido: PedidoChecagem, medidas: MedidasVoz | null, signal?: AbortSignal,
 ): Promise<ItemSemelhanca> {
-  if (!pedido.projeto_id) return { estado: 'ok', valor: null, motivo: null, parecida_com: null }
+  const evitar = (pedido.evitar ?? []).filter((v) => v.mfcc.length > 0)
+  if (!pedido.projeto_id && evitar.length === 0) return { estado: 'ok', valor: null, motivo: null, parecida_com: null }
   const nao = (motivo: string): ItemSemelhanca => ({ ...item_nao_verificado(motivo), parecida_com: null })
   if (!medidas) return nao('Não foi possível medir o timbre da voz.')
   let refs: ReferenciasTimbre | null = null
   try { refs = deps.referencias ? await deps.referencias(pedido, signal) : null } catch { refs = null }
   if (!refs) return nao('Medidas de referência indisponíveis para comparar o timbre.')
-  return avaliar_semelhanca(medidas.mfcc, refs)
+  return avaliar_semelhanca(medidas.mfcc, evitar.length ? { ...refs, vozes: [...refs.vozes, ...evitar] } : refs)
 }
 
 /** Transcrição e medição em paralelo (as duas na CPU). Nunca lança. */
@@ -179,7 +189,7 @@ export async function checar_audio(deps: DepsChecagem, pedido: PedidoChecagem, s
   ])
   const { idioma, clareza } = avaliar_transcricao(pedido.texto, transcricao, pedido.idioma ?? null)
   const altura = medidas
-    ? avaliar_altura(medidas.f0_mediana_hz, pedido.genero ?? null, pedido.faixa_etaria ?? null)
+    ? avaliar_altura(medidas.f0_mediana_hz, pedido.genero ?? null, pedido.faixa_etaria ?? null, pedido.faixa_f0 ?? null)
     : item_nao_verificado('Não foi possível medir a altura da voz.')
   const semelhanca = await semelhanca_do_pedido(deps, pedido, medidas, signal)
   return montar_checagem({ idioma, clareza, altura, semelhanca })

@@ -43,6 +43,13 @@ import type {
 import type { RespostaVozAutomatica } from '@compartilhado/contratos/personagem';
 import type { ChecagemVoz } from '@compartilhado/contratos/checagem_voz';
 import type {
+  PedidoCopiarVozNarrador,
+  PedidoVozNarrador,
+  RespostaCopiarVozNarrador,
+  RespostaNarradoresReferencias,
+  RespostaVozNarrador,
+} from '@compartilhado/contratos/narrador';
+import type {
   Referencia,
   RespostaListaReferencias,
   RespostaReferencia,
@@ -439,6 +446,27 @@ export async function criar_voz_desenhada(corpo: CorpoVozDesenhada): Promise<Voz
     body: JSON.stringify(corpo),
   });
   return voz;
+}
+
+// vozes-das-referencias · 5.1 · Voz do narrador pelas referências (contrato em narrador.ts).
+export async function obter_narradores_referencias(projeto_id: string): Promise<RespostaNarradoresReferencias> {
+  return request<RespostaNarradoresReferencias>(`/api/projetos/${projeto_id}/narradores-referencias`);
+}
+
+export async function pedir_voz_narrador(projeto_id: string, corpo: PedidoVozNarrador): Promise<RespostaVozNarrador> {
+  return request<RespostaVozNarrador>(`/api/projetos/${projeto_id}/voz-narrador`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+}
+
+export async function copiar_voz_narrador(projeto_id: string, corpo: PedidoCopiarVozNarrador): Promise<RespostaCopiarVozNarrador> {
+  return request<RespostaCopiarVozNarrador>(`/api/projetos/${projeto_id}/voz-narrador/copiar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
 }
 
 export interface CamposVozClonada {
@@ -1190,8 +1218,15 @@ export async function definir_selecao_referencia(id: string, video_ids: string[]
 }
 
 // POST → { jobs } enfileirados; 409 enquanto lista ou sem a ferramenta de download.
-export async function estudar_referencia(id: string): Promise<{ jobs: number }> {
-  return request<{ jobs: number }>(`/api/referencias/${encodeURIComponent(id)}/estudar`, { method: 'POST' });
+// `refazer: true` enfileira de novo todos os vídeos selecionados, mesmo os já estudados.
+export async function estudar_referencia(id: string, opcoes: { refazer?: boolean } = {}): Promise<{ jobs: number }> {
+  const caminho = `/api/referencias/${encodeURIComponent(id)}/estudar`;
+  if (!opcoes.refazer) return request<{ jobs: number }>(caminho, { method: 'POST' });
+  return request<{ jobs: number }>(caminho, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refazer: true }),
+  });
 }
 
 // DELETE → 204; apaga a referência, as fichas e os quadros.

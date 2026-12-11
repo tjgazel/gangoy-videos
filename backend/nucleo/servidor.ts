@@ -20,7 +20,7 @@ import {
   type ProbesFerramentas,
   type StatusFerramenta,
 } from '../ferramentas/ferramentas'
-import { deps_reais as deps_instalar_reais, type DepsInstalarFerramentas } from '../ferramentas/instalar_ferramentas'
+import { definir_resolvedor_workspace, deps_reais as deps_instalar_reais, type DepsInstalarFerramentas } from '../ferramentas/instalar_ferramentas'
 import { checador_versoes_inerte, criar_checador_versoes_real, type ChecadorVersoes } from '../ferramentas/versoes_ferramentas'
 import { caminho_banco_padrao, caminho_workspace_padrao, pasta_projeto } from './caminhos'
 import { concluir_boot, resolver_banco_boot } from '../sistema/boot_workspace'
@@ -96,6 +96,7 @@ import { caminhos_voz_local, deps_voz_local_reais, sondar_transcritor, sondar_vo
 import { criar_transcritor, type Transcritor } from '../voz/transcritor'
 import { criar_executar_ffmpeg } from './executar_ffmpeg'
 import { gpu_voz_efetiva } from '../fila/agendador_gpu'
+import { registrar_rotas_voz_narrador } from '../voz/rotas_voz_narrador'
 import { registrar_rotas_vozes_locais } from '../voz/rotas_vozes_locais'
 import { checar_audio, type DepsChecagem, type PedidoChecagem } from '../voz/checagem_voz'
 import { criar_medidor_voz } from '../voz/medidor_voz'
@@ -278,6 +279,8 @@ export function criar_servidor(
   // /api/workspace), o motor só sobe na primeira síntese e o provedor entra no `servico_tts`.
   const voz_local = deps.deps_voz_local ?? {}
   const resolver_workspace = (): string => obter_config(banco, CHAVE_CAMINHO) ?? caminho_workspace_padrao()
+  // Temporários do pip e dos nós do ComfyUI ficam em <workspace>/tmp.
+  definir_resolvedor_workspace(resolver_workspace)
   // ffmpeg do app resolvido a cada uso (pode ser instalado com o app aberto).
   const ffmpeg_vozes: ExecutarFfmpeg = voz_local.ffmpeg ?? (async (args, opcoes) => {
     const binario = (deps.probes ?? probes_reais()).ffmpeg_binario()
@@ -372,7 +375,7 @@ export function criar_servidor(
     banco,
     relogio,
     // executor-jobs · D-5 · Manipuladores reais + os injetados (os injetados prevalecem).
-    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(),
+    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, medidor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(),
       // vozes-automaticas · 3.6 · Voz automática: disparo ao fim dos jobs do enredo e o job `criar_voz_personagem`.
       disparar_vozes: (projeto_id: string) => enfileirar_vozes_automaticas(banco, executor, projeto_id, resolver_workspace(), voxcpm_pronto),
       deps_voz_automatica: voxcpm_ligado ? {
@@ -743,6 +746,8 @@ export function criar_servidor(
   registrar_rotas_voz(app, { banco, executor, resolver_workspace, sintetizar_previa: deps_voz?.sintetizar, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
   registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, modelo: () => modelo_do_sistema(banco), checar: checar_voz, idioma_da_serie: idioma_da_serie_voz, chat: chat_voz })
   registrar_rotas_personagens(app, { banco, executor, resolver_workspace, pronto: voxcpm_pronto })
+  // vozes-das-referencias · 4.4 · Voz do narrador pelo perfil das referências da série.
+  registrar_rotas_voz_narrador(app, { banco, executor, resolver_workspace, vozes: () => vozes_locais(), pronto: voxcpm_pronto })
   registrar_rotas_canais(app, { banco, resolver_workspace })
   registrar_rotas_linha_do_tempo(app, { banco, resolver_workspace, sondar: deps.sondar })
   const sondar_ferramenta_download = async () => {

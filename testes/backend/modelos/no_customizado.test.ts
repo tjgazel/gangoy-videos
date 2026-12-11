@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { obter_kit, pasta_no } from '../../../backend/modelos/kits'
+import { pasta_tmp } from '../../../backend/nucleo/caminhos'
 import { instalar_no, type ExecutorComandos } from '../../../backend/modelos/no_customizado'
 
 interface Chamada {
@@ -73,6 +74,16 @@ describe('instalar_no', () => {
     expect(chamadas).toHaveLength(4)
     // O arquivo de restrição é temporário e some no fim.
     expect(existsSync(pip.args[6])).toBe(false)
+  })
+
+  it('o arquivo de restrição fica em <workspace>/tmp, nunca no temp do Windows', async () => {
+    const { chamadas, executar } = executor_falso()
+    const workspace = path.join(raiz, 'ws')
+
+    await instalar_no(NO_BASE, { raiz, executar, workspace })
+
+    const restricao = chamadas[3].args[6]
+    expect(path.dirname(path.dirname(restricao))).toBe(pasta_tmp(workspace))
   })
 
   it('falha no clone: erro em pt-BR, pasta incompleta apagada e sem pip', async () => {

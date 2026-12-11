@@ -10,7 +10,7 @@ export const MAX_GANCHOS_EXEMPLO = 3
 
 const VAZIO = (): ExemplosPacote => ({ titulos: [], ganchos: [] })
 
-function ids_das_referencias(banco: DatabaseSync, projeto_id: string): string[] {
+export function ids_das_referencias(banco: DatabaseSync, projeto_id: string): string[] {
   const projeto = banco.prepare('SELECT canal_id, formato_origem_id FROM projetos WHERE id = ?').get(projeto_id) as
     { canal_id: string | null; formato_origem_id: string | null } | undefined
   if (!projeto) return []

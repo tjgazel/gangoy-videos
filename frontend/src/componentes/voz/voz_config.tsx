@@ -16,8 +16,10 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { AvisoVozesPadrao } from './aviso_vozes_padrao'
 import { CriarVoz } from './criar_voz'
+import { DialogoVozNarrador } from './dialogo_voz_narrador'
 import { SeletorVoz } from './seletor_voz'
 import { use_voz_config, type VozConfigDados } from './use_voz_config'
+import { use_voz_narrador } from './use_voz_narrador'
 import { use_vozes_padrao } from './use_vozes_padrao'
 
 export interface VozConfigProps extends VozConfigDados {
@@ -30,6 +32,8 @@ export type { Personagem, Voz }
 export function VozConfig(p: VozConfigProps) {
   const c = use_voz_config(p)
   const [criando_voz, set_criando_voz] = useState(false)
+  const [criando_narrador, set_criando_narrador] = useState(false)
+  const narrador = use_voz_narrador({ projeto_id: p.projeto_id, on_vozes_alteradas: p.on_vozes_alteradas, on_concluido: () => set_criando_narrador(false) })
   const padrao = use_vozes_padrao(c.set_erro, p.on_vozes_alteradas)
   const sem_vozes = p.vozes.length === 0
   const bloqueado = !!p.desabilitado || sem_vozes
@@ -78,6 +82,11 @@ export function VozConfig(p: VozConfigProps) {
           <Button type="button" variant="secondary" size="sm" disabled={p.desabilitado} data-testid="btn-criar-voz" onClick={() => set_criando_voz(true)}>
             Criar voz
           </Button>
+          {narrador.disponivel && (
+            <Button type="button" variant="secondary" size="sm" disabled={p.desabilitado} data-testid="btn-criar-voz-referencias" onClick={() => set_criando_narrador(true)}>
+              Criar voz pelas referências
+            </Button>
+          )}
           <Button
             type="button" variant="ghost" size="sm" data-testid="btn-restaurar-vozes-padrao"
             disabled={p.desabilitado || padrao.restaurando || padrao.faltam <= 0} onClick={() => void padrao.restaurar()}
@@ -87,6 +96,10 @@ export function VozConfig(p: VozConfigProps) {
         </div>
 
         {criando_voz && <CriarVoz on_salva={() => p.on_vozes_alteradas?.()} on_fechar={() => set_criando_voz(false)} />}
+
+        {criando_narrador && narrador.dados && (
+          <DialogoVozNarrador dados={narrador.dados} voz={narrador} on_fechar={() => set_criando_narrador(false)} />
+        )}
 
         {sem_vozes && (
           <p className="text-xs text-muted-foreground" data-testid="notica-sem-motor">

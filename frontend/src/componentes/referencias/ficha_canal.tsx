@@ -1,6 +1,7 @@
 // Ficha do canal: médias e listas (padrão, variações, lições).
 import type { FichaCanal } from '@compartilhado/contratos/referencias'
 import { Card } from '@/components/ui/card'
+import { NarradorFicha } from './narrador_ficha'
 import { mmss, num, opcional } from './formatacao'
 
 export function FichaCanalCartao({ ficha }: { ficha: FichaCanal }) {
@@ -18,6 +19,7 @@ export function FichaCanalCartao({ ficha }: { ficha: FichaCanal }) {
         <span><strong>Palavras/min:</strong> {opcional(ficha.medias.palavras_por_minuto)}</span>
         <span><strong>LUFS:</strong> {opcional(ficha.medias.lufs)}</span>
       </div>
+      <NarradorFicha narrador={ficha.narrador} />
       {listas.map((lista) => (
         <div key={lista.titulo}>
           <div className="text-sm font-medium">{lista.titulo}</div>

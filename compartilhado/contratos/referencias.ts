@@ -1,6 +1,7 @@
 // estudar-referencias · 1.3 · Contrato das referências estudadas localmente (design D8; spec
 // estudo-referencias). Vídeo avulso e arquivo local viram uma referência com 1 vídeo.
 // Erros: { erro, sugestao } em pt-BR (400 nos dados inválidos).
+import type { PerfilNarrador, PerfilNarradorCanal } from './narrador'
 
 export type TipoReferencia = 'canal' | 'video' | 'arquivo'
 export type EstadoReferencia = 'listando' | 'pronta' | 'estudando' | 'estudada' | 'erro'
@@ -44,6 +45,7 @@ export interface FichaVideo {
   licoes: string[]
   como_reproduzir: string
   quadros: string[] // arquivos em referencias/<id>/quadros/<video>/
+  narrador?: PerfilNarrador | null // ausente nas fichas antigas (lido como nulo)
 }
 
 export interface FichaCanal {
@@ -56,6 +58,7 @@ export interface FichaCanal {
     lufs: number | null
   }
   licoes: string[]
+  narrador?: PerfilNarradorCanal | null // ausente nas fichas antigas (lido como nulo)
 }
 
 export interface VideoReferencia {

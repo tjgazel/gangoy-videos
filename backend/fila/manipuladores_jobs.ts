@@ -20,10 +20,12 @@ import { enfileirar_video_cena } from '../midia/enfileirar_video'
 import { personagens_sem_voz } from '../voz/pendencias_voz'
 import { obter_projeto } from '../projetos/projetos'
 import type { ExecutorJobs } from './executor_jobs'
+import { criar_manipulador_criar_voz_narrador } from '../voz/job_criar_voz_narrador'
 import { criar_manipulador_criar_voz_personagem, type DepsJobCriarVozPersonagem } from '../voz/job_criar_voz_personagem'
 import { criar_manipulador_sintetizar_voz } from '../voz/job_sintetizar_voz'
 import { criar_manipulador_transcrever_palavras } from '../voz/job_transcrever_palavras'
 import type { Transcritor } from '../voz/transcritor'
+import type { MedidorVoz } from '../voz/medidor_voz'
 import type { FuncaoSintetizar } from '../voz/servico_tts'
 import { criar_manipulador_exportar, type FuncaoFfmpeg } from '../montagem/job_exportar'
 import type { Relogio } from '../nucleo/relogio'
@@ -44,7 +46,7 @@ import { criar_manipulador_gerar_pacote, deps_gerar_pacote_padrao } from '../pac
 import { criar_manipulador_gerar_descricao, deps_gerar_descricao_padrao } from '../pacote/job_gerar_descricao'
 import { criar_manipulador_compor_capa, criar_manipulador_render_capa } from '../pacote/job_capa'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'criar_voz_personagem' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'compor_capa' | 'gerar_descricao'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'criar_voz_personagem' | 'criar_voz_narrador' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'compor_capa' | 'gerar_descricao'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -56,6 +58,8 @@ export interface DepsManipuladores {
   funcao_sintetizar?: FuncaoSintetizar
   // vozes-gratis · 3.3 · Transcritor da checagem de pronúncia no job de voz (ausente = `nao_verificada`).
   transcritor?: Transcritor
+  // vozes-das-referencias · 2.1 · Medidor de voz do perfil do narrador no `estudar_video` (ausente = perfil sem altura e timbre).
+  medidor_voz?: Pick<MedidorVoz, 'medir'>
   // Opcional: ffmpeg injetável (testes usam um fake no lugar do processo real).
   ffmpeg?: FuncaoFfmpeg
   // video-ken-burns · Opcional: ffmpeg do vídeo Ken Burns (testes injetam um fake).
@@ -120,12 +124,14 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       listar_gpus: deps.listar_gpus ?? (() => []),
     }),
     ...(deps.deps_voz_automatica ? { criar_voz_personagem: criar_manipulador_criar_voz_personagem(deps.deps_voz_automatica) } : {}),
+    // vozes-das-referencias · 4.3 · Mesmas dependências da voz automática (motor, checagem, chat e modelo).
+    ...(deps.deps_voz_automatica ? { criar_voz_narrador: criar_manipulador_criar_voz_narrador(deps.deps_voz_automatica) } : {}),
     sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, sintetizar_voz: deps.funcao_sintetizar, transcritor: deps.transcritor }),
     // narracao-primeiro · 3.4 · Palavras de áudios já sintetizados (CPU, sem nova síntese).
     transcrever_palavras: criar_manipulador_transcrever_palavras({ banco: deps.banco, transcritor: deps.transcritor }),
     exportar: criar_manipulador_exportar({ ffmpeg: deps.ffmpeg }),
     estudar_video: criar_manipulador_estudar_video({
-      ...deps_estudar_video_padrao({ banco: deps.banco, chat, transcritor: deps.transcritor }),
+      ...deps_estudar_video_padrao({ banco: deps.banco, chat, transcritor: deps.transcritor, medidor: deps.medidor_voz }),
       // estudar-referencias · 3.2 · D9 · O último vídeo selecionado estudado enfileira `resumir_canal`.
       ao_concluir: criar_ao_concluir_estudo({ banco: deps.banco, referencias: criar_referencias({ banco: deps.banco }), obter_executor: deps.obter_executor }),
       ...deps.deps_estudar_video,

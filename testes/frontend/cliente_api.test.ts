@@ -31,6 +31,10 @@ import {
   obter_recursos,
   obter_workspace,
   definir_workspace,
+  estudar_referencia,
+  obter_narradores_referencias,
+  pedir_voz_narrador,
+  copiar_voz_narrador,
 } from '../../frontend/src/api';
 
 import { obter_token } from '../../frontend/src/config';
@@ -497,5 +501,54 @@ describe('token de sessão', () => {
     vi.stubGlobal('window', {});
     vi.stubGlobal('document', doc_com_meta(null));
     expect(obter_token()).toBe('');
+  });
+});
+
+// vozes-das-referencias · 2.5 · estudar de novo (refazer: true no corpo)
+describe('estudar_referencia', () => {
+  it('sem opções envia só o POST, sem corpo', async () => {
+    const fetchMock = mockarFetch({ jobs: 2 }, true, 202);
+    await expect(estudar_referencia('r1')).resolves.toEqual({ jobs: 2 });
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/referencias/r1/estudar`, { method: 'POST' });
+  });
+
+  it('com refazer envia { refazer: true } em JSON', async () => {
+    const fetchMock = mockarFetch({ jobs: 3 }, true, 202);
+    await expect(estudar_referencia('r1', { refazer: true })).resolves.toEqual({ jobs: 3 });
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/referencias/r1/estudar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refazer: true }),
+    });
+  });
+});
+
+// vozes-das-referencias · 5.1 · Voz do narrador pelas referências
+describe('voz do narrador pelas referências', () => {
+  it('obter_narradores_referencias() chama GET /api/projetos/:id/narradores-referencias', async () => {
+    const corpo = { idioma: 'pt', perfis: [], vozes_do_canal: [], tem_audio_narrado: false };
+    const fetchMock = mockarFetch(corpo, true, 200);
+    await expect(obter_narradores_referencias('p1')).resolves.toEqual(corpo);
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos/p1/narradores-referencias`, undefined);
+  });
+
+  it('pedir_voz_narrador() chama POST /api/projetos/:id/voz-narrador com o corpo', async () => {
+    const fetchMock = mockarFetch({ job: { id: 'j1' } }, true, 202);
+    await pedir_voz_narrador('p1', { referencia_id: 'r1', genero: 'feminino', sotaque: 'britanico' });
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos/p1/voz-narrador`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ referencia_id: 'r1', genero: 'feminino', sotaque: 'britanico' }),
+    });
+  });
+
+  it('copiar_voz_narrador() chama POST .../voz-narrador/copiar e devolve a voz', async () => {
+    const fetchMock = mockarFetch({ voz: { id: 'v2' } }, true, 201);
+    await expect(copiar_voz_narrador('p1', { voz_id: 'voxcpm/v1' })).resolves.toEqual({ voz: { id: 'v2' } });
+    expect(fetchMock).toHaveBeenCalledWith(`${BASE}/api/projetos/p1/voz-narrador/copiar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ voz_id: 'voxcpm/v1' }),
+    });
   });
 });

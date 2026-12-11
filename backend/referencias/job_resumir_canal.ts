@@ -11,6 +11,7 @@ import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { calcular_num_ctx, construir_pedido_chat, type PedidoChatOllama } from '../ollama/servico_ollama'
 import { criar_referencias, type Referencias } from './referencias'
 import { conteudo_json } from './job_estudar_video'
+import { resumir_narrador } from './perfil_narrador'
 import { listar_jobs, type Job } from '../fila/fila_jobs'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import type { FichaCanal, FichaVideo, Referencia } from '../../compartilhado/contratos/referencias'
@@ -133,7 +134,10 @@ export function criar_manipulador_resumir_canal(deps: DepsResumirCanal): Manipul
       reportar(30, 'Escrevendo a ficha do canal')
       const d = await pedir_descritos(deps, modelo, montar_prompt(fichas, medias), signal)
       signal.throwIfAborted()
-      deps.referencias.gravar_ficha_canal(referencia_id, { padrao: d.padrao, variacoes: d.variacoes, medias, licoes: d.licoes })
+      deps.referencias.gravar_ficha_canal(referencia_id, {
+        padrao: d.padrao, variacoes: d.variacoes, medias, licoes: d.licoes,
+        narrador: resumir_narrador(fichas.map((f) => f.narrador)),
+      })
       deps.referencias.definir_estado(referencia_id, 'estudada')
       reportar(99, 'Ficha do canal gravada')
     } catch (erro) {

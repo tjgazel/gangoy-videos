@@ -34,8 +34,8 @@ Funcionalidade nova ou grande (lógica nova em mais de 1 arquivo, ou mais de 3 t
 - Ao propor uma change que cria pasta ou move código entre lados, inclua o delta de `estrutura-codigo` e o ajuste do teste. Não crie pasta na raiz sem isso.
 
 ## Testes visuais (obrigatório)
-- **Toda verificação na tela usa o Chrome** (Claude in Chrome, a extensão no Chrome do usuário). Não troque por outro navegador nem dê a verificação visual por feita só pela API ou pelos testes automatizados.
-- Se o Chrome não estiver disponível, pare e avise o usuário em vez de usar outro caminho.
+- **Testes em tela serão feitos usando o Chrome** (Claude in Chrome, a extensão no Chrome do usuário). Não dê a verificação visual por feita só pela API ou pelos testes automatizados.
+- O navegador interno (o painel de navegador do app) só entra quando não for possível usar o Chrome; nesse caso, avise o usuário que a verificação foi feita nele.
 
 ## Mapa do código (Graphify)
 Só vale se existir `graphify-out/graph.json` no projeto (grafo local, sem custo de LLM).

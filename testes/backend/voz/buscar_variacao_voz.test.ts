@@ -12,7 +12,7 @@ const grave: ItemChecagem = { estado: 'alerta', valor: 120, motivo: 'Voz grave d
 const aguda: ItemChecagem = { estado: 'alerta', valor: 500, motivo: 'Voz aguda demais: 500 Hz.' }
 
 const pedido: PedidoBuscaVoz = {
-  personagem_id: 'p1', descricao: 'A Brazilian boy', idioma: 'pt', genero: 'masculino', faixa_etaria: 'crianca',
+  chave_semente: 'p1', descricao: 'A Brazilian boy', idioma: 'pt', genero: 'masculino', faixa_etaria: 'crianca',
   projeto_id: 'proj', pasta: '/tmp/vozes_auto',
 }
 
@@ -97,5 +97,23 @@ describe('buscar_variacao_voz', () => {
     }
     const r = await buscar_variacao_voz(deps, pedido)
     expect(r.aprovada?.tentativa).toBe(2)
+  })
+})
+
+describe('buscar_variacao_voz com alvo e timbres a evitar', () => {
+  it('repassa faixa_f0 e evitar à checagem e usa a faixa do pedido no ajuste', async () => {
+    const pedidos: Parameters<DepsBuscaVoz['checar']>[0][] = []
+    const sinteses: { descricao: string }[] = []
+    const deps: DepsBuscaVoz = {
+      sintetizar: async (p) => { sinteses.push(p) },
+      checar: async (p) => { pedidos.push(p); return checagem('alerta', { estado: 'alerta', valor: 160, motivo: 'Voz aguda demais.' }) },
+      reportar: () => {},
+    }
+    const evitar = [{ nome: 'narrador de X', mfcc: [1, 2] }]
+    await buscar_variacao_voz(deps, { ...pedido, genero: 'masculino', faixa_etaria: 'adulto', faixa_f0: { min: 101, max: 143 }, evitar })
+    expect(pedidos[0].faixa_f0).toEqual({ min: 101, max: 143 })
+    expect(pedidos[0].evitar).toBe(evitar)
+    expect(sinteses[3].descricao).toBe('A Brazilian boy')
+    for (const s of sinteses.slice(4)) expect(s.descricao).toMatch(/lower-pitched/)
   })
 })

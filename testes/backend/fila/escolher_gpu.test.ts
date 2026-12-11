@@ -27,6 +27,8 @@ describe('escolher_gpu', () => {
 
   it('com 3 GPUs, voz → a de maior VRAM livre entre "1" e "2"', () => {
     expect(escolher_gpu('sintetizar_voz', [gpu(30), gpu(4), gpu(8)])).toBe('2')
+    // vozes-das-referencias · 4.3 · a voz do narrador usa a mesma placa da voz
+    expect(escolher_gpu('criar_voz_narrador', [gpu(30), gpu(4), gpu(8)])).toBe('2')
     expect(escolher_gpu('sintetizar_voz', [gpu(30), gpu(9), gpu(8)])).toBe('1')
   })
 

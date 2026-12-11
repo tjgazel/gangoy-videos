@@ -106,7 +106,7 @@ export function criar_manipulador_criar_voz_personagem(deps: DepsJobCriarVozPers
         },
         checar: (p, sinal) => deps.checar_audio(p, sinal),
         reportar: (n, total) => reportar(10 + (85 * (n - 1)) / total, `Tentativa ${n} de ${total}`),
-      }, { personagem_id, descricao, idioma, genero, faixa_etaria, projeto_id, pasta }, signal)
+      }, { chave_semente: personagem_id, descricao, idioma, genero, faixa_etaria, projeto_id, pasta }, signal)
       signal.throwIfAborted()
 
       let resumo: string

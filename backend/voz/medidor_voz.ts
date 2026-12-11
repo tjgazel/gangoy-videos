@@ -13,6 +13,8 @@ export const TAMANHO_MFCC = 38
 
 export interface MedidasVoz {
   f0_mediana_hz: number | null
+  // vozes-das-referencias · 1.2 · Intervalo interquartil do F0 em semitons (entonação); ausente nas medidas antigas.
+  f0_variacao_st?: number | null
   mfcc: number[]
   duracao_s: number
 }
@@ -46,13 +48,20 @@ const spawnar_real: FuncaoSpawn = (binario, args, ops) => spawn(binario, args, o
 /** Valida o JSON do script; null quando fora do formato. */
 export function validar_medidas(corpo: unknown): MedidasVoz | null {
   if (!corpo || typeof corpo !== 'object') return null
-  const c = corpo as { f0_mediana_hz?: unknown; mfcc?: unknown; duracao_s?: unknown }
+  const c = corpo as { f0_mediana_hz?: unknown; f0_variacao_st?: unknown; mfcc?: unknown; duracao_s?: unknown }
   const f0 = c.f0_mediana_hz
   if (f0 !== null && (typeof f0 !== 'number' || !Number.isFinite(f0))) return null
   if (typeof c.duracao_s !== 'number' || !Number.isFinite(c.duracao_s)) return null
   if (!Array.isArray(c.mfcc) || c.mfcc.length !== TAMANHO_MFCC) return null
   if (!c.mfcc.every((n) => typeof n === 'number' && Number.isFinite(n))) return null
-  return { f0_mediana_hz: f0 as number | null, mfcc: c.mfcc as number[], duracao_s: c.duracao_s }
+  const variacao = c.f0_variacao_st
+  if (variacao !== undefined && variacao !== null && (typeof variacao !== 'number' || !Number.isFinite(variacao))) return null
+  return {
+    f0_mediana_hz: f0 as number | null,
+    ...(variacao !== undefined ? { f0_variacao_st: variacao as number | null } : {}),
+    mfcc: c.mfcc as number[],
+    duracao_s: c.duracao_s,
+  }
 }
 
 export function criar_medidor_voz(deps: DepsMedidorVoz): MedidorVoz {

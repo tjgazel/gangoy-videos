@@ -30,3 +30,8 @@ export function pasta_radar_tema(workspace: string, tema_id: string): string {
 export function pasta_episodio(workspace: string, alias: string, numero: number): string {
   return path.join(pasta_projeto(workspace, alias), `episodio_${numero}`)
 }
+
+// Única fonte de `<workspace>/tmp`: temporários do app (pip, restrição do pip) ficam aqui, nunca na pasta temporária do Windows.
+export function pasta_tmp(workspace: string): string {
+  return path.join(workspace, 'tmp')
+}

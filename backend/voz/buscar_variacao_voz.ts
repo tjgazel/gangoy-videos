@@ -6,10 +6,11 @@ import {
   FRASE_NEUTRA,
   LIMITES_CHECAGEM_VOZ,
   type ChecagemVoz,
+  type FaixaF0,
 } from '../../compartilhado/contratos/checagem_voz'
 import type { FaixaEtariaVozLocalApi, GeneroVozLocalApi } from '../../compartilhado/contratos/vozes_locais'
 import { ajustar_altura, type SentidoAjusteAltura } from './descrever_voz'
-import type { PedidoChecagem } from './checagem_voz'
+import type { PedidoChecagem, VozDeReferencia } from './checagem_voz'
 
 const SEMENTE_MAX = 2 ** 31 - 1
 const PASSO_SEMENTE = 7919
@@ -30,12 +31,17 @@ export interface DepsBuscaVoz {
 }
 
 export interface PedidoBuscaVoz {
-  personagem_id: string
+  /** Chave das sementes determinísticas (personagem: o id; narrador: `narrador:<projeto_id>:<n>`). */
+  chave_semente: string
   /** Descrição base (moldura + traços); o ajuste de altura é acrescentado aqui. */
   descricao: string
   idioma: 'pt' | 'en'
   genero: GeneroVozLocalApi
   faixa_etaria: FaixaEtariaVozLocalApi
+  /** Altura alvo do perfil; sem ela vale a faixa do gênero e da idade. */
+  faixa_f0?: FaixaF0 | null
+  /** Timbres a evitar, repassados à checagem. */
+  evitar?: VozDeReferencia[]
   projeto_id: string
   /** Pasta dos áudios temporários (o chamador a cria e a apaga). */
   pasta: string
@@ -50,10 +56,10 @@ export interface ResultadoBuscaVoz {
   motivos: string[]
 }
 
-/** Semente determinística do personagem: hash FNV-1a do id, deslocado por tentativa. */
-export function semente_da_tentativa(personagem_id: string, indice: number): number {
+/** Semente determinística da chave: hash FNV-1a, deslocado por tentativa. */
+export function semente_da_tentativa(chave: string, indice: number): number {
   let h = 0x811c9dc5
-  for (let i = 0; i < personagem_id.length; i++) h = Math.imul(h ^ personagem_id.charCodeAt(i), 0x01000193) >>> 0
+  for (let i = 0; i < chave.length; i++) h = Math.imul(h ^ chave.charCodeAt(i), 0x01000193) >>> 0
   return (h + indice * PASSO_SEMENTE) % SEMENTE_MAX
 }
 
@@ -61,7 +67,7 @@ export function semente_da_tentativa(personagem_id: string, indice: number): num
 function sentido_da_falha(c: ChecagemVoz, pedido: PedidoBuscaVoz): SentidoAjusteAltura | null {
   const { altura } = c.itens
   if (altura.estado !== 'alerta' || typeof altura.valor !== 'number') return null
-  const faixa = LIMITES_CHECAGEM_VOZ.faixas_f0[pedido.genero][pedido.faixa_etaria]
+  const faixa = pedido.faixa_f0 ?? LIMITES_CHECAGEM_VOZ.faixas_f0[pedido.genero][pedido.faixa_etaria]
   if (altura.valor < faixa.min) return 'mais_aguda'
   if (altura.valor > faixa.max) return 'mais_grave'
   return null
@@ -89,7 +95,7 @@ export async function buscar_variacao_voz(
     feitas = i + 1
     deps.reportar(feitas, total)
     const descricao = sentido_ativo ? ajustar_altura(pedido.descricao, sentido_ativo) : pedido.descricao
-    const semente = semente_da_tentativa(pedido.personagem_id, i)
+    const semente = semente_da_tentativa(pedido.chave_semente, i)
     const saida = path.join(pedido.pasta, `tentativa_${feitas}.wav`)
     let checagem: ChecagemVoz
     try {
@@ -98,6 +104,7 @@ export async function buscar_variacao_voz(
       checagem = await deps.checar({
         wav: saida, texto, idioma: pedido.idioma, genero: pedido.genero,
         faixa_etaria: pedido.faixa_etaria, projeto_id: pedido.projeto_id,
+        faixa_f0: pedido.faixa_f0, evitar: pedido.evitar,
       }, signal)
     } catch (erro) {
       if (signal?.aborted) throw erro

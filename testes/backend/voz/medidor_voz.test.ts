@@ -109,4 +109,24 @@ describe('medidor de voz', () => {
     expect((await m.medir('a.wav', c2.signal)).estado).toBe('erro')
     expect(spawn.mock.calls.length).toBe(antes)
   })
+
+  // vozes-das-referencias · 1.2 · `f0_variacao_st` opcional (design D2).
+  it('aceita f0_variacao_st e o devolve nas medidas', async () => {
+    const { m } = montar({ saida: JSON.stringify({ f0_mediana_hz: 120, f0_variacao_st: 3.4, mfcc: MFCC, duracao_s: 3.2 }) })
+    expect(await m.medir('a.wav')).toEqual({ estado: 'ok', medidas: { f0_mediana_hz: 120, f0_variacao_st: 3.4, mfcc: MFCC, duracao_s: 3.2 } })
+  })
+
+  it('sem f0_variacao_st (saída antiga) continua válido e não inventa o campo', async () => {
+    const { m } = montar({ saida: JSON_OK })
+    const r = await m.medir('a.wav')
+    expect(r.estado).toBe('ok')
+    if (r.estado === 'ok') expect('f0_variacao_st' in r.medidas).toBe(false)
+  })
+
+  it('f0_variacao_st nulo é aceito; fora do formato vira erro', async () => {
+    const nulo = montar({ saida: JSON.stringify({ f0_mediana_hz: null, f0_variacao_st: null, mfcc: MFCC, duracao_s: 1 }) })
+    expect(await nulo.m.medir('a.wav')).toMatchObject({ estado: 'ok', medidas: { f0_variacao_st: null } })
+    const ruim = montar({ saida: JSON.stringify({ f0_mediana_hz: 120, f0_variacao_st: 'alta', mfcc: MFCC, duracao_s: 1 }) })
+    expect((await ruim.m.medir('a.wav')).estado).toBe('erro')
+  })
 })

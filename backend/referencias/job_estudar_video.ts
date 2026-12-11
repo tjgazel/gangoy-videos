@@ -3,7 +3,7 @@
 // (D5), pede ao LLM local a parte descrita da ficha e grava a `FichaVideo` pelo id do vídeo
 // (retomar regrava, sem duplicar). Vídeo e áudio são apagados no `finally`; ficam até 12
 // miniaturas de 480 px em `referencias/<ref>/quadros/<video>`. Tudo injetável para os testes.
-import { rmSync } from 'node:fs'
+import { rmdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
@@ -17,6 +17,9 @@ import { descrever_quadros, type DescricaoVisual } from './descrever_quadros'
 import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { calcular_num_ctx, construir_pedido_chat, type PedidoChatOllama } from '../ollama/servico_ollama'
 import type { SegmentoFala, Transcritor } from '../voz/transcritor'
+import type { MedidorVoz } from '../voz/medidor_voz'
+import { limpar_tom_narrador } from './perfil_narrador'
+import { medir_narrador, type MedicaoNarrador } from './medir_narrador'
 import { criar_referencias, type Referencias } from './referencias'
 import { criar_youtube_download } from './youtube_download'
 import { caminhos_download } from '../ferramentas/instalar_download'
@@ -24,6 +27,7 @@ import { probes_reais } from '../ferramentas/ferramentas'
 import { CHAVE_CAMINHO } from '../sistema/workspace'
 import { caminho_workspace_padrao } from '../nucleo/caminhos'
 import type { FichaVideo, MarcoFicha } from '../../compartilhado/contratos/referencias'
+import { genero_pela_altura, sotaque_do_idioma, type PerfilNarrador } from '../../compartilhado/contratos/narrador'
 import { obter_config } from '../nucleo/banco'
 
 export const MAX_QUADROS_ANALISE = 40
@@ -44,6 +48,8 @@ export interface DepsEstudarVideo {
   executar: ExecutarFfmpeg
   sondar: FuncaoSondar
   transcritor?: Pick<Transcritor, 'transcrever_segmentos'> | null
+  // vozes-das-referencias · 2.1 · Medidor de voz do perfil do narrador; ausente ou nulo = perfil sem altura, gênero e timbre.
+  medidor?: Pick<MedidorVoz, 'medir'> | null
   chat: (pedido: PedidoChatOllama, signal?: AbortSignal) => Promise<unknown>
   // modelo-padrao · D3 · O modelo do sistema (visão e texto); sem ele lança o erro de D8.
   modelo: () => string
@@ -58,6 +64,7 @@ export function deps_estudar_video_padrao(o: {
   banco: DatabaseSync
   chat: DepsEstudarVideo['chat']
   transcritor?: Pick<Transcritor, 'transcrever_segmentos'> | null
+  medidor?: Pick<MedidorVoz, 'medir'> | null
 }): DepsEstudarVideo {
   const ffmpeg = (): string => {
     const binario = probes_reais().ffmpeg_binario()
@@ -72,6 +79,7 @@ export function deps_estudar_video_padrao(o: {
     executar: (args, opcoes) => criar_executar_ffmpeg(ffmpeg())(args, opcoes),
     sondar: (arquivo, signal) => sondar_duracao(caminho_ffprobe(ffmpeg()))(arquivo, signal),
     transcritor: o.transcritor ?? null,
+    medidor: o.medidor ?? null,
     chat: o.chat,
     modelo: () => modelo_do_sistema(o.banco),
   }
@@ -91,6 +99,29 @@ const contar_palavras = (t: string): number => t.split(/\s+/).filter(Boolean).le
 const fmt_tempo = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 interface Fala { segmentos: SegmentoFala[]; idioma: string | null }
+
+// vozes-das-referencias · 2.1 · Medidas da voz que entram no prompt e no perfil (D2, D3).
+interface DadosVoz { altura_hz: number | null; variacao_st: number | null; ppm_fala: number | null }
+
+// Palavras ÷ tempo de fala (soma das durações dos segmentos), em palavras por minuto.
+function ritmo_da_fala(fala: Fala): number | null {
+  const segundos = fala.segmentos.reduce((n, s) => n + Math.max(0, s.fim - s.inicio), 0)
+  const palavras = fala.segmentos.reduce((n, s) => n + contar_palavras(s.texto), 0)
+  return segundos > 0 && palavras > 0 ? arredondar(palavras / (segundos / 60)) : null
+}
+
+// Sem medidor, o perfil sai sem altura, gênero e timbre (D2); vídeo sem fala não tem perfil.
+async function medir_voz_do_narrador(
+  deps: DepsEstudarVideo, fala: Fala | null, video: string, duracao: number, pasta: string, signal: AbortSignal,
+): Promise<MedicaoNarrador | null> {
+  if (!fala || fala.segmentos.length === 0) return null
+  const vazia: MedicaoNarrador = { altura_hz: null, variacao_st: null, timbre: null, trechos: 0 }
+  if (!deps.medidor) return vazia
+  return medir_narrador({
+    executar: deps.executar, medidor: deps.medidor, video, duracao_s: duracao, pasta, signal,
+    segmentos: fala.segmentos.map((s) => ({ inicio: s.inicio, fim: s.fim })),
+  })
+}
 
 async function medir_fala(deps: DepsEstudarVideo, video: string, duracao: number, signal: AbortSignal): Promise<Fala | null> {
   if (!deps.transcritor) return null
@@ -120,9 +151,12 @@ interface DescritosTexto {
   gancho: MarcoFicha | null
   primeira_virada: MarcoFicha | null
   tom: string
+  tom_narrador: string
   licoes: string[]
   como_reproduzir: string
 }
+
+const MAX_TOM_NARRADOR = 120
 
 function texto_fala(fala: Fala | null): string {
   if (!fala || fala.segmentos.length === 0) return '(fala não medida: sem transcrição)'
@@ -130,13 +164,14 @@ function texto_fala(fala: Fala | null): string {
   return linhas.length > MAX_CARACTERES_FALA ? `${linhas.slice(0, MAX_CARACTERES_FALA)}\n(…transcrição truncada)` : linhas
 }
 
-function montar_prompt(medidos: FichaVideo['medidos'], visual: DescricaoVisual, fala: Fala | null): string {
+function montar_prompt(medidos: FichaVideo['medidos'], visual: DescricaoVisual, fala: Fala | null, voz: DadosVoz | null): string {
   return `Você estuda um vídeo do YouTube usado como referência para produzir vídeos parecidos no app gangoy
 (vídeos narrados com imagens geradas por IA, cenas, vozes e trilha). Abaixo estão os dados MEDIDOS do vídeo,
 a descrição visual e a fala com tempos (mm:ss).
 
 Medidos: ${JSON.stringify(medidos)}
 Visual: ${JSON.stringify(visual)}
+Voz do narrador (medida): ${voz ? JSON.stringify(voz) : 'não medida'}
 Fala:
 ${texto_fala(fala)}
 
@@ -145,6 +180,7 @@ Responda SOMENTE com um objeto JSON, em português do Brasil, com os campos:
 - "gancho": {"tempo_s": número, "texto": o que prende a atenção no início} ou null se não houver fala;
 - "primeira_virada": {"tempo_s": número, "texto": a primeira mudança de rumo} ou null;
 - "tom" (texto): o tom da narração e do vídeo;
+- "tom_narrador" (texto): uma frase curta, de até 100 caracteres, só com palavras, sobre como soa a narração (grave ou aguda, calma ou enérgica, séria ou leve), a partir da transcrição e das medidas da voz. Não escreva números nem unidades (nada de Hz, ppm ou semitons) e termine a frase de forma completa;
 - "licoes": exatamente 5 lições curtas e práticas para reproduzir o que funciona neste vídeo;
 - "como_reproduzir" (texto): como reproduzir este estilo no gangoy (ritmo de cortes, duração das cenas, estilo das imagens, narração, trilha).`
 }
@@ -178,6 +214,7 @@ function normalizar(obj: Record<string, unknown>): DescritosTexto {
     gancho: marco(obj.gancho),
     primeira_virada: marco(obj.primeira_virada),
     tom: texto(obj.tom),
+    tom_narrador: limpar_tom_narrador(texto(obj.tom_narrador), MAX_TOM_NARRADOR),
     licoes,
     como_reproduzir: texto(obj.como_reproduzir),
   }
@@ -212,6 +249,20 @@ async function pedir_descritos(deps: DepsEstudarVideo, modelo: string, prompt: s
   return { ...melhor, licoes: melhor.licoes.slice(0, 5) }
 }
 
+function perfil_do_narrador(fala: Fala, medicao: MedicaoNarrador, voz: DadosVoz, tom: string): PerfilNarrador {
+  return {
+    genero: genero_pela_altura(medicao.altura_hz),
+    faixa_etaria: 'adulto',
+    altura_hz: medicao.altura_hz,
+    variacao_st: medicao.variacao_st,
+    ppm_fala: voz.ppm_fala,
+    tom,
+    sotaque: sotaque_do_idioma(fala.idioma),
+    timbre: medicao.timbre,
+    trechos: medicao.trechos,
+  }
+}
+
 // ---- Manipulador ----
 
 export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): ManipuladorJob {
@@ -242,6 +293,10 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
       const fala = await medir_fala(deps, video, duracao, signal)
       const segmentos = (fala?.segmentos ?? []).map((s) => ({ inicio_s: s.inicio, fim_s: s.fim }))
       const palavras = fala ? fala.segmentos.reduce((n, s) => n + contar_palavras(s.texto), 0) : 0
+      const medicao = await medir_voz_do_narrador(deps, fala, video, duracao, path.join(pasta_tmp, 'narrador'), signal)
+      const dados_voz: DadosVoz | null = fala && medicao
+        ? { altura_hz: medicao.altura_hz, variacao_st: medicao.variacao_st, ppm_fala: ritmo_da_fala(fala) }
+        : null
 
       reportar(45, 'Descrevendo os quadros')
       const instantes = escolher_instantes_quadros(cenas.planos, MAX_QUADROS_ANALISE)
@@ -272,7 +327,7 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
       }
 
       reportar(85, 'Escrevendo a ficha')
-      const d = await pedir_descritos(deps, modelo, montar_prompt(medidos, visual, fala), signal)
+      const d = await pedir_descritos(deps, modelo, montar_prompt(medidos, visual, fala, dados_voz), signal)
       const ficha: FichaVideo = {
         medidos,
         descritos: {
@@ -287,6 +342,7 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
           transicoes: visual.transicoes,
         },
         fala_medida: fala !== null,
+        narrador: fala && medicao && dados_voz ? perfil_do_narrador(fala, medicao, dados_voz, d.tom_narrador) : null,
         licoes: d.licoes,
         como_reproduzir: d.como_reproduzir,
         quadros: arquivos.map((a) => path.basename(a)).sort(),
@@ -307,6 +363,8 @@ export function criar_manipulador_estudar_video(deps: DepsEstudarVideo): Manipul
     } finally {
       // Vídeo, áudio e quadros de análise só vivem em tmp/<video>: apagados sempre.
       rmSync(pasta_tmp, { recursive: true, force: true })
+      // A pasta tmp/ da referência sai junto quando fica vazia (outro vídeo em estudo a mantém).
+      try { rmdirSync(path.dirname(pasta_tmp)) } catch { /* não vazia ou já apagada */ }
     }
   }
 }

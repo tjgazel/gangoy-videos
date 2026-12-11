@@ -11,14 +11,14 @@
 //   (download paralelo + cache, 10–100× mais rápido que pip) quando está no
 //   PATH; sem ele, cai no pip embutido (comportamento antigo).
 import { spawn } from 'node:child_process'
-import { createWriteStream, existsSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
 import http, { type IncomingMessage } from 'node:http'
 import https from 'node:https'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { caminho_workspace_padrao, pasta_tmp } from '../nucleo/caminhos'
 import { config_padrao, NOME_PYTHON_EXE } from '../nucleo/config'
 import { perfil_recursos, type PerfilRecursos } from '../sistema/perfil_recursos'
 
@@ -389,10 +389,26 @@ function extrair_real(arquivo: string, destino: string): Promise<void> {
 // pip-metadata-* e afins na raiz. A correção é FIXAR O CWD do subprocesso no
 // diretório do próprio Python embutido (ferramentas/python, já ignorado no
 // git): é para lá que vão todos os work dirs do pip, nunca para a raiz. O env
-// TEMP/TMP/TMPDIR para o temp do sistema fica como defesa extra.
-export function opcoes_python(python: string): { cwd: string; env: NodeJS.ProcessEnv } {
+// TEMP/TMP/TMPDIR aponta para `<workspace>/tmp` (defesa extra), nunca para a
+// pasta temporária do Windows.
+let resolvedor_workspace: (() => string) | null = null
+
+// O servidor injeta o workspace atual (ele muda pelo PUT /api/workspace); sem
+// injeção (testes, uso avulso) vale o workspace padrão.
+export function definir_resolvedor_workspace(resolvedor: (() => string) | null): void {
+  resolvedor_workspace = resolvedor
+}
+
+// `<workspace>/tmp`, criada se faltar.
+export function garantir_pasta_tmp(workspace?: string): string {
+  const pasta = pasta_tmp(workspace ?? (resolvedor_workspace ?? caminho_workspace_padrao)())
+  mkdirSync(pasta, { recursive: true })
+  return pasta
+}
+
+export function opcoes_python(python: string, workspace?: string): { cwd: string; env: NodeJS.ProcessEnv } {
   const cwd = path.dirname(python)
-  const tmp = tmpdir()
+  const tmp = garantir_pasta_tmp(workspace)
   return { cwd, env: { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp } }
 }
 

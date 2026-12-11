@@ -254,3 +254,43 @@ describe('checar_audio com a série', () => {
     expect(c.itens.semelhanca.valor).not.toBeNull()
   })
 })
+
+describe('checar_audio com altura alvo e timbres a evitar', () => {
+  const mfcc = MFCC38.map((_, i) => Math.sin(i + 1))
+  const estatistica = { media: MFCC38, desvio: MFCC38.map(() => 1) }
+  const refs = { vozes: [{ nome: 'Rafael', mfcc: mfcc.map((x) => -x) }], estatistica }
+  const deps = (f0: number) => ({
+    transcritor: transcritor_falso(fala_ok),
+    medidor: medidor_falso({ estado: 'ok', medidas: { f0_mediana_hz: f0, mfcc, duracao_s: 3 } }),
+    referencias: async () => refs,
+  })
+
+  it('fora do alvo, dentro do gênero: alerta "aguda demais para o perfil"', async () => {
+    const c = await checar_audio(deps(170), { ...pedido, faixa_f0: { min: 101, max: 143 } })
+    expect(c.itens.altura.estado).toBe('alerta')
+    expect(c.itens.altura.motivo).toContain('aguda demais para o perfil')
+    expect(c.itens.altura.valor).toBe(170)
+  })
+
+  it('dentro do alvo: ok; sem alvo vale a faixa do gênero', async () => {
+    expect((await checar_audio(deps(120), { ...pedido, faixa_f0: { min: 101, max: 143 } })).itens.altura.estado).toBe('ok')
+    expect((await checar_audio(deps(170), pedido)).itens.altura.estado).toBe('ok')
+  })
+
+  it('parecida com o timbre a evitar: alerta citando o nome', async () => {
+    const c = await checar_audio(deps(120), { ...pedido, projeto_id: 'p1', evitar: [{ nome: 'narrador de Canal X', mfcc }] })
+    expect(c.itens.semelhanca.estado).toBe('alerta')
+    expect(c.itens.semelhanca.parecida_com).toBe('narrador de Canal X')
+    expect(c.itens.semelhanca.motivo).toContain('narrador de Canal X')
+  })
+
+  it('diferente dos timbres a evitar e da série: ok', async () => {
+    const c = await checar_audio(deps(120), { ...pedido, projeto_id: 'p1', evitar: [{ nome: 'X', mfcc: mfcc.map((x) => -x) }] })
+    expect(c.itens.semelhanca.estado).toBe('ok')
+  })
+
+  it('timbre a evitar sem medidas é ignorado', async () => {
+    const c = await checar_audio(deps(120), { ...pedido, projeto_id: 'p1', evitar: [{ nome: 'X', mfcc: [] }] })
+    expect(c.itens.semelhanca.estado).toBe('ok')
+  })
+})

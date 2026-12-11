@@ -19,9 +19,10 @@ interface Props {
   on_excluir: () => void
   on_marcar: (video_id: string, marcado: boolean) => void
   on_estudar: () => void
+  on_refazer: () => void
 }
 
-export function CartaoReferencia({ referencia: ref, aberta, selecao, estudando, on_alternar, on_excluir, on_marcar, on_estudar }: Props) {
+export function CartaoReferencia({ referencia: ref, aberta, selecao, estudando, on_alternar, on_excluir, on_marcar, on_estudar, on_refazer }: Props) {
   // Jobs `estudar_video` desta referência (referência `video:<ref>:<video>` na fila).
   const jobs = use_jobs_de({ tipo: 'video', referencia: `video:${ref.id}:` })
   const em_andamento = ref.estado === 'listando' || ref.estado === 'estudando'
@@ -66,6 +67,11 @@ export function CartaoReferencia({ referencia: ref, aberta, selecao, estudando, 
           )}
         </div>
         <ChipEstado estado={ref.estado} />
+        {ref.estado === 'estudada' && (
+          <Button type="button" variant="outline" size="sm" disabled={estudando} data-testid="btn-estudar-de-novo" onClick={on_refazer}>
+            Estudar de novo
+          </Button>
+        )}
         <Button type="button" variant="ghost" size="icon" aria-label={`Excluir ${ref.nome}`} data-testid="excluir-referencia" onClick={on_excluir}>
           <Trash2 />
         </Button>

@@ -14,6 +14,7 @@ import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhad
 import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import type { Transcritor } from '../../../backend/voz/transcritor'
+import type { MedidorVoz, ResultadoMedicao } from '../../../backend/voz/medidor_voz'
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
 import type { Job } from '../../../backend/fila/fila_jobs'
 import { criar_manipulador_estudar_video, deps_estudar_video_padrao, type DepsEstudarVideo } from '../../../backend/referencias/job_estudar_video'
@@ -70,6 +71,7 @@ const FICHA_LLM = {
   gancho: { tempo_s: 0, texto: 'Pergunta inicial' },
   primeira_virada: { tempo_s: 20, texto: 'Revelação' },
   tom: 'misterioso',
+  tom_narrador: 'grave, calmo e misterioso',
   licoes: ['l1', 'l2', 'l3', 'l4', 'l5'],
   como_reproduzir: 'Use cortes a cada 2 s.',
 }
@@ -136,12 +138,12 @@ describe('job estudar_video', () => {
     expect(refs.obter(ref_id)!.idioma).toBe('pt')
   })
 
-  it('deixa a pasta temporária vazia e no máximo 12 quadros de 480 px', async () => {
+  it('não deixa a pasta temporária e guarda no máximo 12 quadros de 480 px', async () => {
     const deps = deps_base()
     const ao_concluir = vi.fn()
     await criar_manipulador_estudar_video({ ...deps, ao_concluir })(apoio({ referencia_id: ref_id, video_id: 'abc' }))
     const pasta_tmp = path.join(pasta_ref(), 'tmp')
-    expect(!existsSync(pasta_tmp) || readdirSync(pasta_tmp).length === 0).toBe(true)
+    expect(existsSync(pasta_tmp)).toBe(false)
     const quadros = readdirSync(path.join(pasta_ref(), 'quadros', 'abc'))
     expect(quadros.length).toBeGreaterThan(0)
     expect(quadros.length).toBeLessThanOrEqual(12)
@@ -253,5 +255,114 @@ describe('job estudar_video', () => {
     const pedidos_texto = chat.mock.calls.filter(([p]) => !com_imagens(p))
     expect(pedidos_texto).toHaveLength(2)
     expect(ficha()!.licoes).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+})
+
+// vozes-das-referencias · 2.1 · Perfil do narrador na ficha (design D2, D3).
+const segmentos_espalhados = [0, 12, 24, 36, 48].map((inicio) => ({
+  inicio, fim: inicio + 10, texto: 'um dois três quatro cinco seis sete oito nove dez',
+}))
+const transcritor_espalhado: Pick<Transcritor, 'transcrever_segmentos'> = {
+  transcrever_segmentos: async () => ({ estado: 'ok' as const, texto: 'x', idioma: 'pt', segmentos: segmentos_espalhados }),
+}
+const MFCC_FALSO = Array.from({ length: 38 }, (_, i) => i / 10)
+function medidor_falso(f0: number | null = 118): Pick<MedidorVoz, 'medir'> & { medir: ReturnType<typeof vi.fn> } {
+  return {
+    medir: vi.fn(async (): Promise<ResultadoMedicao> => ({ estado: 'ok', medidas: { f0_mediana_hz: f0, f0_variacao_st: 3.5, mfcc: MFCC_FALSO, duracao_s: 10 } })),
+  }
+}
+// ffmpeg que também grava os WAVs dos trechos, para provar que nenhum áudio fica no disco.
+function executar_com_wav(): ReturnType<typeof criar_executar> & { wavs: string[] } {
+  const base = criar_executar()
+  const wavs: string[] = []
+  const fn = (async (args: string[], opcoes: never) => {
+    const ultimo = args[args.length - 1]
+    if (ultimo.endsWith('.wav')) {
+      mkdirSync(path.dirname(ultimo), { recursive: true })
+      writeFileSync(ultimo, 'wav')
+      wavs.push(ultimo)
+      return
+    }
+    return (base as unknown as (a: string[], o: never) => Promise<void>)(args, opcoes)
+  }) as ReturnType<typeof criar_executar> & { wavs: string[] }
+  fn.chamadas = base.chamadas
+  fn.wavs = wavs
+  return fn
+}
+
+describe('job estudar_video: perfil do narrador', () => {
+  it('perfil gravado: gênero pela altura, ritmo da fala, tom do modelo, sotaque e timbre', async () => {
+    const medidor = medidor_falso(118)
+    await criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    const n = ficha()!.narrador!
+    expect(n).toMatchObject({
+      genero: 'masculino', faixa_etaria: 'adulto', altura_hz: 118, variacao_st: 3.5, ppm_fala: 60,
+      tom: 'grave, calmo e misterioso', sotaque: 'brasileiro', trechos: 5,
+    })
+    expect(n.timbre).toEqual(MFCC_FALSO)
+    expect(medidor.medir).toHaveBeenCalledTimes(5)
+  })
+
+  it('o prompt pede tom_narrador e traz as medidas da voz', async () => {
+    const chat = criar_chat()
+    await criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor: medidor_falso(118), chat }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    const pedidos_texto = chat.mock.calls.filter(([p]) => !com_imagens(p))
+    const prompt = pedidos_texto[0][0].messages[0].content
+    expect(prompt).toContain('tom_narrador')
+    expect(prompt).toContain('118')
+  })
+
+  it('tom do narrador sai sem números e sem palavra cortada; o prompt pede só palavras', async () => {
+    const chat = criar_chat({ ...FICHA_LLM, tom_narrador: 'Voz grave (117 Hz), ritmo calmo e medido (126 ppm), soa séria mas acessível, estilo do documentário clássico europeu moderno atual' })
+    await criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor: medidor_falso(118), chat }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    const tom = ficha()!.narrador!.tom
+    expect(tom).not.toMatch(/\d|Hz|ppm/)
+    expect(tom.length).toBeLessThanOrEqual(120)
+    expect(tom).toMatch(/^Voz grave, ritmo calmo e medido, soa séria/)
+    expect(tom).not.toMatch(/[,\s]$|\b(do|de|e|estilo)$/)
+    const prompt = chat.mock.calls.filter(([p]) => !com_imagens(p))[0][0].messages[0].content
+    expect(prompt).toContain('Não escreva números')
+  })
+
+  it('vídeo sem fala transcrita: narrador nulo', async () => {
+    const vazio = { transcrever_segmentos: async () => ({ estado: 'ok' as const, texto: '', idioma: 'pt', segmentos: [] }) }
+    await criar_manipulador_estudar_video(deps_base({ transcritor: vazio, medidor: medidor_falso() }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    expect(ficha()!.narrador).toBeNull()
+    await criar_manipulador_estudar_video(deps_base({ transcritor: null, medidor: medidor_falso() }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    expect(ficha()!.narrador).toBeNull()
+  })
+
+  it('medidor ausente: sem gênero, altura e timbre, com ritmo, tom e sotaque; a ficha é gravada', async () => {
+    const ausente = { medir: vi.fn(async (): Promise<ResultadoMedicao> => ({ estado: 'ausente' })) }
+    await criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor: ausente }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    expect(ficha()!.narrador).toMatchObject({
+      genero: null, altura_hz: null, timbre: null, ppm_fala: 60, tom: 'grave, calmo e misterioso', sotaque: 'brasileiro', trechos: 0,
+    })
+    expect(ficha()!.licoes).toHaveLength(5)
+    await criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor: null }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    expect(ficha()!.narrador).toMatchObject({ genero: null, altura_hz: null, timbre: null })
+  })
+
+  it('nenhum áudio fica: a pasta temporária some com sucesso e com erro', async () => {
+    const executar = executar_com_wav()
+    await criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor: medidor_falso(), executar }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))
+    expect(executar.wavs.length).toBe(5)
+    expect(executar.wavs.some((w) => existsSync(w))).toBe(false)
+    expect(existsSync(path.join(pasta_ref(), 'tmp', 'abc'))).toBe(false)
+
+    const executar2 = executar_com_wav()
+    const chat = vi.fn(async (pedido: PedidoChatOllama) => {
+      if (com_imagens(pedido)) return resposta(VISUAL)
+      throw new Error('socket closed')
+    })
+    await expect(criar_manipulador_estudar_video(deps_base({ transcritor: transcritor_espalhado, medidor: medidor_falso(), executar: executar2, chat }))(apoio({ referencia_id: ref_id, video_id: 'abc' }))).rejects.toThrow()
+    expect(executar2.wavs.length).toBe(5)
+    expect(executar2.wavs.some((w) => existsSync(w))).toBe(false)
+    expect(existsSync(path.join(pasta_ref(), 'tmp', 'abc'))).toBe(false)
+  })
+
+  it('as deps padrão repassam o medidor', () => {
+    const medidor = medidor_falso()
+    expect(deps_estudar_video_padrao({ banco: tmp.banco, chat: vi.fn(), medidor }).medidor).toBe(medidor)
   })
 })

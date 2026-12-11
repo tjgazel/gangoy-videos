@@ -4,6 +4,7 @@ import { Info } from 'lucide-react'
 import type { FichaVideo, VideoReferencia } from '@compartilhado/contratos/referencias'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { SecaoRecolhivel } from '@/componentes/comum/secao_recolhivel'
+import { NarradorFicha } from './narrador_ficha'
 import { marco, mmss, num, opcional, palavras, pct, sim_nao } from './formatacao'
 
 function descritos(f: FichaVideo): { rotulo: string; valor: string }[] {
@@ -47,6 +48,7 @@ export function FichaVideoPainel({ video, ficha, url_quadro, alt_quadro, on_ampl
             <span><strong>Trilha:</strong> {pct(m.trilha_percentual)}</span>
           </div>
         </div>
+        <NarradorFicha narrador={ficha.narrador} />
         <div>
           <div className="mb-1 text-sm font-medium">Descritos</div>
           <dl className="text-sm">

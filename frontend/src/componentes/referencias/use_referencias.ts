@@ -173,6 +173,21 @@ export function use_referencias() {
     }
   }
 
+  // "Estudar de novo": refaz todos os vídeos da seleção já salva, com ou sem ficha (a API usa a seleção guardada).
+  async function estudar_de_novo(r: Referencia) {
+    if (estudando || r.estado === 'listando') return
+    set_estudando(true)
+    set_erro(null)
+    try {
+      await estudar_referencia(r.id, { refazer: true })
+      guardar(await obter_referencia(r.id))
+    } catch (e) {
+      set_erro(erro_de(e))
+    } finally {
+      set_estudando(false)
+    }
+  }
+
   async function excluir(alvo: Referencia) {
     try {
       await excluir_referencia(alvo.id)
@@ -189,6 +204,6 @@ export function use_referencias() {
   return {
     referencias, carregando: carga.carregando, erro, fechar_erro: () => set_erro(null),
     aberta, selecao, adicionando, enviando, progresso_envio, estudando,
-    adicionar, enviar_arquivo, alternar, marcar, estudar, excluir,
+    adicionar, enviar_arquivo, alternar, marcar, estudar, estudar_de_novo, excluir,
   }
 }

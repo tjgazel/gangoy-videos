@@ -14,6 +14,17 @@ describe('moldura', () => {
   })
 })
 
+describe('descrever_voz: fim da descrição', () => {
+  it('corte nas 30 palavras não deixa vírgula no fim', async () => {
+    for (let n = 1; n <= 30; n++) {
+      const tracos = `${Array.from({ length: n }, (_, i) => `a${i}`).join(' ')}, ${Array.from({ length: 30 }, (_, i) => `b${i}`).join(' ')}`
+      const d = await descrever_voz(() => Promise.resolve({ message: { content: JSON.stringify({ tracos }) } }), 'm', { nome: 'x', genero: 'masculino', faixa_etaria: 'adulto' }, 'en')
+      expect(d, `n=${n}`).not.toMatch(/[,;.\s]$/)
+      expect(d.split(/\s+/).length).toBeLessThanOrEqual(30)
+    }
+  })
+})
+
 describe('descrever_voz', () => {
   it('Menino de canal em português: tira "whispery" e "slow", mantém "shy"', async () => {
     const d = await descrever_voz(() => resposta('whispery, slow and shy'), 'm', menino, 'pt')
@@ -60,5 +71,17 @@ describe('ajustar_altura', () => {
   })
   it('mais grave acrescenta "lower-pitched, warm voice"', () => {
     expect(ajustar_altura('A man', 'mais_grave')).toBe('A man, lower-pitched, warm voice')
+  })
+})
+
+describe('moldura com sotaque (vozes-das-referencias 4.1)', () => {
+  it('o sotaque escolhido troca o do idioma', () => {
+    expect(moldura('masculino', 'adulto', 'pt', 'europeu')).toMatch(/European Portuguese man/)
+    expect(moldura('feminino', 'adulto', 'en', 'britanico')).toMatch(/^A British woman/)
+    expect(moldura('masculino', 'adulto', 'en', 'americano')).toMatch(/^An American man/)
+    expect(moldura('masculino', 'adulto', 'pt', 'brasileiro')).toMatch(/^A Brazilian man/)
+  })
+  it('sem sotaque vale o padrão do idioma', () => {
+    expect(moldura('masculino', 'adulto', 'pt')).toMatch(/^A Brazilian man/)
   })
 })

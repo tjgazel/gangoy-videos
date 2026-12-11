@@ -9,7 +9,11 @@ import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/
 import type { ItemVideo } from '../../../backend/referencias/youtube_download'
 import type { SondaDownload } from '../../../backend/ferramentas/instalar_download'
 import type { ApoioJob } from '../../../backend/fila/ciclo_job'
-import type { RespostaListaReferencias, RespostaReferencia } from '../../../compartilhado/contratos/referencias'
+import type { FichaVideo, RespostaListaReferencias, RespostaReferencia } from '../../../compartilhado/contratos/referencias'
+import { banco_temporario } from '../../apoio/auxiliar_enredo'
+import { criar_cadastro_referencia } from '../../../backend/referencias/cadastro_referencia'
+import { criar_referencias } from '../../../backend/referencias/referencias'
+import { listar_jobs } from '../../../backend/fila/fila_jobs'
 
 const MSG_FERRAMENTA = 'Instale a ferramenta de download de vídeos em Sistema.'
 const DIA = 86_400_000
@@ -229,5 +233,42 @@ describe('estudo, quadros e exclusão', () => {
     expect(r.status).toBe(204)
     expect(existsSync(pasta)).toBe(false)
     expect((await fetch(`${base}/api/referencias/${id_canal}`)).status).toBe(404)
+  })
+})
+
+// vozes-das-referencias · 2.3 · "Estudar de novo": `refazer` enfileira todos os selecionados, com ou sem ficha (design D9).
+describe('estudar de novo (refazer)', () => {
+  it('3 vídeos selecionados e já estudados: refazer enfileira 3 jobs; sem refazer, nenhum', async () => {
+    const tmp = banco_temporario()
+    try {
+      const refs = criar_referencias({ banco: tmp.banco })
+      const ref = refs.criar({ tipo: 'canal', url: 'https://www.youtube.com/@x', nome: 'X' })
+      refs.gravar_videos(ref.id, ['a', 'b', 'c'].map((id) => ({ id, titulo: id, duracao_s: 60, views: 1, publicado_em: null })))
+      refs.definir_selecao(ref.id, ['a', 'b', 'c'])
+      for (const v of ['a', 'b', 'c']) refs.gravar_ficha_video(ref.id, v, { medidos: {}, descritos: {}, licoes: [] } as unknown as FichaVideo)
+      const enfileirados: unknown[] = []
+      const cadastro = criar_cadastro_referencia({
+        banco: tmp.banco,
+        executor: { enfileirar: (p) => { enfileirados.push(p); return {} as never } },
+        sondar_download: async () => ({ estado: 'pronto', motivo: 'ok' }),
+        youtube: () => youtube_falso,
+      })
+      expect(await cadastro.estudar(refs.obter(ref.id)!)).toBe(0)
+      expect(await cadastro.estudar(refs.obter(ref.id)!, true)).toBe(3)
+      expect(enfileirados).toHaveLength(3)
+      expect(listar_jobs(tmp.banco)).toHaveLength(0)
+    } finally {
+      tmp.fechar()
+    }
+  })
+
+  it('a rota aceita `refazer: true` no corpo', async () => {
+    const r = await enviar_arquivo('outro.mp4', Buffer.from('conteudo'))
+    const id = (await r.json() as RespostaReferencia).referencia.id
+    const e = await fetch(`${base}/api/referencias/${id}/estudar`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refazer: true }),
+    })
+    expect(e.status).toBe(200)
+    expect(await e.json()).toEqual({ jobs: 1 })
   })
 })

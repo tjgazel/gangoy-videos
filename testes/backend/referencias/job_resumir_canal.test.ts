@@ -68,6 +68,26 @@ function estudar_tres(): void {
 }
 
 describe('job resumir_canal', () => {
+  // vozes-das-referencias · 2.2 · Perfil do narrador do canal (design D4).
+  it('grava o perfil do narrador do canal a partir das fichas dos vídeos', async () => {
+    const perfil = (altura_hz: number, genero: 'masculino' | 'feminino' = 'masculino'): NonNullable<FichaVideo['narrador']> => ({
+      genero, faixa_etaria: 'adulto', altura_hz, variacao_st: 3, ppm_fala: 150, tom: 'grave', sotaque: 'brasileiro', timbre: null, trechos: 5,
+    })
+    refs.gravar_ficha_video(ref_id, 'a', { ...ficha({}), narrador: perfil(110) })
+    refs.gravar_ficha_video(ref_id, 'b', { ...ficha({}), narrador: perfil(124) })
+    refs.gravar_ficha_video(ref_id, 'c', { ...ficha({}), narrador: perfil(205, 'feminino') })
+    await criar_manipulador_resumir_canal(deps_base())(apoio())
+    expect(refs.obter(ref_id)!.ficha_canal!.narrador).toEqual({
+      genero: 'masculino', faixa_etaria: 'adulto', altura_hz: 117, variacao_st: 3, ppm_fala: 150, tom: 'grave', sotaque: 'brasileiro', videos: 2,
+    })
+  })
+
+  it('sem nenhum perfil nas fichas, o narrador do canal fica nulo', async () => {
+    estudar_tres()
+    await criar_manipulador_resumir_canal(deps_base())(apoio())
+    expect(refs.obter(ref_id)!.ficha_canal!.narrador).toBeNull()
+  })
+
   it('sem modelo do sistema: erro com a sugestão e nenhum pedido; com modelo gravado, as deps o devolvem', async () => {
     definir_config(tmp.banco, 'ollama_modelo', '')
     estudar_tres()
@@ -91,6 +111,7 @@ describe('job resumir_canal', () => {
       variacoes: ['paleta muda'],
       licoes: ['corte a cada 2 s'],
       medias: { duracao_s: 60, cortes_por_minuto: 30, palavras_por_minuto: 150, lufs: -14 },
+      narrador: null,
     })
     const pedido = (deps.chat as ReturnType<typeof vi.fn>).mock.calls[0][0] as PedidoChatOllama
     expect(pedido.model).toBe('modelo-x')

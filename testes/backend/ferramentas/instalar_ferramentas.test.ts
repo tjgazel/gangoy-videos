@@ -17,6 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   comando_instalador,
+  definir_resolvedor_workspace,
   deps_reais,
   instalar_comfyui,
   instalar_ffmpeg,
@@ -32,6 +33,7 @@ import {
   type AoProgresso,
   type DepsInstalarFerramentas,
 } from '../../../backend/ferramentas/instalar_ferramentas'
+import { pasta_tmp } from '../../../backend/nucleo/caminhos'
 import type { PerfilRecursos } from '../../../backend/sistema/perfil_recursos'
 
 // Registro das chamadas recebidas pelos fakes (o teste inspeciona o efeito).
@@ -394,12 +396,30 @@ describe('opcoes_python — cwd do subprocesso fora da raiz do projeto', () => {
     expect(cwd).not.toBe(process.cwd())
   })
 
-  it('env aponta TEMP/TMP/TMPDIR para o temp do sistema (defesa extra)', () => {
-    const { env } = opcoes_python(path.join('alvo', 'ferramentas', 'python', 'python.exe'))
-    const tmp = os.tmpdir()
-    expect(env.TEMP).toBe(tmp)
-    expect(env.TMP).toBe(tmp)
-    expect(env.TMPDIR).toBe(tmp)
+  it('env aponta TEMP/TMP/TMPDIR para <workspace>/tmp (criada se faltar), nunca o temp do Windows', async () => {
+    const ws = await mkdtemp(path.join(os.tmpdir(), 'gangoy-ws-tmp-'))
+    try {
+      const { env } = opcoes_python(path.join('alvo', 'ferramentas', 'python', 'python.exe'), ws)
+      const tmp = pasta_tmp(ws)
+      expect(env.TEMP).toBe(tmp)
+      expect(env.TMP).toBe(tmp)
+      expect(env.TMPDIR).toBe(tmp)
+      expect(existsSync(tmp)).toBe(true)
+    } finally {
+      await rm(ws, { recursive: true, force: true })
+    }
+  })
+
+  it('sem workspace explícito usa o resolvedor do servidor', async () => {
+    const ws = await mkdtemp(path.join(os.tmpdir(), 'gangoy-ws-tmp-'))
+    definir_resolvedor_workspace(() => ws)
+    try {
+      const { env } = opcoes_python(path.join('alvo', 'ferramentas', 'python', 'python.exe'))
+      expect(env.TEMP).toBe(pasta_tmp(ws))
+    } finally {
+      definir_resolvedor_workspace(null)
+      await rm(ws, { recursive: true, force: true })
+    }
   })
 })
 

@@ -113,7 +113,7 @@ export function registrar_rotas_referencias(app: Express, ctx: ContextoRotasRefe
   })
 
   app.post('/api/referencias/:id/estudar', async (req, res) => {
-    res.json({ jobs: await ctx.cadastro.estudar(exigir(req.params.id)) })
+    res.json({ jobs: await ctx.cadastro.estudar(exigir(req.params.id), req.body?.refazer === true) })
   })
 
   app.delete('/api/referencias/:id', (req, res) => {

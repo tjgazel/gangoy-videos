@@ -5,10 +5,9 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { config_padrao, NOME_PYTHON_EXE } from '../nucleo/config'
-import { opcoes_python, type ResultadoInstalacao } from '../ferramentas/instalar_ferramentas'
+import { garantir_pasta_tmp, opcoes_python, type ResultadoInstalacao } from '../ferramentas/instalar_ferramentas'
 import { pasta_no, type NoCustomizado } from './kits'
 
 // Roda um comando e devolve o stdout; rejeita com Error se o código não for 0.
@@ -16,11 +15,11 @@ export type ExecutorComandos = (comando: string, args: string[], cwd?: string) =
 
 export interface OpcoesInstalarNo {
   raiz?: string
+  workspace?: string
   executar?: ExecutorComandos
 }
 
-// Executor real: mesmo env do pip de instalar_ferramentas (TEMP/TMP no temp do
-// sistema), com o cwd pedido; o erro leva o fim do stderr.
+// Executor real: mesmo env do pip de instalar_ferramentas (TEMP/TMP em <workspace>/tmp), com o cwd pedido; o erro leva o fim do stderr.
 export const executor_real: ExecutorComandos = (comando, args, cwd) =>
   new Promise((resolve, reject) => {
     let saida = ''
@@ -66,7 +65,7 @@ export async function instalar_no(no: NoCustomizado, opcoes: OpcoesInstalarNo = 
   try {
     const versao = (await executar(python, ['-c', 'import torch;print(torch.__version__)'], cwd_python)).trim()
     if (!versao) throw new Error('versão do torch não encontrada no Python do ComfyUI.')
-    pasta_tmp = await mkdtemp(path.join(tmpdir(), 'gangoy-restricao-'))
+    pasta_tmp = await mkdtemp(path.join(garantir_pasta_tmp(opcoes.workspace), 'gangoy-restricao-'))
     const restricao = path.join(pasta_tmp, 'restricao.txt')
     await writeFile(restricao, `torch==${versao}\n`, 'utf8')
     await executar(

@@ -43,7 +43,8 @@ export function criar_cadastro_referencia(ctx: ContextoCadastroReferencia) {
 
   // Um job `estudar_video` por vídeo selecionado e ainda sem ficha, sem repetir o que já está na fila;
   // a referência passa a `estudando` se algo entrou. Devolve quantos jobs entraram.
-  function enfileirar_estudo(ref: Referencia): number {
+  // `refazer` (vozes-das-referencias · 2.3 · D9): enfileira todos os selecionados, com ou sem ficha.
+  function enfileirar_estudo(ref: Referencia, refazer = false): number {
     const ativos = new Set(
       listar_jobs(ctx.banco)
         .filter((j) => j.nome === NOME_JOB_ESTUDAR && (j.status === 'pendente' || j.status === 'executando'))
@@ -51,7 +52,7 @@ export function criar_cadastro_referencia(ctx: ContextoCadastroReferencia) {
     )
     let jobs = 0
     for (const v of ref.videos) {
-      if (!v.selecionado || v.ficha) continue
+      if (!v.selecionado || (v.ficha && !refazer)) continue
       const referencia = `video:${ref.id}:${v.video_id}`
       if (ativos.has(referencia)) continue
       ctx.executor.enfileirar({
@@ -70,12 +71,12 @@ export function criar_cadastro_referencia(ctx: ContextoCadastroReferencia) {
   }
 
   // `POST /api/referencias/:id/estudar`: exige a listagem pronta e a ferramenta (exceto no arquivo local).
-  async function estudar(ref: Referencia): Promise<number> {
+  async function estudar(ref: Referencia, refazer = false): Promise<number> {
     if (ref.estado === 'listando') {
       throw new ErroOperacional('A lista de vídeos ainda está carregando.', 'Espere a listagem terminar e estude de novo.', 409)
     }
     if (ref.tipo !== 'arquivo' && !(await ferramenta_pronta())) throw erro_ferramenta()
-    return enfileirar_estudo(ref)
+    return enfileirar_estudo(ref, refazer)
   }
 
   // Listagem em segundo plano (a resposta 201 já saiu): erro vira estado `erro` com a mensagem.

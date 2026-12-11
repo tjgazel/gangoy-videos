@@ -39,6 +39,7 @@ export default function Referencias() {
           on_alternar={() => void r.alternar(ref.id)}
           on_marcar={r.marcar}
           on_estudar={() => void r.estudar(ref)}
+          on_refazer={() => void r.estudar_de_novo(ref)}
           on_excluir={() => {
             void confirmar({
               titulo: 'Excluir referência',

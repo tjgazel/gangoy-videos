@@ -79,7 +79,7 @@ export function comparar_prioridade(a: PrioridadeAgendamento, b: PrioridadeAgend
 // é decidida pelo executor na hora de começar (`placa_deve_esperar`) e gravada no job. O fundo da capa
 // (`render_capa`, pacote-publicacao) também.
 // vozes-automaticas · 3.4 (D4) · Jobs que ocupam a placa da voz: a síntese e a voz automática do personagem.
-export const NOMES_VOZ: ReadonlySet<string> = new Set(['sintetizar_voz', 'criar_voz_personagem'])
+export const NOMES_VOZ: ReadonlySet<string> = new Set(['sintetizar_voz', 'criar_voz_personagem', 'criar_voz_narrador'])
 export const GRUPO_COMFYUI = 'comfyui'
 export const NOMES_GRUPO_COMFYUI: ReadonlySet<string> = new Set(['render_imagem', 'render_movimento', 'render_capa'])
 

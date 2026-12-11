@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FichaCanal, FichaVideo, Referencia, VideoReferencia } from '@compartilhado/contratos/referencias'
+import type { PerfilNarrador } from '@compartilhado/contratos/narrador'
 import { API_BASE } from '@/config'
 import { useFilaStore } from '@/stores/fila'
 
@@ -28,6 +29,7 @@ vi.mock('@/api', () => {
 
 import Referencias from '@/telas/referencias'
 import { FichaReferencia } from '@/componentes/referencias/ficha_referencia'
+import { linhas_narrador } from '@/componentes/referencias/formatacao'
 
 function video(n: number, selecionado: boolean): VideoReferencia {
   return {
@@ -223,6 +225,44 @@ describe('referencias', () => {
     montar()
     expect(await screen.findByTestId('video-yt1')).toHaveTextContent('Estudando 40%')
   })
+  it('Estudar de novo: o botão aparece na referência estudada e chama a API com refazer: true', async () => {
+    const v = { ...video(1, true), estado: 'estudado' as const }
+    const ref = referencia([v], 'estudada')
+    api.listar_referencias.mockResolvedValue([ref])
+    api.obter_referencia.mockResolvedValue(ref)
+    api.estudar_referencia.mockResolvedValue({ jobs: 1 })
+    montar()
+    await userEvent.click(await screen.findByRole('button', { name: 'Estudar de novo' }))
+    await waitFor(() => expect(api.estudar_referencia).toHaveBeenCalledWith('r1', { refazer: true }))
+    await waitFor(() => expect(api.obter_referencia).toHaveBeenCalledWith('r1'))
+  })
+
+  it('Estudar de novo: a linha passa a mostrar o progresso do estudo', async () => {
+    const v = { ...video(1, true), estado: 'estudado' as const }
+    const estudada = referencia([v], 'estudada')
+    const refazendo = referencia([{ ...v, estado: 'estudando' as const }], 'estudando')
+    api.listar_referencias.mockResolvedValue([estudada])
+    api.obter_referencia.mockResolvedValue(estudada)
+    api.estudar_referencia.mockImplementation(async () => { api.obter_referencia.mockResolvedValue(refazendo); return { jobs: 1 } })
+    useFilaStore.setState({
+      jobs: [{ id: 'j1', tipo: 'estudar_video', status: 'executando', progresso: 40, referencia: 'video:r1:yt1' } as never],
+    })
+    montar()
+    expect(screen.queryByLabelText('Progresso de Canal Dark')).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Estudar de novo' }))
+    await waitFor(() => expect(api.estudar_referencia).toHaveBeenCalledWith('r1', { refazer: true }))
+    expect(await screen.findByLabelText('Progresso de Canal Dark')).toBeInTheDocument()
+    expect(within(screen.getByTestId('linha-referencia')).getByText('Estudando')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Estudar de novo' })).toBeNull()
+  })
+
+  it('Estudar de novo: referência ainda não estudada não mostra o botão', async () => {
+    const ref = referencia([video(1, true)], 'pronta')
+    api.listar_referencias.mockResolvedValue([ref])
+    montar()
+    await screen.findByTestId('linha-referencia')
+    expect(screen.queryByRole('button', { name: 'Estudar de novo' })).toBeNull()
+  })
 })
 
 // ---- FichaReferencia ----
@@ -293,6 +333,45 @@ describe('ficha_referencia', () => {
     f.medidos.lufs = null
     render(<FichaReferencia referencia={ref_ficha(null, [video_ficha(f)])} />)
     expect(screen.getByTestId('ficha-video')).toHaveTextContent('não medido')
+  })
+
+  it('rótulo de entonação: 4,9 a 6,6 st é Moderada; abaixo de 4 Calma; acima de 7,5 Expressiva', () => {
+    const base = { genero: 'masculino', faixa_etaria: 'adulto', altura_hz: 120, ppm_fala: 130, tom: 'grave', sotaque: 'brasileiro', videos: 1 } as const
+    const rotulo = (st: number) => linhas_narrador({ ...base, variacao_st: st }).find((l) => l.rotulo === 'Entonação')!.valor
+    expect([3.4, 4.9, 5.9, 6.6, 8].map(rotulo)).toEqual(['Calma', 'Moderada', 'Moderada', 'Moderada', 'Expressiva'])
+  })
+
+  it('narrador_na_ficha_do_canal_com_rotulos_e_marcas_de_presumido', () => {
+    const narrador = {
+      genero: 'masculino', faixa_etaria: 'adulto', altura_hz: 120, variacao_st: 3, ppm_fala: 152,
+      tom: 'grave e calmo', sotaque: 'brasileiro', videos: 3,
+    } as const
+    render(<FichaReferencia referencia={ref_ficha({ ...canal, narrador }, [])} />)
+    const fc = screen.getByTestId('ficha-canal')
+    for (const t of ['Masculino', 'Adulto (presumida)', '120 Hz', '152 palavras por minuto', 'Brasileiro (presumido)', 'grave e calmo'])
+      expect(fc).toHaveTextContent(t)
+    expect(fc).not.toHaveTextContent('Narrador não medido')
+  })
+
+  it('narrador_na_ficha_do_video_mostra_indefinido_como_nao_medido_e_nunca_o_timbre', () => {
+    const narrador = {
+      genero: null, faixa_etaria: 'adulto', altura_hz: null, variacao_st: null, ppm_fala: null,
+      tom: '', sotaque: null, timbre: [11.5, 22.5], trechos: 4,
+    } satisfies PerfilNarrador
+    render(<FichaReferencia referencia={ref_ficha(null, [video_ficha(ficha_video({ narrador }))])} />)
+    const fv = screen.getByTestId('ficha-video')
+    expect(fv).toHaveTextContent('Gênero: não medido')
+    expect(fv).toHaveTextContent('Altura: não medido')
+    expect(fv).toHaveTextContent('Sotaque: não medido')
+    expect(fv).not.toHaveTextContent('11,5')
+    expect(fv).not.toHaveTextContent('22.5')
+    expect(fv).not.toHaveTextContent('timbre')
+  })
+
+  it('ficha_antiga_sem_narrador_mostra_narrador_nao_medido', () => {
+    render(<FichaReferencia referencia={ref_ficha(canal, [video_ficha(ficha_video())])} />)
+    expect(screen.getByTestId('ficha-canal')).toHaveTextContent('Narrador não medido')
+    expect(screen.getByTestId('ficha-video')).toHaveTextContent('Narrador não medido')
   })
 
   it('sem_fichas_nao_renderiza_nada', () => {
