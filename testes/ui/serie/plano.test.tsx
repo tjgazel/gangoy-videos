@@ -170,7 +170,7 @@ describe('aba_plano', () => {
   it('aprovar: mostra o aviso, aprova e navega para os episódios', async () => {
     const { router } = await montar_aba([pendente(1), pendente(2)], false)
     api.aprovar_plano.mockResolvedValue({ jobs: [] })
-    expect(screen.getByTestId('aviso-aprovar-plano')).toHaveTextContent('Revise o plano e aprove para gerar o episódio 1.')
+    expect(screen.getByTestId('aviso-aprovar-plano')).toHaveTextContent('Revise o plano e aprove para gerar o pacote do episódio 1 (título, promessa e capa).')
     await userEvent.click(screen.getByTestId('btn-aprovar-plano'))
     await assentar()
     expect(api.aprovar_plano).toHaveBeenCalledWith('p1')

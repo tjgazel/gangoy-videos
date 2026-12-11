@@ -8,6 +8,7 @@ import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { VOZES_PADRAO, id_voz_padrao } from '../../../compartilhado/contratos/vozes_padrao'
 import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 // As 14 vozes padrão, como o boot as semeia no workspace.
 function semear_padrao(banco: BancoTemporario['banco']): void {
@@ -43,6 +44,7 @@ describe('enredo_faixa_etaria', () => {
     const fake = chat_duas_fases([ficha('Léo', { faixa_etaria: 'crianca' })])
     const deps = { chat: fake.chat }
     await gerar_plano(tmp.banco, id, deps)
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     expect(conteudo(fake.pedidos[0])).toContain('faixa_etaria')
     expect(conteudo(fake.pedidos[1])).toContain('faixa_etaria')
@@ -55,6 +57,7 @@ describe('enredo_faixa_etaria', () => {
     semear_padrao(tmp.banco)
     const fake = chat_duas_fases([ficha('Léo', { faixa_etaria: 'crianca' })])
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Léo')!.voz).toMatch(/^voxcpm\/padrao-crianca_m\d$/)
   })
 
@@ -64,6 +67,7 @@ describe('enredo_faixa_etaria', () => {
     semear_padrao(tmp.banco)
     const fake = chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' }), ficha('Ivo', { faixa_etaria: 'jovem' })])
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     const todos = listar_personagens(tmp.banco, id)
     expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
     expect(todos.find((p) => p.nome === 'Rui')!.faixa_etaria).toBe('adulto')
@@ -76,6 +80,7 @@ describe('enredo_faixa_etaria', () => {
     semear_vozes(tmp.banco, [{ id: 'voz_da_avo', genero: 'feminino', faixa_etaria: 'idoso' }])
     const fake = chat_duas_fases([{ nome: 'Dita', descricao_visual: 'avó de óculos', genero: 'feminino', faixa_etaria: 'idoso' }])
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Dita')!.voz).toBe('voxcpm/voz_da_avo')
   })
 
@@ -89,6 +94,7 @@ describe('enredo_faixa_etaria', () => {
       ficha('Zeca', { faixa_etaria: 'adulto' }),
     ])
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     const todos = listar_personagens(tmp.banco, id)
     expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
     expect(todos.find((p) => p.nome === 'Ivo')!.voz).toBe('voxcpm/padrao-adulto_m2')
@@ -100,8 +106,10 @@ describe('enredo_faixa_etaria', () => {
     const id = projeto_de_teste(tmp.banco)
     semear_padrao(tmp.banco)
     await gerar_plano(tmp.banco, id, { chat: chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' })]).chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     tmp.banco.prepare('DELETE FROM cenas WHERE projeto_id = ?').run(id)
     await gerar_plano(tmp.banco, id, { chat: chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' }), ficha('Ivo', { faixa_etaria: 'adulto' })]).chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     const todos = listar_personagens(tmp.banco, id)
     expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
     expect(todos.find((p) => p.nome === 'Ivo')!.voz).toBe('voxcpm/padrao-adulto_m2')
@@ -112,6 +120,7 @@ describe('enredo_faixa_etaria', () => {
     const id = projeto_de_teste(tmp.banco)
     const fake = chat_duas_fases([ficha('Rui', { faixa_etaria: 'adulto' })])
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Rui')!.voz).toBeNull()
   })
 })

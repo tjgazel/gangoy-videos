@@ -6,6 +6,7 @@ import { criar_personagem, listar_personagens } from '../../../backend/personage
 import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 let tmp: BancoTemporario
 afterEach(() => {
@@ -41,6 +42,7 @@ async function rodar(bloco: Record<string, unknown>, preparar?: (id: string) => 
   const fake = chat_duas_fases(bloco)
   const deps = { chat: fake.chat }
   await gerar_plano(tmp.banco, id, deps)
+  aprovar_pacotes_de_teste(tmp.banco, id)
   await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
   return { id, pedidos: fake.pedidos }
 }

@@ -17,6 +17,7 @@ import { listar_jobs } from '../../../backend/fila/fila_jobs'
 import { obter_projeto } from '../../../backend/projetos/projetos'
 import type { DatabaseSync } from 'node:sqlite'
 import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacote_de_teste, aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 function montar(chat: FuncaoChatOllama): { tmp: BancoTemporario; executor: ExecutorJobs; projeto_id: string } {
   const tmp = banco_temporario()
@@ -37,6 +38,7 @@ const tres_cenas = () => [{}, {}, {}]
 
 // Enfileira o episódio n (bloco 1) e espera os blocos em cadeia; devolve os jobs do episódio em ordem.
 async function gerar_episodio(executor: ExecutorJobs, banco: DatabaseSync, projeto_id: string, n: number) {
+  aprovar_pacote_de_teste(banco, projeto_id, n)
   const jobs = [await executor.aguardar(enfileirar_episodio(executor, projeto_id, n).id)]
   const vistos = new Set([jobs[0].id])
   for (let k = 2; jobs[jobs.length - 1].status === 'concluido'; k++) {
@@ -71,6 +73,7 @@ describe('episodios-e-documento 4.10 — enredo em cadeia por bloco', () => {
     const { tmp, executor, projeto_id } = montar(chat)
     try {
       await executor.aguardar(enfileirar_enredo(executor, projeto_id).id)
+      aprovar_pacotes_de_teste(tmp.banco, projeto_id)
       const deps = { chat }
       expect(await gerar_cenas_bloco(tmp.banco, projeto_id, 1, 1, deps)).toEqual({ cenas: 3, proximo: { episodio: 1, bloco: 2 } })
       expect(await gerar_cenas_bloco(tmp.banco, projeto_id, 1, 2, deps)).toEqual({ cenas: 3, proximo: null })

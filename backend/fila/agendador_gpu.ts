@@ -76,9 +76,10 @@ export function comparar_prioridade(a: PrioridadeAgendamento, b: PrioridadeAgend
 // CPU) e nomes desconhecidos → null (compartilhada).
 // vozes-gratis · 4.4 · `gpu_voz` (chave da tela Sistema) fixa a GPU da voz; ver `gpu_voz_efetiva`.
 // kits-e-motores · 3.5 (D7) · Render de imagem e de movimento entram no grupo `comfyui`: a placa
-// é decidida pelo executor na hora de começar (`placa_deve_esperar`) e gravada no job.
+// é decidida pelo executor na hora de começar (`placa_deve_esperar`) e gravada no job. O fundo da capa
+// (`render_capa`, pacote-publicacao) também.
 export const GRUPO_COMFYUI = 'comfyui'
-export const NOMES_GRUPO_COMFYUI: ReadonlySet<string> = new Set(['render_imagem', 'render_movimento'])
+export const NOMES_GRUPO_COMFYUI: ReadonlySet<string> = new Set(['render_imagem', 'render_movimento', 'render_capa'])
 
 export function escolher_gpu(
   nome: string,

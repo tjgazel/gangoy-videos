@@ -9,6 +9,7 @@ import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
 import { dados_formato_padrao_teste, origem_campos_padrao_teste } from '../../apoio/formato_padrao'
 import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 let tmp: BancoTemporario | undefined
 afterEach(() => {
@@ -47,6 +48,7 @@ async function preparar(fase2: unknown[], opcoes: OpcoesFormato = {}) {
   const fake = chat_sequencial(fase2)
   const deps = { chat: fake.chat }
   await gerar_plano(tmp!.banco, id, deps)
+  aprovar_pacotes_de_teste(tmp!.banco, id)
   return { id, deps, pedidos: fake.pedidos }
 }
 

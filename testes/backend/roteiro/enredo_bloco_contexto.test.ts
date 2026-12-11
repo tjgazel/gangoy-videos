@@ -5,6 +5,7 @@ import { gerar_cenas_bloco, gerar_plano, montar_prompt_bloco, REGRA_OBJETOS, tre
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
 } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 const conteudo = (p: { messages: Array<{ content: string }> }) => p.messages.map((m) => m.content).join('\n')
 
@@ -26,6 +27,7 @@ async function bloco_2_depois_do_1() {
   })
   const deps = { chat: fake.chat }
   await gerar_plano(tmp.banco, id, deps)
+  aprovar_pacotes_de_teste(tmp.banco, id)
   await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
   await gerar_cenas_bloco(tmp.banco, id, 1, 2, deps)
   return fake.pedidos

@@ -11,6 +11,7 @@ import { obter_projeto } from '../../../backend/projetos/projetos'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
 } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
@@ -31,6 +32,7 @@ async function projeto_com_plano(num_episodios: number, cenas_da_chamada: (k: nu
     cenas_por_episodio: cenas_da_chamada,
   })
   await gerar_plano(tmp.banco, id, { chat: fake.chat })
+  aprovar_pacotes_de_teste(tmp.banco, id)
   return { id, deps: { chat: fake.chat }, pedidos: fake.pedidos }
 }
 

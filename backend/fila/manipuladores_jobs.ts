@@ -39,8 +39,11 @@ import { criar_manipulador_gerar_termos, deps_gerar_termos_padrao } from '../rad
 import { criar_manipulador_triar_canal, deps_triar_canal_padrao } from '../radar/job_triar_canal'
 import { criar_radar } from '../radar/radar'
 import { criar_manipulador_gerar_formato, deps_gerar_formato_padrao } from '../formatos/job_gerar_formato'
+import { criar_manipulador_gerar_pacote, deps_gerar_pacote_padrao } from '../pacote/job_gerar_pacote'
+import { criar_manipulador_gerar_descricao, deps_gerar_descricao_padrao } from '../pacote/job_gerar_descricao'
+import { criar_manipulador_compor_capa, criar_manipulador_render_capa } from '../pacote/job_capa'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'compor_capa' | 'gerar_descricao'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -124,6 +127,13 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     resumir_canal: criar_manipulador_resumir_canal(deps_resumir_canal_padrao({ banco: deps.banco, chat })),
     // formatos · 4.2 · Formato gerado das referências (medidas sem IA + Ollama).
     gerar_formato: criar_manipulador_gerar_formato(deps_gerar_formato_padrao({ banco: deps.banco, chat })),
+    // pacote-publicacao · 2.3 · Títulos, promessa e capa do episódio (Ollama).
+    gerar_pacote: criar_manipulador_gerar_pacote(deps_gerar_pacote_padrao({ banco: deps.banco, chat })),
+    // pacote-publicacao · 5.1 · Descrição e tags do episódio (Ollama).
+    gerar_descricao: criar_manipulador_gerar_descricao(deps_gerar_descricao_padrao({ banco: deps.banco, chat })),
+    // pacote-publicacao · 4.3 · Capa: fundo no ComfyUI e composição sem GPU.
+    render_capa: criar_manipulador_render_capa({ relogio: deps.relogio, banco: deps.banco }),
+    compor_capa: criar_manipulador_compor_capa({ banco: deps.banco }),
     ...(deps.deps_radar ? manipuladores_radar(deps, deps.deps_radar, chat) : {}),
   }
 }

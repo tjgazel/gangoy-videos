@@ -16,8 +16,8 @@ Exceção só por dependência real (o treinador precisa de vídeos publicados).
 | 4 | descobrir-canais | feito | Entrada: nicho/tema → canais de referência encontrados e avaliados → estudo de referências |
 | 5 | modelo-padrao | feito | Um modelo do Ollama só, com visão, escolhido na tela Sistema e usado por todos os jobs de IA; sai a escolha por projeto e as regras de fallback espalhadas, para o Ollama não trocar de modelo na GPU |
 | 6 | formatos | feito | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
-| 7 | pacote-publicacao | planejada, próxima | Título, promessa e capa definidos antes do roteiro; descrição, tags |
-| 8 | vozes-ampliadas | a planejar | Mais vozes padrão por gênero e idade (hoje 2 por combinação; personagem fica sem voz quando esgota), conjunto próprio para canal `en` (as atuais são descritas como brasileiras) e reaproveitar a voz menos usada em vez de deixar sem voz |
+| 7 | pacote-publicacao | feito (aguardando arquivar) | Título, promessa e capa definidos antes do roteiro; descrição, tags |
+| 8 | vozes-ampliadas | a planejar, próxima | Mais vozes padrão por gênero e idade (hoje 2 por combinação; personagem fica sem voz quando esgota), conjunto próprio para canal `en` (as atuais são descritas como brasileiras) e reaproveitar a voz menos usada em vez de deixar sem voz |
 | 9 | referencias-visuais | a planejar | Personagens e cenários com imagem de referência aprovada; cena gerada consultando as referências |
 | 10 | tipos-de-cena | planejada (ajustar; delta de painel-projeto sem o modelo do Ollama, depois da modelo-padrao) | Gráficos, imagem animada e vídeo IA por cena; música e efeitos. Ajustar ao formato e às referências visuais |
 | 11 | checagens-e-revisao | a planejar | Checagens automáticas e painel Aprovar/Reprovar do episódio pronto |
@@ -29,3 +29,4 @@ Exceção só por dependência real (o treinador precisa de vídeos publicados).
 - **Prazo de 30 dias dos dados da API do YouTube:** a política do site promete exclusão em até 30 dias; o app cumpre desde a tarefa 8.1 da descobrir-canais (limpeza ao subir a API e a cada 24 h; referências estudadas ficam).
 - **Auditoria dos YouTube API Services:** sem ela, vídeos enviados pela API ficam privados. Pedir quando a publicação estiver pronta.
 - **Apagar série pela tela:** a API tem `DELETE /api/projetos/:id`, mas nenhuma tela oferece o botão; sem ele, um canal com séries também não pode ser apagado (achado na verificação da modelo-padrao).
+- **Promessa no tempo pedido:** na verificação da pacote-publicacao (formato documental, `promessa_s` 25), o modelo apresentou a promessa entre 26 s e 37 s do episódio 1. O pedido já vai no bloco 1; se repetir, vale uma checagem automática (item 11) ou reforço no prompt.

@@ -11,6 +11,8 @@ import { DialogoPedirIa } from '@/componentes/episodio/dialogo_pedir_ia'
 import { EstudioEpisodio } from '@/componentes/episodio/estudio/estudio_episodio'
 import { PendenciasNarracao } from '@/componentes/episodio/estudio/pendencias_narracao'
 import { pendencias_de_voz, use_linha_do_tempo } from '@/componentes/episodio/estudio/use_linha_do_tempo'
+import { SecaoPacote } from '@/componentes/episodio/pacote/secao_pacote'
+import { use_pacote } from '@/componentes/episodio/pacote/use_pacote'
 import { FinalEpisodio } from '@/componentes/episodio/final_episodio'
 import { GradeCenas, props_do_card, type GradeCenasProps } from '@/componentes/episodio/tela/grade_cenas'
 import { use_acoes_cena } from '@/componentes/episodio/tela/use_acoes_cena'
@@ -26,6 +28,10 @@ export default function EditarEpisodio() {
   const d = use_derivados_episodio(n, e.episodios, e.voz, e.render, e.kits)
   const { erro, salvando, salvar, gerar } = use_acoes_cena(id, e.recarregar_tudo)
   const lt = use_linha_do_tempo(id, n)
+  // Pacote do episódio (título, promessa, capa): aprovar enfileira o roteiro, então a tela recarrega junto.
+  const pacote = use_pacote(id, n, () => void e.recarregar_tudo())
+  // Sem resposta do pacote (carregando ou falha), o botão de gerar o episódio não é bloqueado.
+  const pacote_aprovado = pacote.dados ? pacote.dados.estado === 'aprovado' : undefined
   // Ordem da cena aberta no diálogo "Pedir à IA"; nulo = fechado.
   const [cena_pedir_ia, setCenaPedirIa] = useState<number | null>(null)
   // Sobe a cada clique em "Assistir episódio"; o Estúdio toca do início.
@@ -55,7 +61,9 @@ export default function EditarEpisodio() {
             progresso={d.progresso}
             pesos_video_ok={d.pesos_video_ok}
             on_assistir={lt.dados ? () => setAssistirSinal((s) => s + 1) : undefined}
+            pacote_aprovado={pacote_aprovado}
           />
+          <SecaoPacote projeto_id={id} numero={n} pacote={pacote} tem_cenas={d.cenas.length > 0} />
           {erro && (
             <AlertaErro erro={erro.mensagem} testid="alerta-erro-episodio" className="my-4">
               {erro.sugestao && <p className="mt-1 text-sm">{erro.sugestao}</p>}

@@ -6,6 +6,7 @@ import { gerar_cenas_bloco, gerar_plano, montar_prompt_lote_documento, montar_pr
 import { montar_prompt_replano } from '../../../backend/roteiro/replanejar_plano'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 import { dados_formato_padrao_teste, formato_da_serie_teste, origem_campos_padrao_teste } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
@@ -34,6 +35,7 @@ describe('enredo · formato, canal e papel nos prompts', () => {
     const id = preparar({ idioma: 'en', publico: 'crianças de 6 a 9 anos', feito_para_criancas: true })
     const fake = chat_fake_fases({ episodios: episodios_fake(2) })
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     const p = texto(fake.pedidos[0])
     expect(p).toContain('roteirista de vídeos')
     expect(p).not.toContain('animados')
@@ -50,6 +52,7 @@ describe('enredo · formato, canal e papel nos prompts', () => {
     const id = preparar({ idioma: 'pt', publico: 'adultos', feito_para_criancas: false })
     const fake = chat_fake_fases({ episodios: episodios_fake(1, 2) })
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, { chat: fake.chat })
     await gerar_cenas_bloco(tmp.banco, id, 1, 2, { chat: fake.chat })
     const b1 = texto(fake.pedidos[1])
@@ -75,6 +78,7 @@ describe('enredo · formato, canal e papel nos prompts', () => {
     const id = preparar({ idioma: 'en', publico: 'adults', feito_para_criancas: false })
     const fake = chat_fake_fases({ episodios: episodios_fake(1, 2) })
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, { chat: fake.chat })
     for (const pedido of [fake.pedidos[0], fake.pedidos[1]]) {
       const ultima = pedido.messages.map((m) => m.content).join('\n').trim().split('\n').at(-1) ?? ''

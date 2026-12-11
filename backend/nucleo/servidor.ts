@@ -99,6 +99,8 @@ import { gpu_voz_efetiva } from '../fila/agendador_gpu'
 import { registrar_rotas_vozes_locais } from '../voz/rotas_vozes_locais'
 import { registrar_rotas_referencias, type ContextoRotasReferencias } from '../referencias/rotas_referencias'
 import { registrar_rotas_formatos } from '../formatos/rotas_formatos'
+import { registrar_rotas_pacote } from '../pacote/rotas_pacote'
+import { registrar_rotas_pacote_capa } from '../pacote/rotas_pacote_capa'
 import { registrar_rotas_radar } from '../radar/rotas_radar'
 import { agendar_retencao_radar } from '../radar/retencao'
 import { registrar_rotas_candidatos } from '../radar/rotas_candidatos'
@@ -718,6 +720,9 @@ export function criar_servidor(
   })
   // formatos · 1.4 · Biblioteca global de formatos (prontos + criados).
   registrar_rotas_formatos(app, { banco, executor })
+  // pacote-publicacao · 1.4 · Pacote de publicação do episódio (leitura e edição).
+  registrar_rotas_pacote(app, { banco, executor, resolver_workspace })
+  registrar_rotas_pacote_capa(app, { banco, executor, resolver_workspace })
   // descobrir-canais · 5.1 · Temas e busca do radar; o cadastro e a ferramenta de download são os das referências.
   registrar_rotas_radar(app, { banco, resolver_workspace, executor, provedores: repo_provedores, cadastro: cadastro_referencia, agora: deps.deps_youtube_api?.agora })
   registrar_rotas_candidatos(app, { banco, resolver_workspace, executor, cadastro: cadastro_referencia })

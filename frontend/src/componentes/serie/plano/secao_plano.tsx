@@ -24,7 +24,7 @@ export function SecaoPlano(p: Props) {
     <div className="grid gap-4">
       {!p.aprovado && (
         <Alert variant="info" data-testid="aviso-aprovar-plano">
-          <AlertDescription>Revise o plano e aprove para gerar o episódio 1.</AlertDescription>
+          <AlertDescription>Revise o plano e aprove para gerar o pacote do episódio 1 (título, promessa e capa).</AlertDescription>
         </Alert>
       )}
       <PlanoRoteiro
@@ -40,7 +40,7 @@ export function SecaoPlano(p: Props) {
       {!p.aprovado && (
         <div className="flex justify-end">
           <Button type="button" disabled={p.gerando || p.aprovando || p.salvando} data-testid="btn-aprovar-plano" onClick={p.on_aprovar}>
-            {p.aprovando ? 'Aprovando…' : 'Aprovar e gerar o episódio 1'}
+            {p.aprovando ? 'Aprovando…' : 'Aprovar e gerar o pacote do episódio 1'}
           </Button>
         </div>
       )}

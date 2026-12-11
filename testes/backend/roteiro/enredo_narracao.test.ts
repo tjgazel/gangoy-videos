@@ -5,6 +5,7 @@ import { frases_faltando, gerar_cenas_episodio, gerar_plano } from '../../../bac
 import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
@@ -52,6 +53,7 @@ async function gerar(seguir: number, respostas: CenaResp[][]) {
   const fake = chat_fake_narracao(respostas)
   const deps = { chat: fake.chat }
   await gerar_plano(tmp.banco, id, deps)
+  aprovar_pacotes_de_teste(tmp.banco, id)
   await gerar_cenas_episodio(tmp.banco, id, 1, deps)
   const falas = (tmp.banco
     .prepare('SELECT texto_fala FROM cenas WHERE projeto_id = ? ORDER BY ordem')

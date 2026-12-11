@@ -12,6 +12,7 @@ import type { PedidoChatOllama } from '../../backend/ollama/servico_ollama'
 import type { ExecutorJobs } from '../../backend/fila/executor_jobs'
 import { listar_jobs, type Job } from '../../backend/fila/fila_jobs'
 import { enfileirar_episodio } from '../../backend/roteiro/job_enredo'
+import { aprovar_pacotes_de_teste } from './pacote_aprovado'
 
 export interface BancoTemporario {
   banco: DatabaseSync
@@ -194,6 +195,8 @@ export async function aguardar_cadeia_enredo(
   if (cadeia[0].status !== 'concluido') return cadeia
   const total = (banco.prepare('SELECT COUNT(*) AS n FROM episodios WHERE projeto_id = ?').get(projeto_id) as { n: number }).n
   const vistos = new Set([id_final])
+  // pacote-publicacao · 3.2: as cenas só rodam com o pacote aprovado; aqui ele já vem aprovado.
+  aprovar_pacotes_de_teste(banco, projeto_id)
   for (let n = 1; n <= total; n++) {
     let atual: Job | undefined = enfileirar_episodio(executor, projeto_id, n)
     for (let k = 1; atual; k++) {

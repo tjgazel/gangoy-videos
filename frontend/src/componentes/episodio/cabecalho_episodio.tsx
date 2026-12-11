@@ -27,9 +27,11 @@ export interface CabecalhoEpisodioProps {
   progresso: ProgressoEpisodio
   pesos_video_ok: boolean
   on_assistir?: () => void
+  /** Pacote aprovado (ou ainda desconhecido): sem ele, "Gerar este episódio" fica bloqueado. */
+  pacote_aprovado?: boolean
 }
 
-export function CabecalhoEpisodio({ projeto_id, episodio, total_episodios, anterior_concluido, progresso, pesos_video_ok, on_assistir }: CabecalhoEpisodioProps) {
+export function CabecalhoEpisodio({ projeto_id, episodio, total_episodios, anterior_concluido, progresso, pesos_video_ok, on_assistir, pacote_aprovado }: CabecalhoEpisodioProps) {
   const navigate = useNavigate()
   // voz-exclusiva-personagem · 5.1 · Sem voz para algum personagem, áudio e vídeo ficam bloqueados (409).
   const sem_voz = useProjetoAtualStore(useShallow((s) => personagens_sem_voz(s)))
@@ -70,6 +72,7 @@ export function CabecalhoEpisodio({ projeto_id, episodio, total_episodios, anter
         <CabecalhoSemCenas
           episodio={episodio} anterior_concluido={anterior_concluido} ocupado={g.ocupado}
           on_gerar_cenas={() => void g.gerar_cenas()} on_regerar={() => setConfirmando(true)}
+          pacote_aprovado={pacote_aprovado}
         />
       ) : (
         <>

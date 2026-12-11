@@ -83,21 +83,19 @@ function total_jobs(): number {
 }
 
 describe('resumo-geral-aprovado 1.3 — aprovar o plano', () => {
-  it('aprova um plano de 3 episódios: grava a data e gera só o episódio 1', async () => {
+  it('aprova um plano de 3 episódios: grava a data e enfileira só o pacote do episódio 1, sem cenas', async () => {
     plano3()
     const res = await aprovar()
     expect(res.status).toBe(202)
     const corpo = (await res.json()) as { jobs: Array<{ id: string; referencia: string }> }
     expect(corpo.jobs).toHaveLength(1)
-    expect(corpo.jobs[0].referencia).toBe(`enredo:${id}:ep_1_b1`)
+    expect(corpo.jobs[0].referencia).toBe(`pacote:${id}:ep_1`)
     await aguardar_fila_vazia()
     const { plano_aprovado_em } = inst.banco.prepare('SELECT plano_aprovado_em FROM projetos WHERE id = ?').get(id) as { plano_aprovado_em: number | null }
     expect(plano_aprovado_em).toBeGreaterThan(0)
-    expect(cenas_do(1)).toBeGreaterThan(0)
-    expect(cenas_do(2)).toBe(0)
-    expect(cenas_do(3)).toBe(0)
-    const refs = inst.banco.prepare('SELECT referencia FROM jobs WHERE projeto_id = ?').all(id) as Array<{ referencia: string }>
-    expect(refs.every((j) => /:ep_1_b\d+$/.test(j.referencia))).toBe(true)
+    for (const n of [1, 2, 3]) expect(cenas_do(n)).toBe(0)
+    const jobs = inst.banco.prepare('SELECT nome, referencia FROM jobs WHERE projeto_id = ?').all(id) as Array<{ nome: string; referencia: string }>
+    expect(jobs.map((j) => j.nome)).toEqual(['gerar_pacote'])
   })
 
   it('projeto inexistente → 404', async () => {

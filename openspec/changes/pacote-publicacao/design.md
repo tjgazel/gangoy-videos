@@ -46,7 +46,7 @@ Antes de implementar, conferir no Context7 a assinatura atual de `renderStill` (
 Descartado: texto desenhado pelo modelo de imagem (erra letras e acentos e não segue a fonte do canal); compor com ffmpeg `drawtext` (fonte e quebra de linha frágeis no Windows); canvas no frontend (a capa dependeria da tela aberta e não serviria à esteira); vários layouts (sem dado para escolher; vem com o treinador).
 
 ### D8. Descrição e tags
-`POST .../pacote/descricao` exige cenas no episódio (409) e enfileira `gerar_descricao` (Ollama, modelo do sistema, uma nova tentativa): título, promessa, resumo e as falas do episódio cortadas em 6.000 caracteres; saída `descricao` (até 1.500 caracteres, idioma do canal, as duas primeiras linhas repetindo a promessa) e `tags` (5 a 15). O servidor apara as tags (função pura `aparar_tags`: sem `#`, sem repetidas, cada uma até 30 caracteres, soma até 500 contando as vírgulas, o limite do YouTube).
+`POST .../pacote/descricao` exige cenas no episódio (409) e enfileira `gerar_descricao` (Ollama, modelo do sistema, uma nova tentativa): título, promessa, resumo e as falas do episódio cortadas em 6.000 caracteres; saída `descricao` (até 1.500 caracteres, idioma do canal, a abertura, as duas primeiras linhas, apresentando a promessa sem repetir a mesma frase; parágrafos repetidos em sequência são removidos) e `tags` (5 a 15). O servidor apara as tags (função pura `aparar_tags`: sem `#`, sem repetidas, cada uma até 30 caracteres, soma até 500 contando as vírgulas, o limite do YouTube).
 Descartado: capítulos com tempo (o tempo real só existe depois da narração; fica para a esteira); hashtags e links fixos do canal (configuração de canal que ainda não existe).
 
 ### D9. Código e tela

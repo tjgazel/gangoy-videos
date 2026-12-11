@@ -6,6 +6,7 @@ import { criar_personagem, listar_personagens } from '../../../backend/personage
 import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 let tmp: BancoTemporario
 afterEach(() => {
@@ -44,6 +45,7 @@ describe('enredo_elenco', () => {
       { ok: true, cenas: [cena({})] },
     )
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     expect(conteudo(fake.pedidos[0])).toMatch(/TODOS os personagens que falam ou aparecem/)
     expect(conteudo(fake.pedidos[0])).toMatch(/"descricao_visual".*"genero"/s)
     const bia = listar_personagens(tmp.banco, id).find((p) => p.nome === 'Bia')!
@@ -62,6 +64,7 @@ describe('enredo_elenco', () => {
     })
     const deps = { chat: fake.chat }
     await gerar_plano(tmp.banco, id, deps)
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     expect(conteudo(fake.pedidos[1])).toMatch(/"presentes"/)
     const rosa = listar_personagens(tmp.banco, id).find((p) => p.nome === 'Rosa')!
@@ -82,6 +85,7 @@ describe('enredo_elenco', () => {
     })
     const deps = { chat: fake.chat }
     await gerar_plano(tmp.banco, id, deps)
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     expect(listar_cenas(tmp.banco, id)[0].presentes).toEqual(['A', 'B', 'C', 'D', 'E'])
   })
@@ -93,6 +97,7 @@ describe('enredo_elenco', () => {
     const fake = chat_duas_fases([], { ok: true, cenas: [cena({ falante: 'Bia' })] })
     const deps = { chat: fake.chat }
     await gerar_plano(tmp.banco, id, deps)
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     expect(presentes_gravados(id)).toEqual([null])
     expect(listar_cenas(tmp.banco, id)[0].presentes).toBeNull()
@@ -104,6 +109,7 @@ describe('enredo_elenco', () => {
     const fake = chat_duas_fases([], { ok: true, cenas: [cena({})] })
     const deps = { chat: fake.chat }
     await gerar_plano(tmp.banco, id, deps)
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     tmp.banco.prepare("UPDATE cenas SET presentes = '{quebrado' WHERE projeto_id = ?").run(id)
     expect(listar_cenas(tmp.banco, id)[0].presentes).toBeNull()
@@ -121,6 +127,7 @@ describe('enredo_elenco', () => {
       { ok: true, cenas: [cena({})] },
     )
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     const bia = listar_personagens(tmp.banco, id).find((p) => p.nome === 'Bia')!
     expect(bia.voz).toBe('voxcpm/padrao-adulto_f1')
   })

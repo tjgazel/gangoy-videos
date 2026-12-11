@@ -5,6 +5,7 @@ import { gerar_cenas_bloco, gerar_enredo, gerar_plano } from '../../../backend/r
 import { definir_config } from '../../../backend/nucleo/banco'
 import { MSG_SEM_MODELO_IA, SUGESTAO_SEM_MODELO_IA } from '../../../compartilhado/contratos/modelo_ia'
 import { banco_temporario, chat_fake, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
@@ -35,6 +36,7 @@ describe('enredo · modelo do sistema', () => {
     const id = projeto_com_modelo_do_sistema()
     const fake = chat_fake_fases({ episodios: episodios_fake(1) })
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, { chat: fake.chat })
     expect(fake.pedidos.length).toBeGreaterThanOrEqual(2)
     expect(new Set(fake.pedidos.map((p) => p.model))).toEqual(new Set(['modelo-do-sistema']))
@@ -44,6 +46,7 @@ describe('enredo · modelo do sistema', () => {
     const id = projeto_com_modelo_do_sistema()
     const fake = chat_fake_fases({ episodios: episodios_fake(1) })
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
     const antes = fake.pedidos.length
     definir_config(tmp.banco, 'ollama_modelo', '')
     await expect(gerar_enredo(tmp.banco, id, fake.chat)).rejects.toMatchObject(sem_modelo)

@@ -5,12 +5,14 @@ import { gerar_cenas_bloco, ler_episodio, montar_prompt_bloco, TETO_CENAS_PADRAO
 import { memoria_ate } from '../../../backend/roteiro/memoria_episodio'
 import { obter_projeto } from '../../../backend/projetos/projetos'
 import { banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
 function plano(banco: DatabaseSync, id: string, n: number): void {
   for (let i = 1; i <= n; i++) {
     banco.prepare('INSERT INTO episodios (projeto_id, numero, titulo, resumo, blocos) VALUES (?, ?, ?, ?, ?)')
       .run(id, i, `Episódio ${i}`, `Resumo ${i}`, JSON.stringify(['Momento 1.']))
   }
+  aprovar_pacotes_de_teste(banco, id)
 }
 
 function concluir(banco: DatabaseSync, id: string, numero: number, memoria: string | null): void {

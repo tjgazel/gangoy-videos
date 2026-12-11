@@ -25,3 +25,8 @@ export function pasta_cena(workspace: string, alias: string, ordem: number): str
 export function pasta_radar_tema(workspace: string, tema_id: string): string {
   return path.join(workspace, 'radar', tema_id)
 }
+
+// pacote-publicacao · 4.3 · Única fonte de `projetos/<alias>/episodio_<n>` (capa e outros arquivos do episódio).
+export function pasta_episodio(workspace: string, alias: string, numero: number): string {
+  return path.join(pasta_projeto(workspace, alias), `episodio_${numero}`)
+}

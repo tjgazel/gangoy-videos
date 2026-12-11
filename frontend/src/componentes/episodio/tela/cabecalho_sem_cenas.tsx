@@ -10,11 +10,14 @@ export interface CabecalhoSemCenasProps {
   ocupado: boolean
   on_gerar_cenas: () => void
   on_regerar: () => void
+  /** O pacote do episódio foi aprovado (pacote-publicacao). Sem a prop, não bloqueia (pacote ainda carregando). */
+  pacote_aprovado?: boolean
 }
 
-export function CabecalhoSemCenas({ episodio, anterior_concluido, ocupado, on_gerar_cenas, on_regerar }: CabecalhoSemCenasProps) {
+export function CabecalhoSemCenas({ episodio, anterior_concluido, ocupado, on_gerar_cenas, on_regerar, pacote_aprovado = true }: CabecalhoSemCenasProps) {
   const [trecho_aberto, setTrechoAberto] = useState(false)
-  const pode_gerar_este = episodio.numero === 1 || anterior_concluido
+  const sem_pacote = !pacote_aprovado
+  const pode_gerar_este = !sem_pacote && (episodio.numero === 1 || anterior_concluido)
 
   return (
     <>
@@ -48,7 +51,7 @@ export function CabecalhoSemCenas({ episodio, anterior_concluido, ocupado, on_ge
           </Button>
           {!pode_gerar_este && (
             <span className="ml-2 text-sm text-muted-foreground" data-testid="ep-motivo-bloqueio">
-              Conclua o episódio {episodio.numero - 1} antes
+              {sem_pacote ? 'Aprove o pacote antes' : `Conclua o episódio ${episodio.numero - 1} antes`}
             </span>
           )}
         </>

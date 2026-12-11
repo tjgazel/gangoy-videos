@@ -8,6 +8,7 @@ import { dividir_em_blocos, dividir_em_partes, dividir_paginas_em_partes } from 
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
 } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
@@ -64,6 +65,8 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
+    aprovar_pacotes_de_teste(tmp.banco, id)
+
     const prompt = conteudo(fake.pedidos[0])
     for (const parte of partes) expect(prompt).toContain(parte)
     expect(prompt).toMatch(/=== EPISÓDIO 3 ===/)
@@ -89,6 +92,8 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
+    aprovar_pacotes_de_teste(tmp.banco, id)
+
     const linhas = tmp.banco
       .prepare('SELECT blocos FROM episodios WHERE projeto_id = ? ORDER BY numero')
       .all(id) as Array<{ blocos: string }>
@@ -106,6 +111,8 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
+
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
     const prompt = conteudo(fake.pedidos[1])
     // Com `duracao_min` 3 (mínimo do esquema) a fase 2 recebe o trecho em blocos: confere o começo dele (a 1ª frase).
@@ -125,6 +132,8 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     const fake = chat_fake_lotes()
 
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+
+    aprovar_pacotes_de_teste(tmp.banco, id)
 
     const tamanho = conteudo(fake.pedidos[0]).length
     expect(tamanho).toBeGreaterThan(12_000)
@@ -156,6 +165,8 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
 
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
 
+    aprovar_pacotes_de_teste(tmp.banco, id)
+
     expect(fake.pedidos[0].options).toBeUndefined()
     expect(conteudo(fake.pedidos[0])).not.toMatch(/EXATAMENTE \d+ episódios/)
     const fontes = tmp.banco
@@ -178,6 +189,8 @@ describe('enredo_documento · modo_documento nos prompts', () => {
     const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
+
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
 
     const lote = conteudo(fake.pedidos[0])
@@ -202,6 +215,8 @@ describe('enredo_documento · modo_documento nos prompts', () => {
     const deps = { chat: fake.chat }
 
     await gerar_plano(tmp.banco, id, deps)
+
+    aprovar_pacotes_de_teste(tmp.banco, id)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
 
     const lote = conteudo(fake.pedidos[0])
@@ -237,6 +252,7 @@ ${paragrafo(n + 100, 1500)}`)
 ${paragrafo(n + 100, 1500)}` })), 3)
     const fake = chat_fake_lotes()
     await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
 
     const linhas = tmp.banco
       .prepare('SELECT pagina_inicio, pagina_fim FROM episodios WHERE projeto_id = ? ORDER BY numero')

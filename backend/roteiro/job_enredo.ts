@@ -102,7 +102,7 @@ export function referencia_episodio(projeto_id: string, n: number, bloco = 1): s
 // episodios-e-documento · D2 · Enfileira `gerar_cenas_episodio` do episódio n (padrão interativo,
 // como o enredo; GPU null = fila compartilhada). Reusado pela rota de regerar episódio (4.5).
 export function enfileirar_episodio(
-  executor: ExecutorJobs,
+  executor: Pick<ExecutorJobs, 'enfileirar'>,
   projeto_id: string,
   n: number,
   prioridade: Job['prioridade'] = 'interativo',

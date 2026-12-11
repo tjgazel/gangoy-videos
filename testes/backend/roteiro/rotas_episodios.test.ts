@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { pasta_cena, pasta_projeto } from '../../../backend/nucleo/caminhos'
 import { canal_padrao } from '../../apoio/canal_padrao'
+import { aprovar_pacotes_de_teste, rascunho_de_pacote_de_teste } from '../../apoio/pacote_aprovado'
 
 const TOKEN = 'token-de-teste'
 let dir: string
@@ -159,6 +160,7 @@ describe('episodios-e-documento 4.5 — Recomeçar do episódio 2', () => {
     cenas(1, 1, 2, 2, 3)
     concluidos(1)
     aprovar()
+    aprovar_pacotes_de_teste(inst.banco, id)
     const antes = inst.banco.prepare('SELECT id FROM cenas WHERE projeto_id = ? AND episodio = 1 ORDER BY ordem').all(id)
     const res = await req('POST', `/api/projetos/${id}/gerar-enredo/episodio/2`)
     expect(res.status).toBe(202)
@@ -181,6 +183,7 @@ describe('episodios-e-documento 4.5 — Recomeçar do episódio 2', () => {
     cenas(1, 2, 3)
     concluidos(1, 2)
     aprovar()
+    aprovar_pacotes_de_teste(inst.banco, id)
     const antes = inst.banco.prepare('SELECT id FROM cenas WHERE projeto_id = ? AND episodio = 1').all(id)
     const res = await req('POST', `/api/projetos/${id}/gerar-enredo/episodio/2`)
     expect(res.status).toBe(202)
@@ -190,6 +193,21 @@ describe('episodios-e-documento 4.5 — Recomeçar do episódio 2', () => {
     expect(eps[1]).toMatchObject({ concluido: false, memoria: null, cenas: 0 })
     expect(eps[2]).toMatchObject({ concluido: false, memoria: null, cenas: 0 })
     expect(total_jobs()).toBe(1)
+    expect((inst.banco.prepare('SELECT COUNT(*) AS n FROM pacotes WHERE projeto_id = ?').get(id) as { n: number }).n).toBe(3)
+  })
+
+  it('episódio sem pacote aprovado → 409 citando o pacote, sem apagar cena nem criar job', async () => {
+    plano('Um', 'Dois')
+    cenas(1, 1, 2)
+    aprovar()
+    for (const preparar of [() => undefined, () => rascunho_de_pacote_de_teste(inst.banco, id, 1)]) {
+      preparar()
+      const res = await req('POST', `/api/projetos/${id}/gerar-enredo/episodio/1`)
+      expect(res.status).toBe(409)
+      expect(((await res.json()) as { erro: string }).erro).toMatch(/pacote/i)
+      expect((inst.banco.prepare('SELECT COUNT(*) AS n FROM cenas WHERE projeto_id = ?').get(id) as { n: number }).n).toBe(3)
+      expect(total_jobs()).toBe(0)
+    }
   })
 
   it('episódio inexistente → 404 e as cenas ficam', async () => {

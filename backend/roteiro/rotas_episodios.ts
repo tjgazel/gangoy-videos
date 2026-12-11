@@ -18,6 +18,8 @@ import { texto_falado } from '../midia/assinatura_cena'
 import { duracao_wav_s } from '../midia/duracao_clipe'
 import type { FuncaoSondar } from '../nucleo/executar_ffmpeg'
 import { enfileirar_episodio } from './job_enredo'
+import { exigir_pacote_aprovado } from './pacote_do_roteiro'
+import { sincronizar_titulo_do_pacote } from '../pacote/pacotes'
 import { montar_legenda_palavras, type PalavraFala } from '../linha_do_tempo/legenda_palavras'
 import { ler_palavras_cena } from '../voz/palavras_cena'
 
@@ -249,6 +251,7 @@ export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisod
         const editar_blocos_antigo = banco.prepare('UPDATE episodios SET blocos = ? WHERE projeto_id = ? AND numero = ?')
         episodios.slice(0, k).forEach((e, i) => {
           editar_antigo.run(e.titulo, e.resumo, projeto_id, i + 1)
+          sincronizar_titulo_do_pacote(banco, projeto_id, i + 1, e.titulo)
           if (e.momentos) editar_blocos_antigo.run(JSON.stringify(e.momentos.map((m) => m.trim())), projeto_id, i + 1)
         })
         const inserir = banco.prepare('INSERT INTO episodios (projeto_id, numero, titulo, resumo, blocos) VALUES (?, ?, ?, ?, ?)')
@@ -258,6 +261,7 @@ export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisod
         const editar_blocos = banco.prepare('UPDATE episodios SET blocos = ? WHERE projeto_id = ? AND numero = ?')
         for (const e of episodios) {
           editar.run(e.titulo, e.resumo, projeto_id, e.numero)
+          sincronizar_titulo_do_pacote(banco, projeto_id, e.numero, e.titulo)
           if (!documento && e.momentos) editar_blocos.run(JSON.stringify(e.momentos.map((m) => m.trim())), projeto_id, e.numero)
         }
       }
@@ -270,7 +274,7 @@ export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisod
     res.json({ plano_aprovado: plano_aprovado(banco, projeto_id), episodios: listar_episodios(banco, projeto_id, resolver_workspace()) })
   })
 
-  // resumo-geral-aprovado 1.3: aprova o plano e enfileira só o bloco 1 do episódio 1.
+  // resumo-geral-aprovado 1.3 · pacote-publicacao 3.2: aprova o plano e enfileira só o pacote do episódio 1.
   app.post('/api/projetos/:id/plano/aprovar', (req, res) => {
     const projeto_id = req.params.id
     exigir_projeto(banco, projeto_id)
@@ -289,7 +293,14 @@ export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisod
       return
     }
     banco.prepare('UPDATE projetos SET plano_aprovado_em = ? WHERE id = ?').run(Date.now(), projeto_id)
-    const job = enfileirar_episodio(executor, projeto_id, 1)
+    // pacote-publicacao · 3.2 · D4: aprovar o plano só gera o pacote do episódio 1; as cenas esperam o pacote aprovado.
+    const job = executor.enfileirar({
+      nome: 'gerar_pacote',
+      prioridade: 'interativo',
+      projeto_id,
+      referencia: `pacote:${projeto_id}:ep_1`,
+      parametros: { projeto_id, numero: 1 },
+    })
     res.status(202).json({ jobs: [{ id: job.id, referencia: job.referencia }] })
   })
 
@@ -435,6 +446,8 @@ export function registrar_rotas_episodios(app: Express, ctx: ContextoRotasEpisod
         throw new ErroOperacional(`Conclua o episódio ${n - 1} antes de gerar o episódio ${n}.`, `Exporte o vídeo final do episódio ${n - 1} e conclua-o na etapa Roteiro.`, 409)
       }
     }
+    // pacote-publicacao · 3.2 · D4: sem pacote aprovado nada é apagado.
+    exigir_pacote_aprovado(banco, projeto_id, n)
     // Recomeçar de N: cenas, conclusão e memória dos episódios N em diante saem, `num_cenas` acompanha o que sobrou.
     banco.exec('BEGIN')
     try {

@@ -8,7 +8,7 @@ const RAIZ = path.resolve(__dirname, '..', '..')
 const PASTAS_BACKEND = [
   'canais', 'projetos', 'roteiro', 'documento', 'traducao', 'personagens', 'voz', 'midia',
   'montagem', 'referencias', 'modelos', 'comfyui', 'ollama', 'fila', 'sistema', 'ferramentas',
-  'provedores', 'nucleo', 'linha_do_tempo', 'radar', 'formatos',
+  'provedores', 'nucleo', 'linha_do_tempo', 'radar', 'formatos', 'pacote',
 ].sort()
 
 const existe = (r: string): boolean => fs.existsSync(path.join(RAIZ, r))

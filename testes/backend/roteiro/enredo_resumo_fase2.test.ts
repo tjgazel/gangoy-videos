@@ -5,6 +5,7 @@ import { gerar_cenas_bloco, gerar_plano, type FuncaoChatOllama } from '../../../
 import { gravar_fatos } from '../../../backend/documento/fatos_documento'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario | null = null
@@ -61,6 +62,7 @@ async function gerar(respostas: string[][]) {
   gravar_fatos(banco, id, FATOS.map((f) => ({ ...f, importancia: 'essencial' as const, personagens: [] })))
   const fake = chat_fake(respostas)
   await gerar_plano(banco, id, { chat: fake.chat })
+  aprovar_pacotes_de_teste(banco, id)
   const inicio = fake.pedidos.length
   await gerar_cenas_bloco(banco, id, 1, 1, { chat: fake.chat })
   const falas = (banco.prepare('SELECT texto_fala FROM cenas WHERE projeto_id = ? ORDER BY ordem').all(id) as Array<{ texto_fala: string }>)

@@ -59,6 +59,11 @@ const ROTULOS_JOB: Record<string, string> = {
   estudar_video: 'Estudando vídeo de referência',
   resumir_canal: 'Resumindo o canal de referência',
   gerar_formato: 'Gerando formato das referências',
+  // pacote-publicacao
+  gerar_pacote: 'Gerando o pacote do episódio',
+  render_capa: 'Gerando a capa',
+  compor_capa: 'Compondo a capa',
+  gerar_descricao: 'Gerando descrição e tags',
 }
 
 export function rotulo_job(nome: string): string {

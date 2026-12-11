@@ -32,6 +32,8 @@ import {
 } from '../documento/fatos_documento'
 import { planejar_episodios_dos_fatos } from '../documento/plano_fatos'
 import { bloco_da_entrada, lembrete_idioma, type EntradaFormato } from './bloco_formato'
+import { bloco_pacote, type PacoteDoBloco } from './bloco_pacote'
+import { exigir_pacote_aprovado, gravar_assinatura_roteiro } from './pacote_do_roteiro'
 import { ler_entrada_formato } from './ler_entrada_formato'
 import { termos_sem_fonte } from '../documento/conferencia_invertida'
 
@@ -1274,6 +1276,7 @@ export function montar_prompt_bloco(
   seguir_documento: boolean = true,
   memoria: string = '',
   entrada_formato?: EntradaFormato,
+  pacote?: PacoteDoBloco,
 ): string {
   const personagens = so_personagens(fichas)
   const ficha_do_tipo = (tipo: TipoFicha, vazio: string): string => {
@@ -1300,6 +1303,11 @@ export function montar_prompt_bloco(
   linhas.push(`Episódio ${episodio.numero} ("${episodio.titulo}"): ${episodio.resumo}`)
   if (entrada_formato) {
     linhas.push('', bloco_da_entrada(entrada_formato, { fase: 'bloco', primeiro: bloco.numero === 1, ultimo: bloco.numero === bloco.total }))
+  }
+  // pacote-publicacao · 3.4 · D6: título e promessa do pacote aprovado, logo depois do formato.
+  if (pacote) {
+    const promessa_s = entrada_formato?.formato.dados.forma.promessa_s ?? 15
+    linhas.push('', bloco_pacote(pacote, { primeiro: bloco.numero === 1, ultimo: bloco.numero === bloco.total }, promessa_s))
   }
   // episodio-concluido-e-continuacao 1.6 · D5: memória dos episódios concluídos antes deste.
   if (memoria.trim() !== '') {
@@ -1688,6 +1696,8 @@ export async function gerar_cenas_bloco(
       404,
     )
   }
+  // pacote-publicacao · 3.4 · D6: sem pacote aprovado não há chamada ao Ollama nem cena gravada.
+  const pacote = exigir_pacote_aprovado(banco, projeto_id, n)
   const anterior = n > 1 ? ler_episodio(banco, projeto_id, n - 1) : undefined
 
   const todas_fichas = listar_personagens(banco, projeto_id)
@@ -1726,7 +1736,7 @@ export async function gerar_cenas_bloco(
     alvo_s,
     limite_s,
   }, teto, projeto.modo_documento !== 'inspiracao', memoria_ate(banco, projeto_id, n),
-  entrada_formato)
+  entrada_formato, pacote)
   const pedido = pedido_das_fases(modelo, prompt)
   const rotulo = `bloco ${k} do episódio ${n}`
 
@@ -1801,6 +1811,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
     if (k === 1) {
       banco.prepare('DELETE FROM cenas WHERE projeto_id = ? AND episodio = ?').run(projeto_id, n)
       banco.prepare('UPDATE episodios SET frases_faltando = 0, termos_sem_fonte = 0 WHERE projeto_id = ? AND numero = ?').run(projeto_id, n)
+      gravar_assinatura_roteiro(banco, projeto_id, n, pacote)
     }
     if (narracao.termos.length > 0) {
       banco.prepare('UPDATE episodios SET termos_sem_fonte = termos_sem_fonte + ? WHERE projeto_id = ? AND numero = ?')
