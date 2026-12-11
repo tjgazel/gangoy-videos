@@ -306,6 +306,11 @@ interface PlanoCast {
 // episodios-e-documento · 4.2 · Também serve à fase 1, que não traz cenas (`cenas: []`).
 type FonteCast = Pick<EnredoOllama, 'personagens'> & { cenas: Array<{ falante: string }> }
 
+// O narrador não é personagem em nenhum formato: "Narrador", "O Narrador", "narradora"...
+function eh_narrador(nome: string): boolean {
+  return /^(o |a )?narrador(a)?$/.test(chave_nome(nome).replace(/\s+/g, ' '))
+}
+
 function planejar_cast(existentes: Personagem[], enredo: FonteCast): PlanoCast {
   const nome_canonico = new Map<string, string>()
   const por_chave = new Map<string, Personagem>()
@@ -318,7 +323,7 @@ function planejar_cast(existentes: Personagem[], enredo: FonteCast): PlanoCast {
   const vistos = new Set<string>()
   for (const sugerido of enredo.personagens) {
     const chave = chave_nome(sugerido.nome)
-    if (chave === 'narrador' || vistos.has(chave)) continue
+    if (eh_narrador(sugerido.nome) || vistos.has(chave)) continue
     vistos.add(chave)
     const atual = por_chave.get(chave)
     if (atual) {
@@ -333,7 +338,7 @@ function planejar_cast(existentes: Personagem[], enredo: FonteCast): PlanoCast {
   }
   for (const cena of enredo.cenas) {
     const chave = chave_nome(cena.falante)
-    if (chave === 'narrador' || nome_canonico.has(chave)) continue
+    if (eh_narrador(cena.falante) || nome_canonico.has(chave)) continue
     const nome = cena.falante.trim()
     criar.push({ nome, descricao_visual: '', genero: null })
     nome_canonico.set(chave, nome)
@@ -1105,9 +1110,14 @@ export async function gerar_plano(
     plano = planejar_cast(personagens, { personagens: lido.personagens, cenas: [] })
     blocos_de = (i) => dividir_em_blocos(partes[i].texto)
   } else {
-    const pedido = pedido_das_fases(modelo, montar_prompt_plano(dados_projeto, personagens, duracao_min, deps.instrucao, ler_entrada_formato(banco, projeto, false)))
-    const json_bruto = await chamar_ollama_json(chat, pedido, signal)
-    const resultado = validar<PlanoOllama>(esquema_plano, json_bruto)
+    const prompt_plano = montar_prompt_plano(dados_projeto, personagens, duracao_min, deps.instrucao, ler_entrada_formato(banco, projeto, false))
+    let resultado = validar<PlanoOllama>(esquema_plano, await chamar_ollama_json(chat, pedido_das_fases(modelo, prompt_plano), signal))
+    if (!resultado.valido) {
+      // Uma única nova tentativa, com os campos e as mensagens do zod acrescentados ao pedido.
+      const erros = resultado.problemas.map((p) => `campo "${p.campo}": ${p.mensagem}`).join('; ')
+      const prompt_novo = `${prompt_plano}\n\nA resposta anterior foi recusada por: ${erros}. Corrija e devolva o JSON completo.`
+      resultado = validar<PlanoOllama>(esquema_plano, await chamar_ollama_json(chat, pedido_das_fases(modelo, prompt_novo), signal))
+    }
     if (!resultado.valido) {
       const campos = resultado.problemas.map((p) => `"${p.campo}"`).join(', ')
       throw new ErroOperacional(
