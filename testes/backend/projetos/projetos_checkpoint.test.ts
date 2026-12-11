@@ -1,6 +1,6 @@
-// kits-e-motores · Pesos da imagem pelo kit `imagem` (Z-Image Turbo): o projeto não guarda `checkpoint`
+// kits-e-motores · Pesos da imagem pelo kit `imagem` (FLUX.2 klein 4B): o projeto não guarda `checkpoint`
 // nem `estilo` (o corpo não os aceita, nem `modelo_movimento: 'ltx'`: 400); `garantir_kit_imagem` confere os
-// arquivos do kit (422 se faltar) e não devolve pesos: o grafo lê o Z-Image do catálogo (4.8).
+// arquivos do kit (422 se faltar) e não devolve pesos: o grafo lê o klein do catálogo (4.8).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -115,7 +115,7 @@ describe('garantir_kit_imagem', () => {
   })
 
   it('faltando um arquivo do kit → 422 citando o kit Imagem e a tela Modelos', () => {
-    instalar_kit_imagem(raiz, CATALOGO_IMAGEM_FAKE, ['z_image_turbo_bf16', 'z_image_ae'])
+    instalar_kit_imagem(raiz, CATALOGO_IMAGEM_FAKE, ['flux2_klein_4b_fp8', 'flux2_vae'])
     const erro = erro_de(() => garantir_kit_imagem(deps()))
     expect(erro.status).toBe(422)
     expect(erro.mensagem).toContain('Imagem')

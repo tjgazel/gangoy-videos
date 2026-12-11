@@ -26,14 +26,26 @@ export function assinatura_voz(texto_falado: string, voz: string): string {
   return hash([texto_falado, id_para_assinatura(voz)])
 }
 
+// referencias-visuais · 4.2 (D9) · Marca do motor de imagem: trocar o motor desatualiza as imagens do anterior.
+export const MOTOR_IMAGEM = 'flux2_klein_4b'
+
+// Referência usada pela imagem: assinatura da candidata aprovada e data da aprovação.
+export interface ReferenciaAssinatura {
+  assinatura: string
+  aprovada_em: number
+}
+
 export interface EntradaAssinaturaImagem {
   positivo: string
   negativo: string
   seed: number | string
+  // Referências usadas, na ordem das imagens enviadas (vazia/ausente = só texto).
+  referencias?: readonly ReferenciaAssinatura[]
 }
 
 export function assinatura_imagem(e: EntradaAssinaturaImagem): string {
-  return hash([e.positivo, e.negativo, String(e.seed)])
+  const referencias = (e.referencias ?? []).map((r) => [r.assinatura, r.aprovada_em])
+  return hash([e.positivo, e.negativo, String(e.seed), MOTOR_IMAGEM, referencias])
 }
 
 export interface EntradaAssinaturaVideo {
@@ -73,11 +85,16 @@ export function assinatura_voz_atual(banco: DatabaseSync, projeto: Projeto, orde
   return assinatura_voz(texto_falado(cena), voz)
 }
 
-// Assinatura atual da imagem da cena: só o prompt montado (positivo, negativo e seed). A imagem sai
-// sempre do Z-Image do kit `imagem`, sem LoRA, então modelo e pesos não entram (kits-e-motores · 4.8).
+// Assinatura atual da imagem da cena: o prompt montado (positivo, negativo e seed), a marca do motor e as
+// referências usadas. A imagem sai sempre do FLUX.2 klein do kit `imagem`, sem LoRA, então pesos não entram.
 export function assinatura_imagem_atual(banco: DatabaseSync, projeto: Projeto, ordem: number): string {
   const montado = prompt_da_cena(banco, projeto, ordem)
-  return assinatura_imagem({ positivo: montado.positivo, negativo: montado.negativo, seed: montado.seed })
+  return assinatura_imagem({
+    positivo: montado.positivo,
+    negativo: montado.negativo,
+    seed: montado.seed,
+    referencias: montado.referencias.map((r) => ({ assinatura: r.assinatura, aprovada_em: r.aprovada_em })),
+  })
 }
 
 // Modo/modelo que entram na assinatura do vídeo: o modelo de movimento só vale no modo `movimento`.

@@ -28,8 +28,8 @@ export const KITS: readonly Kit[] = [
   {
     id: 'imagem',
     nome: 'Imagem',
-    descricao: 'Gera a imagem de cada cena com o Z-Image Turbo. Todo visual precisa deste kit.',
-    modelos: ['z_image_turbo_bf16', 'qwen_3_4b', 'z_image_ae'],
+    descricao: 'Gera a imagem de cada cena com o FLUX.2 klein 4B. Todo visual precisa deste kit.',
+    modelos: ['flux2_klein_4b_fp8', 'qwen_3_4b', 'flux2_vae'],
     nos: [],
   },
   {

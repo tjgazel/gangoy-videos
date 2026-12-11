@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   traduzir_campo: vi.fn(),
   listar_modelos_ollama: vi.fn(),
   gerar_voz_automatica: vi.fn(),
+  gerar_referencias_faltantes: vi.fn(),
 }))
 vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
 
@@ -32,7 +33,7 @@ vi.mock('@/componentes/voz/criar_voz', () => ({
   },
 }))
 
-import type { Personagem } from '@/api'
+import { ErroApi, type Personagem } from '@/api'
 import { CardPersonagem, type CardPersonagemProps } from '@/componentes/serie/card_personagem'
 import EtapaPersonagens from '@/telas/projeto/etapa_personagens'
 import { reiniciar_fila, useFilaStore } from '@/stores/fila'
@@ -64,7 +65,8 @@ function sem_vazamento(c: HTMLElement) {
 function pers(id: string, nome: string, origem: 'modelo' | 'usuario', extra: Partial<Personagem> = {}): Personagem {
   return {
     id, projeto_id: 'p1', nome, descricao_visual: `Visual de ${nome}`, seed: 's', voz: null,
-    genero: null, tipo: 'personagem', faixa_etaria: null, origem, criado_em: 1, ...extra,
+    genero: null, tipo: 'personagem', faixa_etaria: null, origem, criado_em: 1,
+    referencia: { aprovada: false, url: null, indice: null, desatualizada: false, candidatas: [], gerando: false }, ...extra,
   } as Personagem
 }
 
@@ -214,7 +216,8 @@ describe('Objetos e cenários na etapa', () => {
 // ---------------------------------------------------------------------------------------------------
 const ana: Personagem = {
   id: 'p1', projeto_id: 'proj', nome: 'Ana', descricao_visual: 'Cabelo ruivo', descricao_visual_en: 'Red hair',
-  seed: '123', voz: null, genero: 'feminino', origem: 'modelo', criado_em: 1,
+  seed: '123', voz: null, genero: 'feminino', tipo: 'personagem', faixa_etaria: null, origem: 'modelo', criado_em: 1,
+  referencia: { aprovada: false, url: null, indice: null, desatualizada: false, candidatas: [], gerando: false },
 } as Personagem
 
 const vozes = [
@@ -552,5 +555,40 @@ describe('card_personagem', () => {
     expect(screen.getByTestId('personagem-p1-visual-traduzindo')).toBeInTheDocument()
     observador({ ...job, status: 'concluido' } as never, 'executando')
     await waitFor(() => expect(api.listar_personagens).toHaveBeenCalledWith('proj'))
+  })
+})
+
+// referencias-visuais · 5.2 · "Gerar as que faltam" na etapa Personagens.
+describe('etapa_personagens: referências em lote', () => {
+  const jobs_de = (id: string) => [1, 2, 3, 4].map((i) => ({ id: `${id}-${i}`, referencia: `ref_visual:${id}:${i}` }))
+
+  it('Gerar as que faltam: cards das fichas com job entram em geração e a ficha pulada aparece com o motivo', async () => {
+    const user = userEvent.setup()
+    await montar_etapa([pers('a', 'Ana', 'modelo'), pers('b', 'Bia', 'usuario'), pers('c', 'Léo', 'usuario')])
+    api.gerar_referencias_faltantes.mockResolvedValue({
+      jobs: [...jobs_de('a'), ...jobs_de('b')],
+      puladas: [{ id: 'c', nome: 'Léo', motivo: 'sem a descrição em inglês' }],
+    })
+    await user.click(screen.getByRole('button', { name: 'Gerar as que faltam' }))
+    expect(api.gerar_referencias_faltantes).toHaveBeenCalledWith('p1')
+    await waitFor(() => expect(screen.getAllByTestId('referencia-posicao-1')).toHaveLength(2))
+    const [ca, cb, cc] = screen.getAllByTestId('card-personagem')
+    expect(within(ca).getByTestId('referencia-posicao-1')).toBeInTheDocument()
+    expect(within(cb).getByTestId('referencia-posicao-4')).toBeInTheDocument()
+    expect(within(cc).queryByTestId('referencia-posicao-1')).toBeNull()
+    const aviso = screen.getByTestId('referencias-puladas')
+    expect(aviso).toHaveTextContent('Fichas puladas')
+    expect(aviso).toHaveTextContent('Léo: sem a descrição em inglês')
+  })
+
+  it('kit Imagem ausente (422): mostra a mensagem e a sugestão da API e nenhum card entra em geração', async () => {
+    const user = userEvent.setup()
+    await montar_etapa([pers('a', 'Ana', 'modelo')])
+    api.gerar_referencias_faltantes.mockRejectedValue(new ErroApi('O kit Imagem não está instalado.', undefined, 'Instale o kit na tela Modelos.'))
+    await user.click(screen.getByRole('button', { name: 'Gerar as que faltam' }))
+    const erro_etapa = await screen.findByTestId('referencias-erro')
+    expect(erro_etapa).toHaveTextContent('O kit Imagem não está instalado.')
+    expect(erro_etapa).toHaveTextContent('Instale o kit na tela Modelos.')
+    expect(screen.queryByTestId('referencia-posicao-1')).toBeNull()
   })
 })

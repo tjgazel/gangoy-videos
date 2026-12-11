@@ -642,10 +642,10 @@ describe('passo_tecnica', () => {
     expect(document.body.textContent).not.toContain('Sistema › Modelos')
   })
 
-  it('no visual personalizado explica que a imagem usa o Z-Image sem texto de estilo', async () => {
+  it('no visual personalizado explica que a imagem usa o FLUX.2 klein sem texto de estilo', async () => {
     renderizar_tecnica({ visual: 'personalizado' })
     expect(await screen.findByTestId('aviso-personalizado')).toHaveTextContent(
-      'a imagem usa o Z-Image Turbo sem texto de estilo',
+      'a imagem usa o FLUX.2 klein sem texto de estilo',
     )
   })
 

@@ -120,8 +120,8 @@ describe('F1 T-4 — montar_prompt', () => {
       num_cenas: 5,
     }
     const personagens = [
-      { id: '1', projeto_id: 'p1', nome: 'Ana', descricao_visual: 'Garota ruiva de óculos', seed: 'x'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario' as const, criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false },
-      { id: '2', projeto_id: 'p1', nome: 'Bruno', descricao_visual: 'Menino com mochila', seed: 'y'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario' as const, criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false },
+      { id: '1', projeto_id: 'p1', nome: 'Ana', descricao_visual: 'Garota ruiva de óculos', seed: 'x'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario' as const, criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false, referencia: { aprovada: false, url: null, indice: null, desatualizada: false, candidatas: [], gerando: false } },
+      { id: '2', projeto_id: 'p1', nome: 'Bruno', descricao_visual: 'Menino com mochila', seed: 'y'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario' as const, criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false, referencia: { aprovada: false, url: null, indice: null, desatualizada: false, candidatas: [], gerando: false } },
     ]
     const prompt = montar_prompt(projeto, personagens)
     expect(prompt).toContain('Meu Filme')

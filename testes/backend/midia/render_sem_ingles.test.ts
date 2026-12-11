@@ -18,7 +18,7 @@ const fonte_sem_gpu: FonteRecursos = {
   informar_driver: () => null,
 }
 const TAMANHO = 64
-// kits-e-motores · 4.5 · `modelo` = Z-Image do kit `imagem` falso (os 3 arquivos são instalados).
+// kits-e-motores · 4.5 · `modelo` = FLUX.2 klein do kit `imagem` falso (os 3 arquivos são instalados).
 const modelo: ModeloCatalogo = CATALOGO_IMAGEM_FAKE[0]
 
 let dir: string

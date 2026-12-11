@@ -14,6 +14,7 @@ import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { CriarVoz } from '@/componentes/voz/criar_voz'
 import { mesma_voz } from '@/componentes/voz/ordem_vozes'
 import { useProjetoAtualStore } from '@/stores/projeto_atual'
+import { AreaReferencia } from './personagem/area_referencia'
 import { CabecalhoPersonagem } from './personagem/cabecalho_personagem'
 import { CamposPersonagem } from './personagem/campos_personagem'
 import type { AlteracoesPersonagem } from './personagem/tipos'
@@ -77,6 +78,7 @@ export function CardPersonagem({ personagem, vozes, uso, salvar, on_vozes_altera
           on_salva={(nova) => void form.atribuir_voz_criada(nova)} on_fechar={() => set_criando_voz(false)}
         />
       )}
+      <AreaReferencia personagem={personagem} />
       <AlertaErro erro={form.erro} testid="personagem-erro" />
       <div className="flex justify-end">
         <Button disabled={!form.alterado || form.salvando} data-testid="personagem-salvar" onClick={() => void form.salvar_alteracoes()}>

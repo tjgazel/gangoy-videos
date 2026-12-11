@@ -2,6 +2,20 @@
 import * as z from 'zod'
 import { esquema_job } from './job'
 
+// referencias-visuais · 2.2 · `referencia` da ficha (só leitura; vem do banco, sem ler o disco). Obrigatório no contrato.
+export const esquema_referencia_ficha = z
+  .object({
+    aprovada: z.boolean(),
+    url: z.string().nullable(),
+    indice: z.number().int().min(1).max(4).nullable(),
+    desatualizada: z.boolean(),
+    candidatas: z.array(z.object({ indice: z.number().int().min(1).max(4), url: z.string() }).strict()),
+    gerando: z.boolean(),
+  })
+  .strict()
+
+export type ReferenciaFicha = z.infer<typeof esquema_referencia_ficha>
+
 export const esquema_personagem = z
   .object({
     id: z.string(),
@@ -19,6 +33,7 @@ export const esquema_personagem = z
     // Migration 026 · lado inglês do par visual e marca de par desatualizado.
     descricao_visual_en: z.string().nullable().optional(),
     traducao_desatualizada: z.boolean().optional(),
+    referencia: esquema_referencia_ficha,
   })
   .strict()
 

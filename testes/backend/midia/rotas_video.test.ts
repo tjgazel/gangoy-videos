@@ -26,7 +26,7 @@ const fonte_sem_gpu: FonteRecursos = {
 }
 
 const TAMANHO = 64
-// kits-e-motores · 4.5 · `modelo` = Z-Image do kit `imagem` falso (os 3 arquivos são instalados).
+// kits-e-motores · 4.5 · `modelo` = FLUX.2 klein do kit `imagem` falso (os 3 arquivos são instalados).
 const modelo: ModeloCatalogo = CATALOGO_IMAGEM_FAKE[0]
 
 // kits-e-motores · 1.6 · Arquivos do kit `video_ia` no catálogo fake (nunca instalados aqui).

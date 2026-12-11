@@ -13,10 +13,11 @@ import { criar_manipulador_replanejar_plano } from '../roteiro/replanejar_plano'
 import { criar_manipulador_gerar_cenas_episodio, criar_manipulador_gerar_enredo, type DepsJobEnredo } from '../roteiro/job_enredo'
 import { criar_manipulador_extrair_fatos } from '../documento/job_extrair_fatos'
 import { criar_manipulador_render_imagem } from '../midia/job_render_imagem'
+import { criar_manipulador_render_referencia } from '../midia/job_render_referencia'
 import { criar_manipulador_render_video, type DepsVideoKenBurns } from '../midia/job_video_ken_burns'
 import { criar_manipulador_render_movimento } from '../midia/job_movimento'
 import type { Gpu } from '../sistema/perfil_recursos'
-import { enfileirar_video_cena } from '../midia/enfileirar_video'
+import { enfileirar_video_apos_voz } from '../midia/enfileirar_video'
 import { personagens_sem_voz } from '../voz/pendencias_voz'
 import { obter_projeto } from '../projetos/projetos'
 import type { ExecutorJobs } from './executor_jobs'
@@ -46,7 +47,7 @@ import { criar_manipulador_gerar_pacote, deps_gerar_pacote_padrao } from '../pac
 import { criar_manipulador_gerar_descricao, deps_gerar_descricao_padrao } from '../pacote/job_gerar_descricao'
 import { criar_manipulador_compor_capa, criar_manipulador_render_capa } from '../pacote/job_capa'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'criar_voz_personagem' | 'criar_voz_narrador' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'compor_capa' | 'gerar_descricao'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'criar_voz_personagem' | 'criar_voz_narrador' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'render_referencia' | 'compor_capa' | 'gerar_descricao'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -90,7 +91,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
   const chat: FuncaoChatOllama = deps.chat ?? ((pedido, signal) => chat_ollama(pedido, deps.url_ollama, signal))
   const imagem = criar_manipulador_render_imagem({ relogio: deps.relogio, banco: deps.banco })
   // video-ken-burns · D-5 · Ao concluir a imagem com sucesso, enfileira o vídeo da mesma cena (nos
-  // dois modos: `enfileirar_video_cena` escolhe `render_video` ou `render_movimento`). Erro ou cancelamento da imagem propagam e não enfileiram nada.
+  // dois modos: `enfileirar_video_cena` escolhe `render_video` ou `render_movimento`), depois da voz da cena se ela ainda estiver na fila. Erro ou cancelamento da imagem propagam e não enfileiram nada.
   const imagem_encadeada: ManipuladorJob = async (apoio) => {
     await imagem(apoio)
     if (apoio.signal.aborted || !deps.obter_executor) return
@@ -102,7 +103,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     if (!projeto) return
     // voz-exclusiva-personagem · D2 · imagem segue liberada: sem voz de personagem, só não encadeia o vídeo.
     if (personagens_sem_voz(deps.banco, projeto.id).length > 0) return
-    enfileirar_video_cena(deps.banco, deps.obter_executor(), projeto, p.ordem, apoio.job.prioridade, p.workspace)
+    enfileirar_video_apos_voz(deps.banco, deps.obter_executor(), projeto, p.ordem, apoio.job.prioridade, p.workspace)
   }
   // episodios-e-documento · D2 · Enredo em cadeia: plano (`gerar_enredo`) → episódio 1 → … → N.
   const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, obter_executor: deps.obter_executor, disparar_vozes: deps.disparar_vozes }
@@ -117,6 +118,8 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     traduzir_campo: criar_manipulador_traduzir_campo({ banco: deps.banco, chat }),
     traduzir_prompts: criar_manipulador_traduzir_prompts({ banco: deps.banco, chat }),
     render_imagem: imagem_encadeada,
+    // referencias-visuais · 3.3 · Candidata de referência da ficha (grupo do ComfyUI).
+    render_referencia: criar_manipulador_render_referencia({ relogio: deps.relogio, banco: deps.banco }),
     render_video: criar_manipulador_render_video(deps_video_efetivas(deps.deps_video, deps.banco)),
     render_movimento: criar_manipulador_render_movimento({
       ...deps_video_efetivas(deps.deps_video, deps.banco),

@@ -1,5 +1,5 @@
 // Campos técnicos da aba Configurações (dentro de "Avançado"): modo de vídeo e, com o
-// Wan, o fallback para Ken Burns. A imagem sai sempre do Z-Image Turbo (sem LoRA nem checkpoint a escolher).
+// Wan, o fallback para Ken Burns. A imagem sai sempre do FLUX.2 klein (sem LoRA nem checkpoint a escolher).
 // Mudar o modo de vídeo avisa a aba (`on_personalizar`), que passa o visual para "personalizado".
 import { campos_do_modo, ITENS_MODO, valor_do_modo } from '@/lib/modo_video'
 import { Label } from '@/components/ui/label'

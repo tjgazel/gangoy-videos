@@ -5,6 +5,7 @@ import { VISUAIS } from '../modelos/visuais'
 import { computar_seed_cena } from '../roteiro/enredo'
 import { listar_personagens } from '../personagens/personagens'
 import type { Projeto } from '../projetos/projetos'
+import { escolher_referencias, legenda_referencias, type ReferenciaCena } from './referencias_cena'
 
 export interface CenaPrompt {
   projeto_id: string
@@ -24,6 +25,10 @@ export interface CenaPrompt {
 }
 
 export interface PersonagemPrompt {
+  // referencias-visuais · 4.1 · id da ficha e referência aprovada (colunas da migração 008); ausentes = sem referência.
+  id?: string
+  referencia_assinatura?: string | null
+  referencia_aprovada_em?: number | null
   nome: string
   descricao_visual: string
   // Lado inglês da ficha: é o que entra no positivo (a ficha em português nunca entra).
@@ -49,6 +54,9 @@ export interface SaidaPromptCena {
   largura: number
   altura: number
   presentes: string[]
+  // referencias-visuais · 4.1 · referências que a cena consulta (na ordem das imagens) e fichas sem referência.
+  referencias: ReferenciaCena[]
+  sem_referencia: string[]
 }
 
 export const LIMITE_POSITIVO = 1200
@@ -76,13 +84,13 @@ function nome_presente(nome_normalizado: string, texto_normalizado: string): boo
   return re.test(texto_normalizado)
 }
 
-// kits-e-motores · 5.1 · O Z-Image gera na resolução do projeto; o latente pede múltiplos de 16,
+// kits-e-motores · 5.1 · O FLUX.2 klein gera na resolução do projeto; o latente pede múltiplos de 16,
 // então o 1080p sai com 1088 de altura (o vídeo recorta para 1080).
 export function dimensoes_imagem(resolucao: '720p' | '1080p'): { largura: number; altura: number } {
   return resolucao === '1080p' ? { largura: 1920, altura: 1088 } : { largura: 1280, altura: 720 }
 }
 
-function montar_positivo(descricao: string, fichas: string[], estilo_visual: string | null = null): string {
+function montar_positivo(descricao: string, fichas: string[], estilo_visual: string | null = null, limite = LIMITE_POSITIVO): string {
   // kits-e-motores · 2.2 · o estilo do visual fecha o positivo (fica no sufixo, que o corte nunca remove).
   const sufixo = [SUFIXO_POSITIVO, (estilo_visual ?? '').trim()].filter(Boolean).join(', ')
   const base = descricao.trim().replace(/[.\s]+$/, '')
@@ -93,20 +101,20 @@ function montar_positivo(descricao: string, fichas: string[], estilo_visual: str
   let atual = [...fichas]
   let texto = monta(atual)
   // Corta as fichas pelo fim: remove inteiras, depois encurta a última.
-  while (texto.length > LIMITE_POSITIVO && atual.length > 1) {
+  while (texto.length > limite && atual.length > 1) {
     atual = atual.slice(0, -1)
     texto = monta(atual)
   }
-  if (texto.length > LIMITE_POSITIVO && atual.length === 1) {
-    const excesso = texto.length - LIMITE_POSITIVO
+  if (texto.length > limite && atual.length === 1) {
+    const excesso = texto.length - limite
     const ficha = atual[0]
     atual = [ficha.slice(0, Math.max(0, ficha.length - excesso - 1)).trimEnd()].filter(Boolean)
     texto = monta(atual)
   }
-  if (texto.length > LIMITE_POSITIVO) {
+  if (texto.length > limite) {
     // Último recurso: descrição enorme, sem fichas.
-    const sobra = LIMITE_POSITIVO - sufixo.length - 2
-    texto = `${base.slice(0, Math.max(0, sobra))}. ${sufixo}`.slice(0, LIMITE_POSITIVO)
+    const sobra = limite - sufixo.length - 2
+    texto = `${base.slice(0, Math.max(0, sobra))}. ${sufixo}`.slice(0, limite)
   }
   return texto
 }
@@ -159,13 +167,23 @@ export function montar_prompt_cena(entrada: EntradaPromptCena): SaidaPromptCena 
     .map((p) => `${p.nome}: ${(p.descricao_visual_en ?? '').trim().replace(/[.;,\s]+$/, '')}`)
   const { largura, altura } = dimensoes_imagem(resolucao)
   const cabeca = [enquadramento, base_visual].filter(Boolean).join(', ')
+  // referencias-visuais · 4.1 (D7) · a legenda abre o positivo; o corte só age no resto, que cabe no que sobra do limite.
+  const { referencias, sem_referencia } = escolher_referencias({
+    presentes,
+    cenario: ficha_cenario[0] ?? null,
+    falante_id: principal?.id && falante && normalizar(principal.nome).trim() === falante ? principal.id : null,
+  })
+  const legenda = legenda_referencias(referencias)
+  const corpo = montar_positivo(cabeca, fichas, entrada.estilo_visual ?? null, LIMITE_POSITIVO - (legenda ? legenda.length + 1 : 0))
   return {
-    positivo: montar_positivo(cabeca, fichas, entrada.estilo_visual ?? null),
+    positivo: legenda ? `${legenda} ${corpo}` : corpo,
     negativo: NEGATIVO_PADRAO,
     seed,
     largura,
     altura,
     presentes: presentes.map((p) => p.nome),
+    referencias,
+    sem_referencia,
   }
 }
 
@@ -182,6 +200,15 @@ export function ler_presentes(bruto: string | null | undefined): string[] | null
 // kits-e-motores · 2.2 · texto de estilo do visual; 'personalizado', nulo ou desconhecido: sem estilo.
 export function estilo_do_visual(visual: string | null | undefined): string | null {
   return VISUAIS.find((v) => v.id === visual)?.estilo_prompt ?? null
+}
+
+// referencias-visuais · 4.1 · Junta às fichas as colunas da referência aprovada (migração 008), lidas direto do banco.
+function com_referencias<P extends PersonagemPrompt & { id: string }>(banco: DatabaseSync, projeto_id: string, fichas: P[]): P[] {
+  const linhas = banco
+    .prepare('SELECT id, referencia_assinatura AS a, referencia_aprovada_em AS t FROM personagens WHERE projeto_id = ?')
+    .all(projeto_id) as { id: string; a: string | null; t: number | null }[]
+  const por_id = new Map(linhas.map((l) => [l.id, l]))
+  return fichas.map((f) => ({ ...f, referencia_assinatura: por_id.get(f.id)?.a ?? null, referencia_aprovada_em: por_id.get(f.id)?.t ?? null }))
 }
 
 // movimento-real-comfyui · D12 · Lê a cena e os personagens do banco e monta o prompt (usado pela rota de
@@ -206,7 +233,7 @@ export function prompt_da_cena(banco: DatabaseSync, projeto: Projeto, ordem: num
       cenario: linha?.cenario ?? null,
       variacao: linha?.variacao ?? 0,
     },
-    personagens: listar_personagens(banco, projeto.id),
+    personagens: com_referencias(banco, projeto.id, listar_personagens(banco, projeto.id)),
     estilo_visual: estilo_do_visual(projeto.visual),
     resolucao: projeto.resolucao,
   })

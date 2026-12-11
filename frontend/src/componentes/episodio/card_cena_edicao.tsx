@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { AvancadoCena } from './avancado_cena'
 import { AvisoPronuncia } from './aviso_pronuncia'
 import { MidiaCena } from './midia_cena'
+import { ReferenciasCena } from './referencias_cena'
 import { AcoesCena } from './cena/acoes_cena'
 import {
   CLASSE_SELO, opcoes_de_duracao, opcoes_de_falante, rotulo_do_selo, selo_da_cena,
@@ -81,6 +82,7 @@ export function CardCenaEdicao(p: CardCenaEdicaoProps) {
             Sem imagem
           </div>
         )}
+        <ReferenciasCena estado={p.estado_render_cena} />
         <div>
           <Badge className={cn('mt-1', CLASSE_SELO[selo])} data-testid="estado-cena">{rotulo_do_selo(selo, p.erro, p.progresso)}</Badge>
           <AvisoPronuncia cena={cena} />

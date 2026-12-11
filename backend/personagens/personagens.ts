@@ -9,6 +9,8 @@ import type { PersonagemCriacao, PersonagemEdicao } from './esquema_personagem'
 import { ErroOperacional } from '../nucleo/erros'
 import { hash_par, par_desatualizado } from '../traducao/pares_traducao'
 import type { FaixaEtaria } from '../voz/voz'
+import type { ReferenciaFicha } from '../../compartilhado/contratos/personagem'
+import { ler_referencia } from './referencia_ficha'
 
 export type TipoFicha = 'personagem' | 'objeto' | 'cenario'
 
@@ -36,6 +38,8 @@ export interface Personagem {
   // Migration 026 · lado inglês do par `descricao_visual`/`descricao_visual_en`.
   descricao_visual_en: string | null
   traducao_desatualizada: boolean
+  // referencias-visuais · 3.2 · Referência aprovada e candidatas da ficha (só leitura; vem do banco).
+  referencia: ReferenciaFicha
 }
 
 // DT-2: seed = hex(sha256(projeto_id + ":" + nome)); função pura e determinística.
@@ -43,7 +47,9 @@ export function computar_seed(projeto_id: string, nome: string): string {
   return createHash('sha256').update(`${projeto_id}:${nome}`).digest('hex')
 }
 
-function mapear(linha: Record<string, unknown>): Personagem {
+// `visual` é o visual da série; ausente, é lido do projeto da ficha.
+function mapear(banco: DatabaseSync, linha: Record<string, unknown>, visual?: string | null): Personagem {
+  const visual_serie = visual !== undefined ? visual : visual_do_projeto(banco, linha.projeto_id as string)
   return {
     id: linha.id as string,
     projeto_id: linha.projeto_id as string,
@@ -62,7 +68,13 @@ function mapear(linha: Record<string, unknown>): Personagem {
       (linha.descricao_visual_en as string | null) ?? null,
       (linha.sinc_visual as string | null) ?? null,
     ),
+    referencia: ler_referencia(banco, linha, visual_serie),
   }
+}
+
+function visual_do_projeto(banco: DatabaseSync, projeto_id: string): string | null {
+  const l = banco.prepare('SELECT visual FROM projetos WHERE id = ?').get(projeto_id) as { visual: string | null } | undefined
+  return l?.visual ?? null
 }
 
 // Marca o par visual do personagem como em dia (grava o hash dos dois lados atuais).
@@ -107,14 +119,15 @@ export function obter_personagem(
   const linha = banco
     .prepare('SELECT * FROM personagens WHERE projeto_id = ? AND id = ?')
     .get(projeto_id, id) as Record<string, unknown> | undefined
-  return linha ? mapear(linha) : null
+  return linha ? mapear(banco, linha) : null
 }
 
 export function listar_personagens(banco: DatabaseSync, projeto_id: string): Personagem[] {
   const linhas = banco
     .prepare('SELECT * FROM personagens WHERE projeto_id = ? ORDER BY criado_em')
     .all(projeto_id) as Array<Record<string, unknown>>
-  return linhas.map(mapear)
+  const visual = visual_do_projeto(banco, projeto_id)
+  return linhas.map((l) => mapear(banco, l, visual))
 }
 
 // voz-exclusiva-personagem · 2.1 · D3 · No mesmo projeto a voz é exclusiva: nenhum personagem usa a
@@ -208,7 +221,7 @@ export function editar_personagem(
     | Record<string, unknown>
     | undefined
   if (!linha) return null
-  const atual = mapear(linha)
+  const atual = mapear(banco, linha)
   const nome = dados.nome ?? atual.nome
   if (dados.nome !== undefined) {
     const outro = banco

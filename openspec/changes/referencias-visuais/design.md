@@ -82,4 +82,20 @@ Migração de banco aditiva. Na atualização, o kit `imagem` aparece `parcial`:
 10. **Impacto na tipos-de-cena.** Ela é ajustada com `/opsx:update` depois de arquivar esta, com estes pontos: a migração dela passa a ser a seguinte à desta; as tarefas [ref-visuais] 3.3, 3.4 e 6.1 devem manter `referencias` e a lista de assinaturas no job de imagem; cena `grafico` não tem imagem, logo não consulta referência; o delta dela de `instancias-comfyui` pode citar também `render_referencia`; e o delta dela de `visual-projeto` "Visuais do projeto" deve trocar "Z-Image Turbo" por "FLUX.2 klein 4B".
 
 ## Open Questions
-Nenhuma em aberto. As medidas da calibração (tarefa 6.2) entram aqui embaixo quando existirem.
+Nenhuma em aberto. As medidas da calibração (tarefa 6.2) estão abaixo.
+
+### Calibração com o ComfyUI real (tarefa 6.2)
+Mesma cena (prompt e seed iguais), 4 passos, referências de 1 MP, `MAX_REFERENCIAS = 4`; tempo de parede da geração (envio até o `/history` concluído) e pico de VRAM da placa inteira (`nvidia-smi`, 200 ms), com aquecimento descartado por placa (0 e 4 referências em 720p). Placa 0 = RTX 5070 Ti (porta 8188, 1,3 GB já usados por outros processos); placa 1 = RTX 5060 Ti (porta 8189).
+
+| Placa | Resolução | Referências | Tempo | Pico de VRAM (de ~16 GB) |
+|---|---|---|---|---|
+| 0 | 720p (1280x720) | 0 | 2,6 s | 13,4 GB |
+| 0 | 720p (1280x720) | 4 | 17,4 s | 15,3 GB |
+| 0 | 1080p (1920x1088) | 0 | 4,1 s | 14,0 GB |
+| 0 | 1080p (1920x1088) | 4 | 19,5 s | 15,3 GB |
+| 1 | 720p (1280x720) | 0 | 5,6 s | 12,3 GB |
+| 1 | 720p (1280x720) | 4 | 22,0 s | 15,4 GB |
+| 1 | 1080p (1920x1088) | 0 | 9,2 s | 13,0 GB |
+| 1 | 1080p (1920x1088) | 4 | 29,2 s | 14,9 GB |
+
+Conclusão: as 8 combinações concluíram sem erro de memória (pico máximo de 15,4 GB, folga estreita com 4 referências, quando o ComfyUI descarrega pesos para caber); com 4 referências o tempo sobe para 17 a 29 s, aceitável com o `ESPERADO_IMAGEM_MS` de 30 s. A cena de 4 referências manteve as aparências (conferida a 720p na placa 0); legenda, megapixel das referências e `MAX_REFERENCIAS` ficam como estão. Imagens em `scratchpad/calib/imagens/`.

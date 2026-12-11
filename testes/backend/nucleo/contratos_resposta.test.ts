@@ -156,3 +156,51 @@ describe('contratos de resposta: estado de render, estado de voz e jobs', () => 
     expect(resultado.success).toBe(false)
   })
 })
+
+describe('contratos de resposta: referência visual (referencias-visuais 2.2)', () => {
+  const ficha = {
+    id: 'f1', projeto_id: 'p1', nome: 'Ana', descricao_visual: 'ruiva', seed: 's', voz: null, genero: null,
+    tipo: 'personagem', faixa_etaria: null, origem: 'usuario', criado_em: 1,
+  }
+  const sem_referencia = { aprovada: false, url: null, indice: null, desatualizada: false, candidatas: [], gerando: false }
+
+  it('ficha sem referência valida com aprovada false, URL nula e lista vazia', () => {
+    const p = esquema_personagem.parse({ ...ficha, referencia: sem_referencia })
+    expect(p.referencia?.aprovada).toBe(false)
+    expect(p.referencia?.candidatas).toEqual([])
+  })
+
+  it('ficha com referência aprovada e candidatas valida', () => {
+    const referencia = {
+      aprovada: true, url: '/api/midia/x/fichas/f1/referencia.png?v=9', indice: 3, desatualizada: true,
+      candidatas: [{ indice: 1, url: '/api/midia/x/fichas/f1/candidata_1.png?v=2' }], gerando: true,
+    }
+    expect(esquema_personagem.parse({ ...ficha, referencia }).referencia).toEqual(referencia)
+  })
+
+  it('referência com campo a mais, índice fora de 1 a 4 ou sem campo é rejeitada', () => {
+    expect(esquema_personagem.safeParse({ ...ficha, referencia: { ...sem_referencia, x: 1 } }).success).toBe(false)
+    expect(esquema_personagem.safeParse({ ...ficha, referencia: { ...sem_referencia, indice: 5 } }).success).toBe(false)
+    const { gerando: _g, ...incompleta } = sem_referencia
+    expect(esquema_personagem.safeParse({ ...ficha, referencia: incompleta }).success).toBe(false)
+  })
+
+  const cena = {
+    ordem: 1, imagem: true, imagem_atualizada_em: 5, video: false, video_url: null, imagem_desatualizada: false, video_desatualizado: false,
+  }
+  const final = { presente: false, caminho: null, tamanho_bytes: null }
+
+  it('estado de render com referencias e sem_referencia por cena valida', () => {
+    const referencias = [{ ficha_id: 'f1', nome: 'Ana', tipo: 'personagem', assinatura: 'abc', aprovada_em: 7, url: '/api/midia/p/fichas/f1/referencia.png?v=7' }]
+    const estado = esquema_estado_render.parse({ alias: 'a', cenas: [{ ...cena, referencias, sem_referencia: ['Cabana'] }], final })
+    expect(estado.cenas[0].referencias).toEqual(referencias)
+    expect(estado.cenas[0].sem_referencia).toEqual(['Cabana'])
+  })
+
+  it('referência de cena com campo a mais ou tipo inválido é rejeitada', () => {
+    const ok = { ficha_id: 'f1', nome: 'Ana', tipo: 'personagem', assinatura: 'abc', aprovada_em: 7, url: '/api/midia/p/fichas/f1/referencia.png?v=7' }
+    for (const ruim of [{ ...ok, x: 1 }, { ...ok, tipo: 'planeta' }]) {
+      expect(esquema_estado_render.safeParse({ alias: 'a', cenas: [{ ...cena, referencias: [ruim], sem_referencia: [] }], final }).success).toBe(false)
+    }
+  })
+})

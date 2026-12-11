@@ -28,7 +28,7 @@ const fonte_sem_gpu: FonteRecursos = {
   informar_ram: () => ({ total_gb: 16, livre_gb: 8 }),
   informar_driver: () => null,
 }
-// kits-e-motores · 4.5 · catalogo[0] = Z-Image do kit `imagem` falso.
+// kits-e-motores · 4.5 · catalogo[0] = FLUX.2 klein do kit `imagem` falso.
 const catalogo: ModeloCatalogo[] = CATALOGO_IMAGEM_FAKE
 const nada = async (): Promise<void> => undefined
 
@@ -122,7 +122,7 @@ describe('episodio-editavel 2.4 — POST /api/projetos/:id/episodios/:n/midia', 
     const imagem = jobs.find((j) => j.nome === 'render_imagem')!
     const parametros = JSON.parse(imagem.parametros as string)
     expect(parametros).toMatchObject({ ordem: 3 })
-    // kits-e-motores · 4.8 · o grafo lê o Z-Image do catálogo: o job não leva checkpoint nem LoRA.
+    // kits-e-motores · 4.8 · o grafo lê o FLUX.2 klein do catálogo: o job não leva checkpoint nem LoRA.
     expect(parametros).not.toHaveProperty('checkpoint')
     expect(parametros).not.toHaveProperty('lora')
     expect(imagem.prioridade).toBe('batch')

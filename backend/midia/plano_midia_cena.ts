@@ -5,7 +5,7 @@ import type { Cena } from '../roteiro/enredo'
 import type { Projeto } from '../projetos/projetos'
 import type { ExecutorJobs } from '../fila/executor_jobs'
 import { enfileirar_imagem_cena, enfileirar_voz_cena, type JobEnfileirado } from './enfileirar_midia'
-import { enfileirar_video_cena } from './enfileirar_video'
+import { enfileirar_video_apos_voz } from './enfileirar_video'
 import { garantir_kit_imagem, type DepsModelos } from '../modelos/catalogo_modelos'
 import { audio_exigido } from '../montagem/montagem'
 import { estado_render_cenas, estado_voz_cenas } from '../projetos/servico_estado_projeto'
@@ -44,7 +44,7 @@ function planejar_midia(o: OpcoesPlanoMidia): { ordem: number; fazer_voz: boolea
   })
 }
 
-// Decide e enfileira (voz → imagem, com vídeo ao fim → vídeo já, se a imagem está em dia).
+// Decide e enfileira (voz → imagem, com vídeo ao fim → vídeo, se a imagem está em dia; o vídeo espera a voz da cena).
 // Pode lançar o 409 (sem inglês) e o 422 (sem o kit `imagem`) antes de enfileirar qualquer job.
 export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
   const { banco, executor, projeto, workspace } = o
@@ -66,7 +66,11 @@ export function enfileirar_plano_midia(o: OpcoesPlanoMidia): JobEnfileirado[] {
     if (p.fazer_imagem) {
       jobs.push(enfileirar_imagem_cena(banco, executor, projeto, p.ordem, 'batch', workspace, tipos.has('video')))
     }
-    if (p.fazer_video) jobs.push(enfileirar_video_cena(banco, executor, projeto, p.ordem, 'batch', workspace))
+    // Vídeo com a voz da cena na fila: sai depois dela (fica fora da resposta); sem voz pendente, sai já.
+    if (p.fazer_video) {
+      const video = enfileirar_video_apos_voz(banco, executor, projeto, p.ordem, 'batch', workspace)
+      if (video) jobs.push(video)
+    }
   }
   return jobs
 }

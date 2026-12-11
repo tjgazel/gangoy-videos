@@ -279,6 +279,47 @@ describe('CardCenaEdicao', () => {
     expect(screen.getByTestId('cena-sem-imagem')).toHaveTextContent('Sem imagem')
   })
 
+  // referencias-visuais · 5.3 · Referências que a cena consulta e fichas presentes sem referência.
+  const ref = (nome: string, tipo: 'personagem' | 'cenario', n: number) => ({
+    ficha_id: `f${n}`, nome, tipo, assinatura: `a${n}`, aprovada_em: n, url: `/api/midia/p1/fichas/f${n}/referencia.png?v=${n}`,
+  })
+
+  it('referências: miniaturas com o nome de cada ficha e "Sem referência: Léo", com "Gerar cena" habilitado', () => {
+    montar({
+      estado_render_cena: { ordem: 2, imagem: false, video: false, referencias: [ref('Ana', 'personagem', 1), ref('Cabana', 'cenario', 2)], sem_referencia: ['Léo'] } as never,
+    })
+    const area = screen.getByTestId('referencias-cena')
+    expect(within(area).getByAltText('Ana')).toHaveAttribute('src', expect.stringContaining('/api/midia/p1/fichas/f1/referencia.png?v=1'))
+    expect(within(area).getByAltText('Cabana')).toHaveAttribute('src', expect.stringContaining('/api/midia/p1/fichas/f2/referencia.png?v=2'))
+    expect(within(area).getByText('Ana')).toBeInTheDocument()
+    expect(within(area).getByText('Cabana')).toBeInTheDocument()
+    expect(within(area).getByText('Sem referência: Léo')).toBeInTheDocument()
+    expect(botao('btn-gerar-cena').disabled).toBe(false)
+  })
+
+  it('referências: a miniatura leva o token de sessão (o <img> não manda header)', () => {
+    const w = window as unknown as { gangoy?: { token?: string } }
+    w.gangoy = { token: 'tok' }
+    try {
+      montar({ estado_render_cena: { ordem: 2, imagem: false, video: false, referencias: [ref('Ana', 'personagem', 1)], sem_referencia: [] } as never })
+      const src = within(screen.getByTestId('referencias-cena')).getByAltText('Ana').getAttribute('src') ?? ''
+      expect(src).toContain('/api/midia/p1/fichas/f1/referencia.png?v=1&t=tok')
+    } finally {
+      delete w.gangoy
+    }
+  })
+
+  it('referências: só fichas sem referência mostra o aviso sem miniaturas', () => {
+    montar({ estado_render_cena: { ordem: 2, imagem: false, video: false, referencias: [], sem_referencia: ['Léo', 'Ana'] } as never })
+    expect(screen.getByText('Sem referência: Léo, Ana')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Léo' })).toBeNull()
+  })
+
+  it('referências: sem fichas presentes a área não aparece', () => {
+    montar({ estado_render_cena: { ordem: 2, imagem: false, video: false, referencias: [], sem_referencia: [] } as never })
+    sem('referencias-cena')
+  })
+
   it('selo único: voz pronta + imagem desatualizada mostra só "Desatualizada"', () => {
     montar({ estado: { ...estado_ok, imagem: 'desatualizada' } })
     const selos = screen.getAllByTestId('estado-cena')

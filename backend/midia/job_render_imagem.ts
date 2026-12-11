@@ -5,16 +5,18 @@
 // Padrão da fila (F0 C-9, mesmo de gerar_enredo): Pendente → Executando →
 // Concluído — cada transição emite SSE `job_atualizado`; na falha, "erro"
 // com mensagem + sugestao em pt-BR. O ComfyUI é detectado, nunca iniciado.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { extrair_arquivo, enviar_prompt, aguardar } from '../comfyui/servico_comfyui'
+import { enviar_imagem } from '../comfyui/servico_comfyui'
 import { url_comfyui_do_job, type ManipuladorJob } from '../fila/ciclo_job'
 import type { Relogio } from '../nucleo/relogio'
 import { ErroOperacional } from '../nucleo/erros'
 import { montar_workflow_imagem } from '../comfyui/workflow_comfyui'
-import { pasta_cena } from '../nucleo/caminhos'
+import { pasta_cena, pasta_projeto } from '../nucleo/caminhos'
+import type { ReferenciaCena } from './referencias_cena'
 import { assinatura_imagem } from './assinatura_cena'
+import { gerar_png_comfyui } from './gerar_png_comfyui'
 
 export interface DadosRenderImagem {
   alias: string
@@ -25,15 +27,13 @@ export interface DadosRenderImagem {
   largura?: number                      // padrão 1280 (720p)
   altura?: number                       // padrão 720
   workspace: string                     // raiz do workspace (configurável pelo usuário)
+  // referencias-visuais · 4.3 · referências da cena, na ordem da legenda do prompt (ausente = só texto).
+  referencias?: ReferenciaCena[]
 }
 
-// executor-jobs · D-9 · Progresso estimado do ComfyUI: só o /history confirma o fim, então o
-// tempo decorrido vira `min(90, 10 + 80 × decorrido / esperado)`, com 30 s esperados por imagem.
-export const ESPERADO_IMAGEM_MS = 30_000
-
-export function progresso_estimado(decorrido_ms: number, esperado_ms: number): number {
-  return Math.min(90, 10 + (80 * decorrido_ms) / esperado_ms)
-}
+// executor-jobs · D-9 · O progresso estimado e o miolo enviar/esperar/baixar ficam em `gerar_png_comfyui.ts` (usado também
+// pelo job de candidata de referência).
+export { ESPERADO_IMAGEM_MS, progresso_estimado } from './gerar_png_comfyui'
 
 export interface DepsRenderImagem {
   relogio: Relogio
@@ -59,6 +59,36 @@ function ler_dados(parametros: unknown): DadosRenderImagem {
   return dados as DadosRenderImagem
 }
 
+// referencias-visuais · 4.3 · Envia o `referencia.png` de cada ficha como `<alias>_ficha_<id>.png` e devolve os
+// nomes para os `LoadImage`, na mesma ordem. Arquivo ausente ou envio recusado falham citando a ficha.
+async function enviar_referencias(
+  referencias: readonly ReferenciaCena[],
+  dados: DadosRenderImagem,
+  url_comfyui: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const nomes: string[] = []
+  for (const ref of referencias) {
+    const caminho = path.join(pasta_projeto(dados.workspace, dados.alias), 'fichas', ref.ficha_id, 'referencia.png')
+    if (!existsSync(caminho)) {
+      throw new ErroOperacional(
+        `A imagem de referência de "${ref.nome}" não existe mais no disco.`,
+        `Gere e aprove a referência de "${ref.nome}" de novo na etapa Personagens, ou remova-a, e renderize a cena outra vez.`,
+      )
+    }
+    try {
+      nomes.push(await enviar_imagem(caminho, `${dados.alias}_ficha_${ref.ficha_id}.png`, url_comfyui, signal))
+    } catch (erro) {
+      if (signal.aborted) throw erro
+      throw new ErroOperacional(
+        `Não foi possível enviar a referência de "${ref.nome}" ao ComfyUI.`,
+        `Confira o painel Ferramentas (ComfyUI deve estar aberto em ${url_comfyui}) e tente de novo.`,
+      )
+    }
+  }
+  return nomes
+}
+
 // executor-jobs · D-5/D-9 · Manipulador `render_imagem` (parâmetros: `DadosRenderImagem`).
 // Etapas: "Na fila do ComfyUI" (5) → "Gerando imagem" (estimado, ≤ 90) → "Salvando arquivo" (95).
 export function criar_manipulador_render_imagem(deps: DepsRenderImagem): ManipuladorJob {
@@ -67,58 +97,21 @@ export function criar_manipulador_render_imagem(deps: DepsRenderImagem): Manipul
     const dados = ler_dados(parametros)
     // kits-e-motores · 3.6 (D8) · ComfyUI da placa gravada no job.
     const url_comfyui = url_comfyui_do_job(apoio)
+    reportar(5, 'Na fila do ComfyUI')
+    const referencias = dados.referencias ?? []
+    const enviadas = await enviar_referencias(referencias, dados, url_comfyui, signal)
     const workflow = montar_workflow_imagem({
       prompt: dados.prompt,
       negativo: dados.negativo ?? '',
       seed: dados.seed,
       largura: dados.largura ?? 1280,
       altura: dados.altura ?? 720,
+      referencias: enviadas,
     })
 
-    reportar(5, 'Na fila do ComfyUI')
-    const prompt_id = await enviar_prompt(workflow, url_comfyui)
-    if (!prompt_id) {
-      throw new ErroOperacional(
-        'O ComfyUI não respondeu ao pedido de renderização.',
-        `Confira o painel Ferramentas (ComfyUI deve estar aberto em ${url_comfyui}) e tente de novo.`,
-      )
-    }
-
-    const resultado = await aguardar(prompt_id, url_comfyui, {
-      signal,
-      relogio: deps.relogio,
-      ao_poll: (decorrido) => reportar(progresso_estimado(decorrido, ESPERADO_IMAGEM_MS), 'Gerando imagem'),
-    })
-    if (!resultado.concluido) {
-      throw new ErroOperacional(
-        `A renderização da imagem não foi concluída (status: ${resultado.status_str}).`,
-        'Confira os logs do ComfyUI e a memória da GPU, e tente novamente.',
-      )
-    }
-
-    const arquivo = extrair_arquivo(resultado.saidas)
-    if (!arquivo) {
-      throw new ErroOperacional(
-        'O ComfyUI concluiu, mas não devolveu o arquivo da imagem.',
-        'Verifique o workflow de geração de imagens no ComfyUI e tente novamente.',
-      )
-    }
-
-    reportar(95, 'Salvando arquivo')
-    const res = await fetch(
-      `${url_comfyui}/view?filename=${encodeURIComponent(arquivo.filename)}` +
-        `&subfolder=${encodeURIComponent(arquivo.subfolder)}&type=output`,
-      { signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]) },
-    )
-    if (!res.ok) {
-      throw new ErroOperacional(
-        'Não foi possível baixar a imagem do ComfyUI.',
-        'Verifique o espaço em disco na instalação do ComfyUI e tente novamente.',
-      )
-    }
-    const bytes = Buffer.from(await res.arrayBuffer())
+    const bytes = await gerar_png_comfyui(apoio, workflow, deps.relogio)
     // Cancelado durante o download: não grava a imagem.
-    if (signal.aborted) return
+    if (!bytes) return
 
     const pasta = pasta_cena(dados.workspace, dados.alias, dados.ordem)
     mkdirSync(pasta, { recursive: true })
@@ -129,6 +122,7 @@ export function criar_manipulador_render_imagem(deps: DepsRenderImagem): Manipul
         positivo: dados.prompt,
         negativo: dados.negativo ?? '',
         seed: dados.seed,
+        referencias: (dados.referencias ?? []).map((r) => ({ assinatura: r.assinatura, aprovada_em: r.aprovada_em })),
       })
       deps.banco
         .prepare('UPDATE cenas SET assinatura_imagem = ? WHERE projeto_id = ? AND ordem = ?')

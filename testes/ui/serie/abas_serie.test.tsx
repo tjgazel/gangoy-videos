@@ -180,7 +180,7 @@ describe('aba_configuracoes', () => {
     sem_vazamento(container)
   })
 
-  it('o cliente da API não tem mais listar_loras nem listar_modelos (imagem só no Z-Image)', async () => {
+  it('o cliente da API não tem mais listar_loras nem listar_modelos (imagem só no FLUX.2 klein)', async () => {
     const real = await vi.importActual<Record<string, unknown>>('@/api')
     expect(real).not.toHaveProperty('listar_loras')
     expect(real).not.toHaveProperty('listar_modelos')
@@ -193,7 +193,7 @@ describe('aba_configuracoes', () => {
     await user.click(screen.getByTestId('btn-salvar-config'))
     await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledTimes(1))
     expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ visual: 'livro_ilustrado' }))
-    // kits-e-motores · a imagem sai sempre do Z-Image: o PUT não manda `estilo` nem `checkpoint`.
+    // kits-e-motores · a imagem sai sempre do FLUX.2 klein: o PUT não manda `estilo` nem `checkpoint`.
     const corpo = api.atualizar_projeto.mock.calls[0][1]
     expect(corpo).not.toHaveProperty('estilo')
     expect(corpo).not.toHaveProperty('checkpoint')

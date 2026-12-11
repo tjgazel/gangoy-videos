@@ -42,6 +42,7 @@ import { registrar_rotas_provedores } from '../provedores/rotas_provedores'
 import { criar_repo_provedores } from '../provedores/provedores'
 import { criar_cifra_dpapi, type CifraSegredos } from '../provedores/segredos'
 import { registrar_rotas_personagens } from '../personagens/rotas_personagens'
+import { registrar_rotas_referencias_visuais } from '../personagens/rotas_referencias_visuais'
 import { registrar_rotas_kits, type DepsKits } from '../modelos/rotas_kits'
 import { modelo_do_sistema } from '../ollama/modelo_sistema'
 import { registrar_rotas_ollama } from '../ollama/rotas_ollama'
@@ -746,6 +747,8 @@ export function criar_servidor(
   registrar_rotas_voz(app, { banco, executor, resolver_workspace, sintetizar_previa: deps_voz?.sintetizar, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
   registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, modelo: () => modelo_do_sistema(banco), checar: checar_voz, idioma_da_serie: idioma_da_serie_voz, chat: chat_voz })
   registrar_rotas_personagens(app, { banco, executor, resolver_workspace, pronto: voxcpm_pronto })
+  // referencias-visuais · 3.4 · Candidatas, aprovação e remoção da referência visual da ficha.
+  registrar_rotas_referencias_visuais(app, { banco, executor, resolver_workspace, deps_modelos: deps.deps_modelos })
   // vozes-das-referencias · 4.4 · Voz do narrador pelo perfil das referências da série.
   registrar_rotas_voz_narrador(app, { banco, executor, resolver_workspace, vozes: () => vozes_locais(), pronto: voxcpm_pronto })
   registrar_rotas_canais(app, { banco, resolver_workspace })

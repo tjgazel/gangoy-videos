@@ -15,12 +15,12 @@ let caminho: string
 let banco: DatabaseSync
 
 const TABELAS = [
-  'buscas', 'canais', 'canal_referencias', 'candidatos', 'cenas', 'config', 'documento_paginas', 'episodios',
+  'buscas', 'canais', 'canal_referencias', 'candidatas_referencia', 'candidatos', 'cenas', 'config', 'documento_paginas', 'episodios',
   'fatos_documento', 'formatos', 'jobs', 'linhas_do_tempo', 'migrations', 'pacotes', 'personagens', 'projetos', 'provedores',
   'referencias', 'referencias_videos', 'sugestoes_cena', 'temas', 'vozes_locais',
 ]
 
-const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql', '004_pacotes.sql', '005_vozes_idioma_licenca.sql', '006_vozes_da_serie.sql', '007_vozes_sem_dono.sql']
+const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql', '004_pacotes.sql', '005_vozes_idioma_licenca.sql', '006_vozes_da_serie.sql', '007_vozes_sem_dono.sql', '008_referencias_visuais.sql']
 
 function abrir(): DatabaseSync {
   return abrir_banco(caminho, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
@@ -62,7 +62,7 @@ afterEach(() => {
 })
 
 describe('esquema único', () => {
-  it('banco novo: 001 a 007, 22 tabelas e sem sqlite_sequence', () => {
+  it('banco novo: 001 a 008, 23 tabelas e sem sqlite_sequence', () => {
     expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(MIGRACOES)
     const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
     expect(migracoes).toEqual(MIGRACOES)
@@ -75,11 +75,11 @@ describe('esquema único', () => {
     banco.close()
     banco = abrir()
     const n = banco.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }
-    expect(Number(n.n)).toBe(7)
+    expect(Number(n.n)).toBe(8)
   })
 
   // modelo-padrao · 3.1 (D9a): banco em uso (só o 001) preserva os dados e roda só a 002.
-  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002 a 007 rodam e os dados ficam', () => {
+  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002 a 008 rodam e os dados ficam', () => {
     banco.close()
     const dir_so_001 = path.join(dir, 'migracoes-001')
     mkdirSync(dir_so_001)
@@ -130,7 +130,7 @@ describe('esquema único', () => {
     expect(indices).toEqual(expect.arrayContaining(['idx_projetos_alias', 'idx_projetos_canal', 'idx_projetos_criado_em']))
   })
 
-  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 a 007 rodam e tudo fica', () => {
+  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 a 008 rodam e tudo fica', () => {
     banco.close()
     const dir_antigo = path.join(dir, 'migracoes-001-002')
     mkdirSync(dir_antigo)
@@ -392,5 +392,56 @@ describe('esquema único', () => {
     inserir_candidato('k1', 't1', 'UC1', { estado: 'referencia', referencia_id: 'r1' })
     banco.prepare('DELETE FROM referencias WHERE id = ?').run('r1')
     expect(banco.prepare("SELECT referencia_id, estado FROM candidatos WHERE id = 'k1'").get()).toEqual({ referencia_id: null, estado: 'referencia' })
+  })
+})
+
+describe('referencias-visuais · 2.1 · migração 008', () => {
+  function inserir_ficha(id: string, projeto = 'p1'): void {
+    banco.prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, criado_em) VALUES (?, ?, ?, 'd', 'abc', 1)").run(id, projeto, `Ficha ${id}`)
+  }
+  function inserir_candidata(ficha: string, indice: number): void {
+    banco.prepare("INSERT INTO candidatas_referencia (personagem_id, indice, assinatura, seed, criada_em) VALUES (?, ?, 'a', '1', 1)").run(ficha, indice)
+  }
+
+  it('banco em uso (até a 007) migra sem mudar as fichas: rodada 0 e as outras três colunas nulas', () => {
+    banco.close()
+    const dir_antigo = path.join(dir, 'ate-007')
+    mkdirSync(dir_antigo)
+    for (const n of readdirSync(DIR_MIGRATIONS).filter((n) => n < '008')) copyFileSync(path.join(DIR_MIGRATIONS, n), path.join(dir_antigo, n))
+    const caminho_antigo = path.join(dir, 'uso.sqlite')
+    const velho = abrir_banco(caminho_antigo, { dir_migrations: dir_antigo, log: () => {} })
+    velho.prepare("INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id, formato) VALUES ('p1', 'T', 1, 1, ?, ?)").run(canal_semente(velho), formato_json_padrao_teste())
+    velho.prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, criado_em, tipo) VALUES ('f1', 'p1', 'Ana', 'ruiva', 's1', 5, 'personagem'), ('f2', 'p1', 'Cabana', 'madeira', 's2', 6, 'cenario')").run()
+    const antes = velho.prepare('SELECT * FROM personagens ORDER BY id').all()
+    velho.close()
+
+    banco = abrir_banco(caminho_antigo, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
+    const depois = banco.prepare('SELECT * FROM personagens ORDER BY id').all() as Record<string, unknown>[]
+    expect(depois).toEqual(antes.map((l) => ({ ...l, referencia_rodada: 0, referencia_indice: null, referencia_assinatura: null, referencia_aprovada_em: null })))
+    expect(banco.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
+  it('índice aprovado fora de 1 a 4 e rodada negativa são recusados', () => {
+    inserir_projeto('p1', canal_semente(banco))
+    inserir_ficha('f1')
+    const atualizar = (coluna: string, valor: number) => banco.prepare(`UPDATE personagens SET ${coluna} = ? WHERE id = 'f1'`).run(valor)
+    expect(() => atualizar('referencia_indice', 5)).toThrow(/CHECK/i)
+    expect(() => atualizar('referencia_indice', 0)).toThrow(/CHECK/i)
+    expect(() => atualizar('referencia_rodada', -1)).toThrow(/CHECK/i)
+    expect(() => atualizar('referencia_indice', 4)).not.toThrow()
+    expect(() => atualizar('referencia_rodada', 2)).not.toThrow()
+  })
+
+  it('candidata: chave (ficha, índice), índice de 1 a 4 e cascata ao apagar a série', () => {
+    inserir_projeto('p1', canal_semente(banco))
+    inserir_ficha('f1')
+    expect(() => inserir_candidata('f1', 5)).toThrow(/CHECK/i)
+    expect(() => inserir_candidata('f1', 0)).toThrow(/CHECK/i)
+    inserir_candidata('f1', 1)
+    inserir_candidata('f1', 4)
+    expect(() => inserir_candidata('f1', 1)).toThrow(/UNIQUE|PRIMARY/i)
+    expect(() => inserir_candidata('inexistente', 2)).toThrow(/FOREIGN/i)
+    banco.prepare("DELETE FROM projetos WHERE id = 'p1'").run()
+    expect(banco.prepare('SELECT COUNT(*) AS n FROM candidatas_referencia').get()).toEqual({ n: 0 })
   })
 })

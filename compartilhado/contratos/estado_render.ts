@@ -1,6 +1,19 @@
 // Contrato de GET /api/projetos/:id/estado-render (D7).
 import * as z from 'zod'
 
+// referencias-visuais · 2.2 · referência aprovada consultada pela cena (nome atual da ficha, assinatura e data da aprovação).
+export const esquema_referencia_cena = z
+  .object({
+    ficha_id: z.string(),
+    nome: z.string(),
+    tipo: z.enum(['personagem', 'objeto', 'cenario']),
+    assinatura: z.string(),
+    aprovada_em: z.number(),
+    // miniatura da referência (mesma URL de mídia da ficha, com `?v=<aprovada_em>`).
+    url: z.string(),
+  })
+  .strict()
+
 export const esquema_estado_render = z
   .object({
     alias: z.string(),
@@ -17,6 +30,10 @@ export const esquema_estado_render = z
           // episodio-editavel 1.4 · assinatura gravada difere da atual (arquivo presente e assinatura não nula).
           imagem_desatualizada: z.boolean(),
           video_desatualizado: z.boolean(),
+          // referencias-visuais · 4.4 · referências usadas (até 4, na ordem de uso) e nomes das fichas presentes
+          // sem referência aprovada.
+          referencias: z.array(esquema_referencia_cena).max(4),
+          sem_referencia: z.array(z.string()),
         })
         .strict(),
     ),

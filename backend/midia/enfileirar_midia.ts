@@ -9,7 +9,7 @@ import { assegurar_vozes } from '../voz/pendencias_voz'
 
 export type JobEnfileirado = { id: string; referencia: string }
 
-// Job `render_imagem` com o prompt montado a partir da cena e dos personagens (o grafo lê o Z-Image do
+// Job `render_imagem` com o prompt montado a partir da cena e dos personagens (o grafo lê o FLUX.2 klein do
 // catálogo: o job não leva modelo nem LoRA). O vídeo da cena é enfileirado ao fim da imagem, com sucesso, pelo encadeamento de `manipuladores_jobs.ts`.
 export function enfileirar_imagem_cena(
   banco: DatabaseSync,
@@ -36,6 +36,8 @@ export function enfileirar_imagem_cena(
       largura: montado.largura,
       altura: montado.altura,
       workspace,
+      // referencias-visuais · 4.3 · só enviado com referência: o job envia as imagens e grava a mesma assinatura.
+      ...(montado.referencias.length > 0 ? { referencias: montado.referencias } : {}),
       // `false`: a imagem não enfileira o vídeo ao concluir (só enviado quando desligado).
       ...(encadear_video ? {} : { encadear_video: false }),
     },

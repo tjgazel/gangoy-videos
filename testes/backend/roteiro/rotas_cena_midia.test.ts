@@ -1,6 +1,6 @@
 // episodio-editavel · 1.5 · POST /api/projetos/:id/cenas/:ordem/midia: enfileira só a mídia da cena que falta
 // ou está desatualizada (ou tudo, com refazer). Servidor real, banco e workspace temporários, manipuladores fake (não drenam).
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -21,7 +21,7 @@ const fonte_sem_gpu: FonteRecursos = {
   informar_ram: () => ({ total_gb: 16, livre_gb: 8 }),
   informar_driver: () => null,
 }
-// kits-e-motores · 4.5 · catalogo[0] = Z-Image do kit `imagem` falso.
+// kits-e-motores · 4.5 · catalogo[0] = FLUX.2 klein do kit `imagem` falso.
 const catalogo: ModeloCatalogo[] = CATALOGO_IMAGEM_FAKE
 const nada = async (): Promise<void> => undefined
 
@@ -118,6 +118,18 @@ describe('episodio-editavel 1.5 — POST /api/projetos/:id/cenas/:ordem/midia', 
     const res = await pedir(p.id, 3)
     expect(res.status).toBe(202)
     expect(((await res.json()) as RespostaJobs).jobs.map((j) => j.referencia)).toEqual([`video:${p.id}:cena_3`])
+  })
+
+  it('voz desatualizada e vídeo ausente com imagem em dia: o vídeo espera a voz da cena terminar', async () => {
+    await subir()
+    const p = montar()
+    inst.banco.prepare("UPDATE cenas SET assinatura_voz = 'antiga' WHERE projeto_id = ? AND ordem = 3").run(p.id)
+    rmSync(path.join(pasta_cena(workspace, p.alias, 3), 'video.mp4'))
+    const res = await pedir(p.id, 3)
+    expect(res.status).toBe(202)
+    // Na resposta só a voz: o vídeo é enfileirado depois que ela termina (a duração do clipe vem do áudio).
+    expect(((await res.json()) as RespostaJobs).jobs.map((j) => j.referencia)).toEqual([`voz:${p.id}:cena_3`])
+    await vi.waitFor(() => expect(listar_jobs(inst.banco).map((j) => j.nome).sort()).toEqual(['render_video', 'sintetizar_voz']))
   })
 
   it('Refazer tudo: voz e imagem, com o vídeo encadeado à imagem', async () => {

@@ -70,6 +70,16 @@ describe('visuais', () => {
     expect(lista.find((v) => v.id === 'desenho_2d')?.kits_faltando).toEqual([])
   })
 
+  it('Kit imagem faltando (só o qwen_3_4b no disco): todo visual lista o kit com os bytes que faltam', async () => {
+    instalar('qwen_3_4b')
+    const lista = await listar_visuais({ raiz, catalogo })
+    const faltam = catalogo.filter((m) => ['flux2_klein_4b_fp8', 'flux2_vae'].includes(m.id)).reduce((s, m) => s + m.tamanho_bytes, 0)
+    for (const v of lista) {
+      const k = v.kits_faltando.find((x) => x.id === 'imagem')
+      expect(k?.tamanho_bytes).toBe(faltam)
+    }
+  })
+
   it('GET /api/visuais responde 200 com os quatro', async () => {
     const inst: InstanciaServidor = criar_servidor({
       caminho_banco: path.join(dir, 'g.sqlite'),

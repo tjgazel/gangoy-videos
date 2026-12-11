@@ -51,40 +51,40 @@ export interface OpcoesCatalogo {
 // kits-e-motores · D2 · Só os arquivos dos 4 kits. Tamanho e sha256 da API do Hugging Face
 // (tree e HEAD com x-linked-size/x-linked-etag) em 2026-12-10; batem com os arquivos locais.
 export const CATALOGO: readonly ModeloCatalogo[] = [
-  // Kit imagem · Comfy-Org/Z-Image-Turbo (apache-2.0).
+  // Kit imagem · FLUX.2 klein 4B fp8 (black-forest-labs) e VAE do Comfy-Org/Flux-2-Klein-4B (apache-2.0).
   {
-    id: 'z_image_turbo_bf16',
-    nome: 'Z-Image Turbo bf16',
+    id: 'flux2_klein_4b_fp8',
+    nome: 'FLUX.2 klein 4B fp8',
     tipo: 'diffusion_model',
-    arquivo: 'z_image_turbo_bf16.safetensors',
-    url: 'https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors',
-    tamanho_bytes: 12309866400,
-    sha256: '2407613050b809ffdff18a4ac99af83ea6b95443ecebdf80e064a79c825574a6',
-    descricao: 'Gera a imagem de cada cena a partir do texto, em 8 passos.',
+    arquivo: 'flux-2-klein-4b-fp8.safetensors',
+    url: 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors',
+    tamanho_bytes: 4070624520,
+    sha256: '97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6',
+    descricao: 'Gera a imagem de cada cena, das referências e da capa a partir do texto, em 4 passos.',
     licenca: 'apache-2.0',
     gatilho: null,
   },
   {
     id: 'qwen_3_4b',
-    nome: 'Qwen3 4B (codificador de texto do Z-Image)',
+    nome: 'Qwen3 4B (codificador de texto de imagem)',
     tipo: 'text_encoder',
     arquivo: 'qwen_3_4b.safetensors',
-    url: 'https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors',
     tamanho_bytes: 8044982048,
     sha256: '6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a',
-    descricao: 'Transforma o texto da cena no condicionamento lido pelo Z-Image.',
+    descricao: 'Transforma o texto da cena no condicionamento lido pelo FLUX.2 klein.',
     licenca: 'apache-2.0',
     gatilho: null,
   },
   {
-    id: 'z_image_ae',
-    nome: 'VAE do Z-Image (ae)',
+    id: 'flux2_vae',
+    nome: 'VAE do FLUX.2 (flux2-vae)',
     tipo: 'vae',
-    arquivo: 'ae.safetensors',
-    url: 'https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/main/split_files/vae/ae.safetensors',
-    tamanho_bytes: 335304388,
-    sha256: 'afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38',
-    descricao: 'Decodifica o latente do Z-Image na imagem final.',
+    arquivo: 'flux2-vae.safetensors',
+    url: 'https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors',
+    tamanho_bytes: 336211292,
+    sha256: '868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3',
+    descricao: 'Codifica e decodifica o latente do FLUX.2 klein na imagem final.',
     licenca: 'apache-2.0',
     gatilho: null,
   },
@@ -288,7 +288,7 @@ function arquivo_existe(caminho: string, tamanho?: number): boolean {
 const KIT_IMAGEM = 'imagem'
 
 // kits-e-motores · 4.8 · Confere, antes de enfileirar o render, os arquivos do kit `imagem` (com o
-// tamanho do catálogo). Não devolve pesos: o grafo lê o Z-Image do catálogo e não há LoRA (o estilo
+// tamanho do catálogo). Não devolve pesos: o grafo lê o klein do catálogo e não há LoRA (o estilo
 // vai por texto no prompt). Faltando arquivo: ErroOperacional (422) citando o kit e a tela Modelos.
 export function garantir_kit_imagem(opcoes: OpcoesCatalogo = {}): void {
   const catalogo = opcoes.catalogo ?? CATALOGO

@@ -1,4 +1,5 @@
 // episodio-editavel · 1.3 · Assinaturas de voz/imagem/vídeo (funções puras e leituras do banco).
+import { createHash } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -49,7 +50,22 @@ describe('assinaturas puras', () => {
     expect(assinatura_imagem({ ...base, seed: 2 })).not.toBe(a)
   })
 
-  // kits-e-motores · 4.8 · a imagem sai sempre do Z-Image: checkpoint e LoRA não entram na assinatura.
+  // referencias-visuais · 4.2 (D9) · motor e referências entram na assinatura da imagem.
+  it('imagem: a regra anterior (só prompt e seed) dá outra assinatura; referências e a ordem delas entram', () => {
+    const base = { positivo: 'p', negativo: 'n', seed: 1 }
+    const anterior = createHash('sha256').update(JSON.stringify(['p', 'n', '1'])).digest('hex')
+    expect(assinatura_imagem(base)).not.toBe(anterior)
+    const a = { assinatura: 'sa', aprovada_em: 1 }
+    const b = { assinatura: 'sb', aprovada_em: 2 }
+    expect(assinatura_imagem({ ...base, referencias: [] })).toBe(assinatura_imagem(base))
+    const com_a = assinatura_imagem({ ...base, referencias: [a] })
+    expect(com_a).not.toBe(assinatura_imagem(base))
+    expect(assinatura_imagem({ ...base, referencias: [a, b] })).not.toBe(assinatura_imagem({ ...base, referencias: [b, a] }))
+    expect(assinatura_imagem({ ...base, referencias: [{ ...a, aprovada_em: 9 }] })).not.toBe(com_a)
+    expect(assinatura_imagem({ ...base, referencias: [{ ...a, assinatura: 'outra' }] })).not.toBe(com_a)
+  })
+
+  // kits-e-motores · 4.8 · a imagem sai sempre do FLUX.2 klein: checkpoint e LoRA não entram na assinatura.
   it('imagem: não depende de checkpoint nem de LoRA', () => {
     const base = { positivo: 'p', negativo: 'n', seed: 1 }
     const com_pesos = { ...base, checkpoint: 'd.safetensors', lora: 'x.safetensors' } as typeof base

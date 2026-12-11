@@ -1,28 +1,5 @@
 {
-  "_origem": "Escrito a partir do código do ComfyUI 0.47.0 (ferramentas/comfyui/comfyui_version.py): nodes.py e comfy_extras/nodes_model_advanced.py (INPUT_TYPES obrigatórios e RETURN_TYPES), comfy_extras/nodes_sd3.py (io.Schema). Tipos literais: INT, FLOAT, STRING, COMBO. Vídeo (kits-e-motores 2.3): nodes.py (LoraLoaderModelOnly, KSamplerAdvanced, LoadImage), comfy_extras/nodes_model_advanced.py (ModelSamplingSD3), comfy_extras/nodes_wan.py (WanImageToVideo, com a entrada opcional start_image) e comfy_extras/nodes_video.py (SaveWEBM).",
-  "CheckpointLoaderSimple": {
-    "entradas": {
-      "ckpt_name": "COMBO"
-    },
-    "saidas": [
-      "MODEL",
-      "CLIP",
-      "VAE"
-    ]
-  },
-  "LoraLoader": {
-    "entradas": {
-      "model": "MODEL",
-      "clip": "CLIP",
-      "lora_name": "COMBO",
-      "strength_model": "FLOAT",
-      "strength_clip": "FLOAT"
-    },
-    "saidas": [
-      "MODEL",
-      "CLIP"
-    ]
-  },
+  "_origem": "Escrito a partir do código do ComfyUI 0.47.0 (ferramentas/comfyui/comfyui_version.py): nodes.py e comfy_extras/nodes_model_advanced.py (INPUT_TYPES obrigatórios e RETURN_TYPES), comfy_extras/nodes_sd3.py (io.Schema). Tipos literais: INT, FLOAT, STRING, COMBO. Vídeo (kits-e-motores 2.3): nodes.py (LoraLoaderModelOnly, KSamplerAdvanced, LoadImage), comfy_extras/nodes_model_advanced.py (ModelSamplingSD3), comfy_extras/nodes_wan.py (WanImageToVideo, com a entrada opcional start_image) e comfy_extras/nodes_video.py (SaveWEBM). FLUX.2 klein (referencias-visuais 1.1): /object_info do ComfyUI real (ImageScaleToTotalPixels, VAEEncode, ReferenceLatent com a entrada opcional latent, EmptyFlux2LatentImage, Flux2Scheduler, KSamplerSelect, RandomNoise, CFGGuider, SamplerCustomAdvanced).",
   "CLIPTextEncode": {
     "entradas": {
       "text": "STRING",
@@ -30,33 +7,6 @@
     },
     "saidas": [
       "CONDITIONING"
-    ]
-  },
-  "EmptyLatentImage": {
-    "entradas": {
-      "width": "INT",
-      "height": "INT",
-      "batch_size": "INT"
-    },
-    "saidas": [
-      "LATENT"
-    ]
-  },
-  "KSampler": {
-    "entradas": {
-      "model": "MODEL",
-      "seed": "INT",
-      "steps": "INT",
-      "cfg": "FLOAT",
-      "sampler_name": "COMBO",
-      "scheduler": "COMBO",
-      "positive": "CONDITIONING",
-      "negative": "CONDITIONING",
-      "latent_image": "LATENT",
-      "denoise": "FLOAT"
-    },
-    "saidas": [
-      "LATENT"
     ]
   },
   "VAEDecode": {
@@ -101,31 +51,12 @@
       "VAE"
     ]
   },
-  "ModelSamplingAuraFlow": {
-    "entradas": {
-      "model": "MODEL",
-      "shift": "FLOAT"
-    },
-    "saidas": [
-      "MODEL"
-    ]
-  },
   "ConditioningZeroOut": {
     "entradas": {
       "conditioning": "CONDITIONING"
     },
     "saidas": [
       "CONDITIONING"
-    ]
-  },
-  "EmptySD3LatentImage": {
-    "entradas": {
-      "width": "INT",
-      "height": "INT",
-      "batch_size": "INT"
-    },
-    "saidas": [
-      "LATENT"
     ]
   },
   "LoraLoaderModelOnly": {
@@ -203,6 +134,95 @@
     },
     "saidas": [
       "IMAGE"
+    ]
+  },
+  "ImageScaleToTotalPixels": {
+    "entradas": {
+      "image": "IMAGE",
+      "upscale_method": "COMBO",
+      "megapixels": "FLOAT",
+      "resolution_steps": "INT"
+    },
+    "saidas": [
+      "IMAGE"
+    ]
+  },
+  "VAEEncode": {
+    "entradas": {
+      "pixels": "IMAGE",
+      "vae": "VAE"
+    },
+    "saidas": [
+      "LATENT"
+    ]
+  },
+  "ReferenceLatent": {
+    "entradas": {
+      "conditioning": "CONDITIONING",
+      "latent": "LATENT"
+    },
+    "saidas": [
+      "CONDITIONING"
+    ]
+  },
+  "EmptyFlux2LatentImage": {
+    "entradas": {
+      "width": "INT",
+      "height": "INT",
+      "batch_size": "INT"
+    },
+    "saidas": [
+      "LATENT"
+    ]
+  },
+  "Flux2Scheduler": {
+    "entradas": {
+      "steps": "INT",
+      "width": "INT",
+      "height": "INT"
+    },
+    "saidas": [
+      "SIGMAS"
+    ]
+  },
+  "KSamplerSelect": {
+    "entradas": {
+      "sampler_name": "COMBO"
+    },
+    "saidas": [
+      "SAMPLER"
+    ]
+  },
+  "RandomNoise": {
+    "entradas": {
+      "noise_seed": "INT"
+    },
+    "saidas": [
+      "NOISE"
+    ]
+  },
+  "CFGGuider": {
+    "entradas": {
+      "model": "MODEL",
+      "positive": "CONDITIONING",
+      "negative": "CONDITIONING",
+      "cfg": "FLOAT"
+    },
+    "saidas": [
+      "GUIDER"
+    ]
+  },
+  "SamplerCustomAdvanced": {
+    "entradas": {
+      "noise": "NOISE",
+      "guider": "GUIDER",
+      "sampler": "SAMPLER",
+      "sigmas": "SIGMAS",
+      "latent_image": "LATENT"
+    },
+    "saidas": [
+      "LATENT",
+      "LATENT"
     ]
   }
 }

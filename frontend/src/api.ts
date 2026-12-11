@@ -305,6 +305,33 @@ export async function gerar_voz_automatica(id: string): Promise<RespostaVozAutom
   return request<RespostaVozAutomatica>(`/api/personagens/${encodeURIComponent(id)}/voz-automatica`, { method: 'POST' });
 }
 
+// referencias-visuais · 5.1 · Referência visual da ficha: candidatas (202, 4 jobs), aprovar, remover e o lote do projeto.
+// Erros chegam como ErroApi com `erro` e `sugestao` do backend.
+export async function gerar_candidatas_referencia(id: string): Promise<JobsEnfileirados> {
+  return request<JobsEnfileirados>(`/api/personagens/${encodeURIComponent(id)}/referencia/candidatas`, { method: 'POST' });
+}
+
+export async function aprovar_referencia(id: string, indice: number): Promise<Personagem> {
+  const { personagem } = await request<{ personagem: Personagem }>(`/api/personagens/${encodeURIComponent(id)}/referencia/aprovar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ indice }),
+  });
+  return personagem;
+}
+
+export async function remover_referencia(id: string): Promise<Personagem> {
+  const { personagem } = await request<{ personagem: Personagem }>(`/api/personagens/${encodeURIComponent(id)}/referencia`, { method: 'DELETE' });
+  return personagem;
+}
+
+export interface FichaPulada { id: string; nome: string; motivo: string }
+
+// referencias-visuais · 5.2 · POST /api/projetos/:id/referencias/candidatas → 202 `{ jobs, puladas }`.
+export async function gerar_referencias_faltantes(projeto_id: string): Promise<{ jobs: JobsEnfileirados['jobs']; puladas: FichaPulada[] }> {
+  return request(`/api/projetos/${encodeURIComponent(projeto_id)}/referencias/candidatas`, { method: 'POST' });
+}
+
 // Tarefa 5.1 · Ferramentas — listar status e disparar ação (GET/POST /api/ferramentas)
 export interface RespostaFerramentas {
   ferramentas: StatusFerramenta[];

@@ -17,7 +17,7 @@ function render(cenas: Array<Partial<EstadoRender['cenas'][number]> & { ordem: n
   return {
     alias: 'a', final: { presente: false, caminho: null, tamanho_bytes: null },
     cenas: cenas.map((c) => ({ imagem: false, imagem_atualizada_em: null, video: false, video_url: null,
-      imagem_desatualizada: false, video_desatualizado: false, ...c })),
+      imagem_desatualizada: false, video_desatualizado: false, referencias: [], sem_referencia: [], ...c })),
   }
 }
 function voz(cenas: Array<Partial<EstadoVoz['cenas'][number]> & { ordem: number }>): EstadoVoz {

@@ -17,6 +17,9 @@ import {
   estado_voz_cenas,
 } from '../../../backend/projetos/servico_estado_projeto'
 import { canal_semente } from '../../apoio/canal_semente'
+import { enfileirar_imagem_cena } from '../../../backend/midia/enfileirar_midia'
+import type { ExecutorJobs } from '../../../backend/fila/executor_jobs'
+import { esquema_estado_render } from '../../../compartilhado/contratos/estado_render'
 
 let pasta: string
 let banco: DatabaseSync
@@ -76,8 +79,8 @@ describe('estado_render_cenas', () => {
     arquivo(p, 'cena_1', 'video.mp4')
     const cenas = estado_render_cenas(p, workspace)
     expect(cenas.map(({ video_url: _v, ...resto }) => resto)).toEqual([
-      { ordem: 1, imagem: false, imagem_atualizada_em: null, video: true, imagem_desatualizada: false, video_desatualizado: false },
-      { ordem: 2, imagem: false, imagem_atualizada_em: null, video: false, imagem_desatualizada: false, video_desatualizado: false },
+      { ordem: 1, imagem: false, imagem_atualizada_em: null, video: true, imagem_desatualizada: false, video_desatualizado: false, referencias: [], sem_referencia: [] },
+      { ordem: 2, imagem: false, imagem_atualizada_em: null, video: false, imagem_desatualizada: false, video_desatualizado: false, referencias: [], sem_referencia: [] },
     ])
   })
 
@@ -445,5 +448,50 @@ describe('voz-exclusiva-personagem 3.1 — personagens sem voz no estado', () =>
     const p = novo_projeto(2)
     criar_personagem(banco, p.id, { nome: 'Rui', descricao_visual: 'menino' })
     expect(calcular_pipeline(banco, p.id, workspace).personagens_sem_voz).toEqual([])
+  })
+})
+
+// referencias-visuais · 4.4 · O estado de render traz as referências que a cena consulta e as fichas sem referência.
+describe('estado_render_cenas: referências da cena', () => {
+  function com_fichas() {
+    const p = novo_projeto(2)
+    const ana = criar_personagem(banco, p.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_ana' })
+    const leo = criar_personagem(banco, p.id, { nome: 'Léo', descricao_visual: 'alto', voz: 'pm_alex' })
+    const cabana = criar_personagem(banco, p.id, { nome: 'Cabana', descricao_visual: 'cabana', tipo: 'cenario' })
+    banco.prepare('UPDATE personagens SET referencia_indice = 1, referencia_assinatura = ?, referencia_aprovada_em = ? WHERE id = ?').run('cand1', 500, ana.id)
+    const ins = banco.prepare('INSERT INTO cenas (id, projeto_id, ordem, descricao, texto_fala, falante, presentes, cenario, seed, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ins.run(`c1-${p.id}`, p.id, 1, 'Cena 1', 'Oi', 'Ana', JSON.stringify(['Ana', 'Léo']), 'Cabana', 'a'.repeat(16), Date.now())
+    ins.run(`c2-${p.id}`, p.id, 2, 'Cena 2', 'Olá', 'Léo', JSON.stringify(['Léo']), null, 'b'.repeat(16), Date.now())
+    return { p, ana, leo, cabana }
+  }
+
+  it('lista as referências usadas (ficha, nome, tipo, assinatura e data) e quem está sem referência', () => {
+    const { p, ana } = com_fichas()
+    const [c1, c2] = estado_render_cenas(p, workspace, banco)
+    expect(c1.referencias).toEqual([{ ficha_id: ana.id, nome: 'Ana', tipo: 'personagem', assinatura: 'cand1', aprovada_em: 500, url: `/api/midia/${p.id}/fichas/${ana.id}/referencia.png?v=500` }])
+    expect(c1.sem_referencia).toEqual(['Léo', 'Cabana'])
+    expect(c2.referencias).toEqual([])
+    expect(c2.sem_referencia).toEqual(['Léo'])
+    expect(esquema_estado_render.safeParse({ alias: p.alias, cenas: [c1, c2], final: estado_render_final(p, workspace) }).success).toBe(true)
+  })
+
+  it('sem o banco os dois campos vêm vazios', () => {
+    const { p } = com_fichas()
+    const [c1] = estado_render_cenas(p, workspace)
+    expect(c1.referencias).toEqual([])
+    expect(c1.sem_referencia).toEqual([])
+  })
+
+  it('gerar o pendente sem nenhuma referência não é recusado e enfileira sem referências', () => {
+    const p = novo_projeto(1)
+    const ana = criar_personagem(banco, p.id, { nome: 'Ana', descricao_visual: 'ruiva', voz: 'pf_ana' })
+    banco.prepare('UPDATE personagens SET descricao_visual_en = ? WHERE id = ?').run('red hair', ana.id)
+    banco.prepare('INSERT INTO cenas (id, projeto_id, ordem, descricao, falante, presentes, seed, criado_em) VALUES (?, ?, 1, ?, ?, ?, ?, ?)').run(`c-${p.id}`, p.id, 'Cena', 'Ana', JSON.stringify(['Ana']), 'a'.repeat(16), Date.now())
+    let pedido: { parametros: Record<string, unknown> } | undefined
+    const executor = { enfileirar: (j: { parametros: Record<string, unknown> }) => ((pedido = j), { id: 'j1' }) } as unknown as ExecutorJobs
+    expect(() => enfileirar_imagem_cena(banco, executor, p, 1, 'batch', workspace)).not.toThrow()
+    expect(pedido!.parametros.referencias).toBeUndefined()
+    expect(pedido!.parametros.prompt).not.toContain('Reference images')
+    expect(estado_render_cenas(p, workspace, banco)[0].sem_referencia).toEqual(['Ana'])
   })
 })

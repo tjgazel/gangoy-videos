@@ -19,7 +19,7 @@ import { criar_manipulador_render_video } from '../../../backend/midia/job_video
 import { rodar_job } from '../../apoio/rodar_job'
 import { canal_semente } from '../../apoio/canal_semente'
 
-// kits-e-motores · 4.5 · pesos da imagem = Z-Image do kit `imagem`, sem LoRA.
+// kits-e-motores · 4.5 · pesos da imagem = FLUX.2 klein do kit `imagem`, sem LoRA.
 let pasta: string
 let banco: DatabaseSync
 let workspace: string
@@ -171,5 +171,46 @@ describe('vídeo desatualizado', () => {
     const gravada = (banco.prepare('SELECT assinatura_video AS a FROM cenas WHERE projeto_id = ? AND ordem = 1').get(projeto.id) as { a: string | null }).a
     expect(gravada).toBe(assinatura_video_atual(banco, projeto, 1, workspace))
     expect(render(projeto)[0].video_desatualizado).toBe(false)
+  })
+})
+
+// referencias-visuais · 4.2 · motor e referências na assinatura da imagem.
+describe('imagem desatualizada pela referência da ficha', () => {
+  function aprovar(ficha_id: string, assinatura: string | null, em: number | null) {
+    banco.prepare('UPDATE personagens SET referencia_indice = ?, referencia_assinatura = ?, referencia_aprovada_em = ? WHERE id = ?').run(assinatura ? 1 : null, assinatura, em, ficha_id)
+  }
+  function em_dia(projeto: Projeto) {
+    for (const o of [1, 2]) {
+      fake(projeto, o, 'imagem.png')
+      gravar(projeto.id, o, 'assinatura_imagem', assinatura_imagem_atual(banco, projeto, o))
+    }
+  }
+  const jobs = () => (banco.prepare('SELECT COUNT(*) AS n FROM jobs').get() as { n: number }).n
+  const flags = (p: Projeto) => render(p).map((c) => c.imagem_desatualizada)
+
+  it('aprovar, trocar e remover desatualizam só as cenas da ficha; gerar de novo volta a em dia, sem criar job', () => {
+    const { projeto, ana } = montar()
+    em_dia(projeto)
+    const antes = jobs()
+
+    aprovar(ana.id, 'cand1', 1000)
+    expect(flags(projeto)).toEqual([true, false])
+    gravar(projeto.id, 1, 'assinatura_imagem', assinatura_imagem_atual(banco, projeto, 1))
+    expect(flags(projeto)).toEqual([false, false])
+
+    aprovar(ana.id, 'cand3', 2000)
+    expect(flags(projeto)).toEqual([true, false])
+    gravar(projeto.id, 1, 'assinatura_imagem', assinatura_imagem_atual(banco, projeto, 1))
+
+    aprovar(ana.id, null, null)
+    expect(flags(projeto)).toEqual([true, false])
+    expect(jobs()).toBe(antes)
+  })
+
+  it('assinatura gravada pela regra anterior (só prompt e seed, sem motor) vem desatualizada', () => {
+    const { projeto } = montar()
+    fake(projeto, 1, 'imagem.png')
+    gravar(projeto.id, 1, 'assinatura_imagem', 'a'.repeat(64))
+    expect(flags(projeto)).toEqual([true, false])
   })
 })

@@ -34,7 +34,7 @@ describe('kits do catálogo', () => {
   it('Composição dos kits: 4 kits, video_ia com 6 arquivos e base com o nó MMAudio', () => {
     expect(KITS.map((k) => k.id)).toEqual(['imagem', 'video_ia', 'base', 'upscale'])
     expect(obter_kit('video_ia').modelos).toHaveLength(6)
-    expect(obter_kit('imagem').modelos).toEqual(['z_image_turbo_bf16', 'qwen_3_4b', 'z_image_ae'])
+    expect(obter_kit('imagem').modelos).toEqual(['flux2_klein_4b_fp8', 'qwen_3_4b', 'flux2_vae'])
     expect(obter_kit('base').nos.map((n) => n.nome)).toEqual(['ComfyUI-MMAudio'])
     expect(obter_kit('base').nos[0]).toMatchObject({
       repo: 'https://github.com/kijai/ComfyUI-MMAudio',
@@ -56,27 +56,39 @@ describe('kits do catálogo', () => {
     expect(kits.find((k) => k.id === 'upscale')!.visuais).toEqual([])
   })
 
-  it('Kit parcial: só o Z-Image presente → imagem parcial, faltam codificador + VAE', async () => {
-    await criar('z_image_turbo_bf16')
+  it('Kit parcial: só o klein presente → imagem parcial, faltam codificador + VAE', async () => {
+    await criar('flux2_klein_4b_fp8')
     const kits = await estado_kits({ raiz, catalogo: CATALOGO_PEQUENO })
     const imagem = kits.find((k) => k.id === 'imagem')!
     expect(imagem.estado).toBe('parcial')
-    expect(imagem.faltam_bytes).toBe(tamanho('qwen_3_4b') + tamanho('z_image_ae'))
-    expect(imagem.tamanho_total).toBe(tamanho('z_image_turbo_bf16') + tamanho('qwen_3_4b') + tamanho('z_image_ae'))
-    expect(imagem.arquivos.find((a) => a.id === 'z_image_turbo_bf16')!.estado).toBe('instalado')
+    expect(imagem.faltam_bytes).toBe(tamanho('qwen_3_4b') + tamanho('flux2_vae'))
+    expect(imagem.tamanho_total).toBe(tamanho('flux2_klein_4b_fp8') + tamanho('qwen_3_4b') + tamanho('flux2_vae'))
+    expect(imagem.arquivos.find((a) => a.id === 'flux2_klein_4b_fp8')!.estado).toBe('instalado')
     expect(esquema_lista_kits.parse({ kits })).toBeTruthy()
+  })
+
+  it('Kit antigo no disco (difusão e VAE antigos, mais o qwen_3_4b) → imagem parcial, faltam o klein e o VAE novo', async () => {
+    const m = CATALOGO_PEQUENO.find((x) => x.id === 'qwen_3_4b')!
+    await criar('qwen_3_4b')
+    for (const antigo of [{ ...m, id: 'z_antigo', tipo: 'diffusion_model' as const, arquivo: 'difusao_antiga.safetensors' }, { ...m, id: 'ae_antigo', tipo: 'vae' as const, arquivo: 'vae_antigo.safetensors' }]) {
+      await criar(antigo.id, [antigo])
+    }
+    const imagem = (await estado_kits({ raiz, catalogo: CATALOGO_PEQUENO })).find((k) => k.id === 'imagem')!
+    expect(imagem.estado).toBe('parcial')
+    expect(imagem.faltam_bytes).toBe(tamanho('flux2_klein_4b_fp8') + tamanho('flux2_vae'))
+    expect(imagem.arquivos.map((a) => [a.id, a.estado])).toEqual([['flux2_klein_4b_fp8', 'ausente'], ['qwen_3_4b', 'instalado'], ['flux2_vae', 'ausente']])
   })
 
   it('Arquivo compartilhado: instalado nos dois kits e fora do faltam_bytes', async () => {
     const kits_teste: Kit[] = [
-      { id: 'k1', nome: 'K1', descricao: 'Um.', modelos: ['z_image_ae', 'qwen_3_4b'], nos: [] },
-      { id: 'k2', nome: 'K2', descricao: 'Dois.', modelos: ['z_image_ae', 'wan21_vae'], nos: [] },
+      { id: 'k1', nome: 'K1', descricao: 'Um.', modelos: ['flux2_vae', 'qwen_3_4b'], nos: [] },
+      { id: 'k2', nome: 'K2', descricao: 'Dois.', modelos: ['flux2_vae', 'wan21_vae'], nos: [] },
     ]
-    await criar('z_image_ae')
+    await criar('flux2_vae')
     const kits = await estado_kits({ raiz, catalogo: CATALOGO_PEQUENO, kits: kits_teste })
     const [k1, k2] = kits
-    expect(k1.arquivos.find((a) => a.id === 'z_image_ae')!.estado).toBe('instalado')
-    expect(k2.arquivos.find((a) => a.id === 'z_image_ae')!.estado).toBe('instalado')
+    expect(k1.arquivos.find((a) => a.id === 'flux2_vae')!.estado).toBe('instalado')
+    expect(k2.arquivos.find((a) => a.id === 'flux2_vae')!.estado).toBe('instalado')
     expect(k1.faltam_bytes).toBe(tamanho('qwen_3_4b'))
     expect(k2.faltam_bytes).toBe(tamanho('wan21_vae'))
     expect(k1.estado).toBe('parcial')

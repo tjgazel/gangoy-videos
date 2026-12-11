@@ -2,7 +2,7 @@
 // enfileiram o job `render_imagem` por cena. video-ken-burns · D-5: ao concluir a imagem, o
 // manipulador encadeia o `render_video` (modo `ken_burns`); as rotas de vídeo abaixo geram só os
 // vídeos (por cena ou pendentes). Respondem 202 `{ jobs: [{ id, referencia }] }`. O prompt, o seed e
-// o negativo vêm de `prompt_da_cena`; o kit `imagem` (Z-Image) é conferido por
+// o negativo vêm de `prompt_da_cena`; o kit `imagem` (FLUX.2 klein) é conferido por
 // `garantir_kit_imagem` antes do 202. A cena avulsa é interativa; os vídeos pendentes são batch.
 import { existsSync } from 'node:fs'
 import path from 'node:path'

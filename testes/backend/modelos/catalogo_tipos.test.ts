@@ -78,9 +78,9 @@ describe('catálogo com tipos', () => {
     const base = path.join(raiz, 'ferramentas', 'comfyui', 'models')
     const esperado = [
       // kit imagem
-      'diffusion_models/z_image_turbo_bf16.safetensors',
+      'diffusion_models/flux-2-klein-4b-fp8.safetensors',
       'text_encoders/qwen_3_4b.safetensors',
-      'vae/ae.safetensors',
+      'vae/flux2-vae.safetensors',
       // kit video_ia
       'diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors',
       'diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors',

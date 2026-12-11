@@ -1,6 +1,6 @@
 // Passo Técnica do wizard "Nova série": resolução, visual, Avançado (modo de vídeo) e vozes (os minutos
 // por episódio vêm do formato, escolhido no passo Formato). O modelo de IA é do sistema (tela Sistema), não da série. A imagem sai sempre do
-// Z-Image Turbo; o estilo vem do texto do visual (no "personalizado", sem texto de estilo). Controlado pelo pai.
+// FLUX.2 klein; o estilo vem do texto do visual (no "personalizado", sem texto de estilo). Controlado pelo pai.
 import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { campos_do_modo, ITENS_MODO, valor_do_modo } from '@/lib/modo_video'
@@ -62,7 +62,7 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
       <CardsVisual valor={valor.visual} on_escolher={(visual) => atualizar({ visual })} />
       {valor.visual === 'personalizado' && (
         <p className="text-sm text-muted-foreground" data-testid="aviso-personalizado">
-          No visual personalizado, a imagem usa o Z-Image Turbo sem texto de estilo.
+          No visual personalizado, a imagem usa o FLUX.2 klein sem texto de estilo.
         </p>
       )}
 

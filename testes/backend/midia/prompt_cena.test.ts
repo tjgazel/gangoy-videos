@@ -64,7 +64,7 @@ describe('prompt_cena', () => {
     expect(s.seed).toBe(seed_de_hex(computar_seed_cena('p1', 1)))
   })
 
-  // kits-e-motores · 5.1 · O Z-Image gera na resolução do projeto (latente em múltiplos de 16).
+  // kits-e-motores · 5.1 · O FLUX.2 klein gera na resolução do projeto (latente em múltiplos de 16).
   it('720p gera 1280x720 e 1080p gera 1920x1088', () => {
     const r720 = montar_prompt_cena({ cena: cena('x'), personagens: [], resolucao: '720p' })
     expect([r720.largura, r720.altura]).toEqual([1280, 720])
@@ -191,5 +191,34 @@ describe('prompt_cena', () => {
     expect(r.presentes).toEqual(['Ana'])
     expect(r.positivo).not.toContain('big speckled egg')
     expect(r.positivo).not.toContain('dense jungle')
+  })
+})
+
+// referencias-visuais · 4.1 · Legenda das referências no positivo.
+describe('prompt_cena com referências', () => {
+  const com_ref = (p: PersonagemPrompt, id: string): PersonagemPrompt => ({ ...p, id, referencia_assinatura: `ass_${id}`, referencia_aprovada_em: 50 })
+  const cabana: PersonagemPrompt = { nome: 'Cabana', descricao_visual: 'cabana', descricao_visual_en: 'wooden cabin by a lake', seed: 'd'.repeat(17), criado_em: 3, tipo: 'cenario', id: 'f_cab', referencia_assinatura: 'ass_cab', referencia_aprovada_em: 60 }
+
+  it('a legenda abre o positivo, na ordem das imagens, e o prompt de antes vem depois', () => {
+    const e = { cena: cena('Ana na cabana', { prompt_visual: 'a sunny day', cenario: 'Cabana' }), personagens: [com_ref(ana, 'f_ana'), cabana], resolucao: '720p' as const }
+    const r = montar_prompt_cena(e)
+    expect(r.positivo.startsWith('Reference images: image 1 is the character Ana; image 2 is the location Cabana.')).toBe(true)
+    expect(r.referencias.map((x) => x.nome)).toEqual(['Ana', 'Cabana'])
+    const sem = montar_prompt_cena({ ...e, personagens: [ana, { ...cabana, id: undefined, referencia_assinatura: null, referencia_aprovada_em: null }] })
+    expect(r.positivo.endsWith(sem.positivo)).toBe(true)
+  })
+
+  it('o limite do positivo continua valendo e a legenda não é cortada', () => {
+    const longa = { ...ana, id: 'f_ana', referencia_assinatura: 'a', referencia_aprovada_em: 1, descricao_visual_en: 'x'.repeat(3000) }
+    const r = montar_prompt_cena({ cena: cena('Ana corre', { prompt_visual: 'y'.repeat(2000) }), personagens: [longa], resolucao: '720p' })
+    expect(r.positivo.length).toBeLessThanOrEqual(1200)
+    expect(r.positivo.startsWith('Reference images: image 1 is the character Ana.')).toBe(true)
+  })
+
+  it('sem referência o positivo é o de antes, sem legenda', () => {
+    const r = montar_prompt_cena({ cena: cena('Ana caminha'), personagens: [ana], resolucao: '720p' })
+    expect(r.positivo).not.toContain('Reference images')
+    expect(r.referencias).toEqual([])
+    expect(r.sem_referencia).toEqual(['Ana'])
   })
 })

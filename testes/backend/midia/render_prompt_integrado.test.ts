@@ -1,4 +1,4 @@
-// imagem-real-por-cena · 4.3 · Render integrado: prompt da cena, Z-Image do catálogo e
+// imagem-real-por-cena · 4.3 · Render integrado: prompt da cena, FLUX.2 klein do catálogo e
 // negativo chegam ao grafo enviado ao ComfyUI; kit `imagem` ausente → 422 sem /prompt;
 // a resposta do render lista só os jobs de imagem (o vídeo é encadeado).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -27,7 +27,7 @@ const fonte_sem_gpu: FonteRecursos = {
 }
 
 const TAMANHO = 64
-// kits-e-motores · 4.5 · `modelo` = Z-Image do kit `imagem` falso (os 3 arquivos são instalados).
+// kits-e-motores · 4.5 · `modelo` = FLUX.2 klein do kit `imagem` falso (os 3 arquivos são instalados).
 const modelo: ModeloCatalogo = CATALOGO_IMAGEM_FAKE[0]
 
 interface ComfyFake {
@@ -159,7 +159,7 @@ afterEach(async () => {
 })
 
 describe('imagem-real-por-cena 4.3 — render integrado', () => {
-  it('cena 1: grafo com o Z-Image do catálogo, ficha e seed de Ana, negativo e esquema válido', async () => {
+  it('cena 1: grafo do klein, ficha e seed de Ana, negativo e esquema válido', async () => {
     instalar_checkpoint()
     await subir()
     const projeto = await criar_projeto_com_ana()
@@ -173,13 +173,13 @@ describe('imagem-real-por-cena 4.3 — render integrado', () => {
     expect(comfy.prompts).toHaveLength(1)
     const grafo = comfy.prompts[0]
     for (const p of comfy.prompts) expect(workflow_em_portugues(p)).toBe(false)
-    expect(grafo['1'].inputs.unet_name).toBe(modelo.arquivo)
-    expect(grafo['6'].inputs.text).toContain('Ana')
-    expect(grafo['6'].inputs.text).toContain('red-haired woman in a green jacket')
-    expect(grafo['7'].class_type).toBe('ConditioningZeroOut') // D4: negativo zerado (cfg 1)
+    expect(grafo['1'].inputs.unet_name).toBe('flux-2-klein-4b-fp8.safetensors')
+    expect(grafo['4'].inputs.text).toContain('Ana')
+    expect(grafo['4'].inputs.text).toContain('red-haired woman in a green jacket')
+    expect(grafo['5'].class_type).toBe('ConditioningZeroOut') // D4: negativo zerado (cfg 1)
     const ana = inst.banco.prepare("SELECT seed FROM personagens WHERE nome = 'Ana'").get() as { seed: string }
-    expect(grafo['8'].inputs.seed).toBe(seed_de_hex(ana.seed))
-    expect([grafo['5'].inputs.width, grafo['5'].inputs.height]).toEqual([1280, 720])
+    expect(grafo['9'].inputs.noise_seed).toBe(seed_de_hex(ana.seed))
+    expect([grafo['6'].inputs.width, grafo['6'].inputs.height]).toEqual([1280, 720])
     expect(validar_grafo_comfyui(grafo)).toEqual([])
   })
 

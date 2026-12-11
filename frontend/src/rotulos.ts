@@ -54,6 +54,7 @@ const ROTULOS_JOB: Record<string, string> = {
   criar_voz_personagem: 'Criando a voz do personagem',
   transcrever_palavras: 'Transcrever falas',
   render_imagem: 'Gerando imagem',
+  render_referencia: 'Gerando a referência visual',
   render_video: 'Gerando vídeo',
   render_movimento: 'Gerando movimento',
   exportar: 'Exportando vídeo',

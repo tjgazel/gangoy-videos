@@ -33,12 +33,18 @@ afterEach(async () => {
 })
 
 describe('catálogo de modelos', () => {
-  // kits-e-motores · 1.1 (D2): o Z-Image Turbo substitui o SDXL.
-  it('traz o Z-Image Turbo bf16 e não o SDXL', () => {
-    const z = CATALOGO.find((m) => m.arquivo === 'z_image_turbo_bf16.safetensors')
-    expect(z?.tipo).toBe('diffusion_model')
-    expect(z?.tamanho_bytes).toBe(12309866400)
+  // referencias-visuais · 1.2 (D2): o FLUX.2 klein 4B fp8 é o motor de imagem e o motor antigo sai do catálogo.
+  it('traz o klein 4B fp8 e o VAE flux2, sem o motor antigo nem SDXL', () => {
+    const k = CATALOGO.find((m) => m.id === 'flux2_klein_4b_fp8')
+    expect(k).toMatchObject({ tipo: 'diffusion_model', arquivo: 'flux-2-klein-4b-fp8.safetensors', tamanho_bytes: 4070624520, licenca: 'apache-2.0' })
+    expect(k?.sha256).toBe('97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6')
+    expect(k?.url).toContain('black-forest-labs/FLUX.2-klein-4b-fp8')
+    const v = CATALOGO.find((m) => m.id === 'flux2_vae')
+    expect(v).toMatchObject({ tipo: 'vae', arquivo: 'flux2-vae.safetensors', tamanho_bytes: 336211292, licenca: 'apache-2.0' })
+    expect(v?.sha256).toBe('868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3')
+    expect(v?.url).toContain('Comfy-Org/Flux-2-Klein-4B')
     expect(CATALOGO.find((m) => m.id === 'sdxl_base_1_0')).toBeUndefined()
+    expect(CATALOGO.filter((m) => new RegExp('z[_-]?' + 'image', 'i').test(`${m.id} ${m.nome} ${m.arquivo} ${m.descricao ?? ''}`))).toEqual([])
   })
 
   it('pasta_modelo aponta para models/checkpoints do ComfyUI', () => {

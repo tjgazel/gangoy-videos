@@ -10,7 +10,7 @@ import type { Personagem } from '../../../backend/personagens/personagens'
 const projeto = { titulo: 'Filme', descricao: 'Uma aventura', num_cenas: 5 }
 
 function pers(nome: string, descricao_visual: string): Personagem {
-  return { id: nome, projeto_id: 'p', nome, descricao_visual, seed: 'x'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario', criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false }
+  return { id: nome, projeto_id: 'p', nome, descricao_visual, seed: 'x'.repeat(64), voz: null, genero: null, tipo: 'personagem' as const, faixa_etaria: null, origem: 'usuario', criado_em: 0, descricao_visual_en: null, traducao_desatualizada: false, referencia: { aprovada: false, url: null, indice: null, desatualizada: false, candidatas: [], gerando: false } }
 }
 
 const pastas: string[] = []

@@ -35,3 +35,8 @@ export function pasta_episodio(workspace: string, alias: string, numero: number)
 export function pasta_tmp(workspace: string): string {
   return path.join(workspace, 'tmp')
 }
+
+// referencias-visuais · 3.2 (D4) · Única fonte de `projetos/<alias>/fichas/<ficha_id>` (candidatas e referência aprovada).
+export function pasta_ficha(workspace: string, alias: string, ficha_id: string): string {
+  return path.join(pasta_projeto(workspace, alias), 'fichas', ficha_id)
+}

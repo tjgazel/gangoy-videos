@@ -10,6 +10,7 @@ import type { AddressInfo } from 'node:net'
 import { criar_manipuladores } from '../../../backend/fila/manipuladores_jobs'
 import { criar_projeto } from '../../../backend/projetos/projetos'
 import { relogio_real } from '../../../backend/nucleo/relogio'
+import { criar_job, falhar_job, type Job } from '../../../backend/fila/fila_jobs'
 import type { ExecutorJobs, PedidoJob } from '../../../backend/fila/executor_jobs'
 import { na_url, rodar_job } from '../../apoio/rodar_job'
 import { banco_temporario, type BancoTemporario } from '../../apoio/auxiliar_enredo'
@@ -57,7 +58,11 @@ afterAll(() => {
 
 function preparar(url_comfyui: string) {
   const pedidos: PedidoJob[] = []
-  const executor = { enfileirar: (p: PedidoJob) => (pedidos.push(p), { id: `j${pedidos.length}` }) } as unknown as ExecutorJobs
+  const esperas = new Map<string, (j: Job) => void>()
+  const executor = {
+    enfileirar: (p: PedidoJob) => (pedidos.push(p), { id: `j${pedidos.length}` }),
+    aguardar: (id: string) => new Promise<Job>((r) => esperas.set(id, r)),
+  } as unknown as ExecutorJobs
   const projeto = criar_projeto(tmp.banco, {
     canal_id: canal_semente(tmp.banco),
     titulo: 'Com vídeo', descricao: 'd', resolucao: '720p',
@@ -72,7 +77,7 @@ function preparar(url_comfyui: string) {
   const parametros = {
     alias: projeto.alias, ordem: 1, prompt: 'p', negativo: '', seed: 1, workspace: ws,
   }
-  return { pedidos, projeto, parametros, manipulador: na_url(url_comfyui, registro.render_imagem!) }
+  return { pedidos, esperas, projeto, parametros, manipulador: na_url(url_comfyui, registro.render_imagem!) }
 }
 
 describe('episodio-editavel 2.4 — render_imagem encadeia o vídeo', () => {
@@ -87,6 +92,38 @@ describe('episodio-editavel 2.4 — render_imagem encadeia o vídeo', () => {
     const { pedidos, projeto, parametros, manipulador } = preparar(url_fora)
     const job = await rodar_job(tmp.banco, 'render_imagem', manipulador, parametros, { projeto_id: projeto.id })
     expect(job.status).toBe('erro')
+    expect(pedidos).toEqual([])
+  })
+
+  // Corrida vista em 2026-12-11: com duas placas, o vídeo rodava antes da voz da mesma cena, usava a duração
+  // da cena em vez da do áudio e nascia desatualizado. Com a voz da cena na fila, o vídeo espera ela terminar.
+  it('voz da cena ainda na fila: o vídeo só é enfileirado quando a voz termina', async () => {
+    const { pedidos, esperas, projeto, parametros, manipulador } = preparar(url_ok)
+    const voz = criar_job(tmp.banco, { nome: 'sintetizar_voz', referencia: `voz:${projeto.id}:cena_1`, projeto_id: projeto.id })
+    const job = await rodar_job(tmp.banco, 'render_imagem', manipulador, parametros, { projeto_id: projeto.id })
+    expect(job.status).toBe('concluido')
+    expect(pedidos).toEqual([])
+    expect(esperas.has(voz.id)).toBe(true)
+    esperas.get(voz.id)!({ ...voz, status: 'concluido' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(pedidos.map((p) => p.nome)).toEqual(['render_video'])
+  })
+
+  it('voz da cena falhou: o vídeo sai mesmo assim, com a duração da cena', async () => {
+    const { pedidos, esperas, projeto, parametros, manipulador } = preparar(url_ok)
+    const voz = criar_job(tmp.banco, { nome: 'sintetizar_voz', referencia: `voz:${projeto.id}:cena_1`, projeto_id: projeto.id })
+    await rodar_job(tmp.banco, 'render_imagem', manipulador, parametros, { projeto_id: projeto.id })
+    esperas.get(voz.id)!(falhar_job(tmp.banco, voz.id, 'x', 'y', Date.now()))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(pedidos.map((p) => p.nome)).toEqual(['render_video'])
+  })
+
+  it('voz da cena cancelada: o vídeo não é enfileirado', async () => {
+    const { pedidos, esperas, projeto, parametros, manipulador } = preparar(url_ok)
+    const voz = criar_job(tmp.banco, { nome: 'sintetizar_voz', referencia: `voz:${projeto.id}:cena_1`, projeto_id: projeto.id })
+    await rodar_job(tmp.banco, 'render_imagem', manipulador, parametros, { projeto_id: projeto.id })
+    esperas.get(voz.id)!({ ...voz, status: 'erro', cancelado_em: Date.now() })
+    await new Promise((r) => setTimeout(r, 0))
     expect(pedidos).toEqual([])
   })
 })

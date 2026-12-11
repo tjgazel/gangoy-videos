@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { listar_jobs, type StatusJob } from '../fila/fila_jobs'
 import { obter_projeto } from './projetos'
+import { NOME_REFERENCIA, url_ficha } from '../personagens/referencia_ficha'
 import { listar_personagens, so_personagens } from '../personagens/personagens'
 import { pendencias_voz } from '../voz/voz'
 import { listar_cenas } from '../roteiro/enredo'
@@ -13,6 +14,8 @@ import { ORDEM_ETAPAS, type Etapa, type IdEtapa, type Pipeline } from '../../com
 import { pasta_cena, pasta_projeto } from '../nucleo/caminhos'
 import { episodio_com_linha_desatualizada } from '../linha_do_tempo/linhas_do_tempo'
 import { agrupar_episodios, audio_exigido, estado_final_episodio } from '../montagem/montagem'
+import { prompt_da_cena } from '../midia/prompt_cena'
+import type { ReferenciaCena } from '../midia/referencias_cena'
 import { assinatura_imagem_atual, assinatura_video_atual, assinatura_voz_atual } from '../midia/assinatura_cena'
 
 // Parte do projeto que o serviço precisa (um `Projeto` completo também serve).
@@ -32,6 +35,10 @@ export interface EstadoRenderCena {
   // episodio-editavel 1.4 · true só com o arquivo presente, assinatura gravada não nula e diferente da atual.
   imagem_desatualizada: boolean
   video_desatualizado: boolean
+  // referencias-visuais · 4.4 · referências que a imagem da cena consulta (até 4, na ordem de uso) e nomes das
+  // fichas presentes sem referência aprovada; vazios sem o banco.
+  referencias: Array<ReferenciaCena & { url: string }>
+  sem_referencia: string[]
 }
 
 export interface EstadoRenderFinal {
@@ -67,7 +74,7 @@ function anterior_a_cena(caminho: string, criado_em: number | null): boolean {
 
 // imagem.png / video.mp4 de cada cena (1..num_cenas) no workspace. Com o `banco`, também compara as
 // assinaturas gravadas com as atuais; sem ele, os campos de desatualização ficam `false`.
-// A assinatura da imagem é só o prompt montado (kits-e-motores · 4.8): sem modelo nem LoRA.
+// A assinatura da imagem é o prompt montado, o motor e as referências usadas (referencias-visuais · 4.2): sem LoRA.
 export function estado_render_cenas(
   projeto: ProjetoEstado,
   workspace: string,
@@ -88,6 +95,7 @@ export function estado_render_cenas(
     const video_desatualizado =
       video && !!gravadas &&
       (gravadas.video !== null ? gravadas.video !== assinatura_video_atual(banco!, completo!, ordem, workspace) : anterior_a_cena(caminho_video, gravadas.criado_em))
+    const montado = banco && completo ? prompt_da_cena(banco, completo, ordem) : null
     return {
       ordem,
       imagem,
@@ -96,6 +104,8 @@ export function estado_render_cenas(
       video_url: video ? `/api/midia/${encodeURIComponent(projeto.id)}/cena_${ordem}/video.mp4?v=${statSync(caminho_video).mtimeMs}` : null,
       imagem_desatualizada,
       video_desatualizado,
+      referencias: (montado?.referencias ?? []).map((r) => ({ ...r, url: url_ficha(projeto.id, r.ficha_id, NOME_REFERENCIA, r.aprovada_em) })),
+      sem_referencia: montado?.sem_referencia ?? [],
     }
   })
 }

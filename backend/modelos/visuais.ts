@@ -1,4 +1,4 @@
-// Visuais: texto de estilo para o Z-Image + modo de vídeo + kits exigidos, com o que falta instalar.
+// Visuais: texto de estilo para o FLUX.2 klein + modo de vídeo + kits exigidos, com o que falta instalar.
 // kits-e-motores · 1.5 (D4) · `kits.ts` importa VISUAIS e este módulo importa `estado_kits`: os dois
 // só usam o valor importado dentro de funções, então o import circular é seguro.
 import type { OpcoesCatalogo } from './catalogo_modelos'
@@ -11,7 +11,7 @@ export interface Visual {
   nome: string
   descricao: string
   kits: string[]
-  // Texto de estilo (em inglês) que entra no prompt de imagem do Z-Image.
+  // Texto de estilo (em inglês) que entra no prompt de imagem do FLUX.2 klein.
   estilo_prompt: string
   modo_video: 'ken_burns' | 'movimento'
   modelo_movimento: 'wan' | null
