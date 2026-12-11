@@ -78,35 +78,16 @@ A narração sem travessão SHALL ficar igual.
 - **WHEN** a fala é "Ele disse que ia chover."
 - **THEN** o texto sintetizado é igual ao original
 
-### Requirement: Troca das vozes antigas
-Na inicialização, depois de semear as vozes padrão, o backend SHALL trocar toda voz de narrador ou de personagem que não comece com `voxcpm/` por uma voz padrão.
-- O personagem SHALL receber a voz pela regra "Voz exclusiva e adequada do personagem", só entre as vozes padrão; depois, "Ajuste das vozes dos projetos existentes" resolve as repetições.
-- O narrador SHALL receber `voxcpm/padrao-narrador_m` quando a voz antiga for masculina pelo id Kokoro (`pm_...`). Em qualquer outro caso, SHALL receber `voxcpm/padrao-narrador_f`.
-
-A troca SHALL NOT apagar áudio nem mexer em `cenas.voz_audio`, e SHALL ser idempotente.
-
-#### Scenario: Projeto antigo trocado (teste automatizado)
-- **WHEN** o backend inicia com um projeto de narrador `pf_dora`, um personagem masculino criança com `kokoro/pm_alex@tom+3` e uma personagem feminina adulta com `eleven/abc123`
-- **THEN** o narrador fica `voxcpm/padrao-narrador_f`, o menino fica `voxcpm/padrao-crianca_m1` e a mulher fica `voxcpm/padrao-adulto_f1`. O `audio.wav` das cenas continua no lugar
-
-#### Scenario: Cenas antigas desatualizadas (teste automatizado)
-- **WHEN** uma cena tem `voz_audio: "pf_dora"` e o narrador foi trocado
-- **THEN** a cena aparece desatualizada
-
-#### Scenario: Segunda inicialização (teste automatizado)
-- **WHEN** o backend reinicia depois da troca
-- **THEN** nenhuma voz muda de novo
-
 ### Requirement: Catálogo de vozes do VoxCPM2
 `GET /api/vozes` SHALL devolver o catálogo das vozes do VoxCPM2 no formato `{ vozes, avisos }`.
-- Cada voz SHALL trazer: `id` qualificado `voxcpm/<id>`, `provedor`, `voice_id`, `nome`, `idioma`, `genero`, `faixa_etaria`, `origem` e `padrao`.
+- Cada voz SHALL trazer: `id` qualificado `voxcpm/<id>`, `provedor`, `voice_id`, `nome`, `idioma` (`pt`, `en` ou nulo), `genero`, `faixa_etaria`, `origem` e `padrao`. A voz padrão clonada SHALL trazer também `fonte`, `licenca` e `link_fonte`.
 - Um id sem prefixo, ou com um prefixo diferente de `voxcpm/`, SHALL ser recusado com erro em pt-BR.
 - Com o VoxCPM2 indisponível, `vozes` SHALL ser vazio e `avisos` SHALL dizer o motivo. Sem placa NVIDIA com 8 GB, o aviso SHALL dizer que a voz exige uma.
 - A resposta SHALL ser 200, nunca 500.
 
 #### Scenario: Catálogo com o VoxCPM2 (teste automatizado)
-- **WHEN** o VoxCPM2 está pronto e há uma voz desenhada salva
-- **THEN** a resposta traz `voxcpm/<id>` com `provedor: "voxcpm"`, `origem: "design"`, idioma `pt-BR`, gênero e faixa etária
+- **WHEN** o VoxCPM2 está pronto e há uma voz desenhada pelo usuário, `padrao-adulto_f1` e `padrao-en_adulto_f1` (clonada)
+- **THEN** a resposta traz as três com `provedor: "voxcpm"`, gênero e faixa etária: a do usuário com `origem: "design"` e `idioma` nulo, a segunda com `idioma: "pt"`, e a terceira com `idioma: "en"`, `origem: "clonada"`, `fonte` e `licenca`
 
 #### Scenario: Sem GPU compatível (teste automatizado)
 - **WHEN** a sonda do VoxCPM2 informa que não há GPU NVIDIA com 8 GB
@@ -172,7 +153,7 @@ Cada voz devolvida por `GET /api/vozes` SHALL trazer o `genero` salvo na voz do 
 - **THEN** cada uma das quatro grava um caminho temporário distinto. A última recebe 400, sem gerar áudio
 
 ### Requirement: Voz fixa por dono
-Cada voz de narrador ou de personagem SHALL ser persistida como id qualificado `voxcpm/<id>`. O mesmo dono SHALL usar a mesma voz em todas as cenas e episódios até o usuário trocar. Trocar a voz de um dono com áudio SHALL marcar as cenas desse dono como desatualizadas. O narrador de um projeto novo SHALL ser `voxcpm/padrao-narrador_f`.
+Cada voz de narrador ou de personagem SHALL ser persistida como id qualificado `voxcpm/<id>`. O mesmo dono SHALL usar a mesma voz em todas as cenas e episódios até o usuário trocar. Trocar a voz de um dono com áudio SHALL marcar as cenas desse dono como desatualizadas. O narrador de um projeto novo SHALL ser a voz padrão de narrador feminina do idioma do canal da série: `voxcpm/padrao-narrador_f` em canal `pt` ou sem canal, e `voxcpm/padrao-en_narrador_f` em canal `en`. Mudar o idioma do canal SHALL NOT trocar a voz de nenhum dono.
 
 #### Scenario: Voz salva qualificada (teste automatizado)
 - **WHEN** o usuário salva a voz do narrador como `voxcpm/abc`
@@ -183,32 +164,51 @@ Cada voz de narrador ou de personagem SHALL ser persistida como id qualificado `
 - **THEN** as cenas de "Ana" aparecem desatualizadas
 
 #### Scenario: Narrador padrão (teste automatizado)
-- **WHEN** um projeto é criado sem voz de narrador
-- **THEN** o narrador fica `voxcpm/padrao-narrador_f`
+- **WHEN** um projeto é criado sem voz de narrador num canal `pt` e outro num canal `en`
+- **THEN** o primeiro fica com `voxcpm/padrao-narrador_f` e o segundo com `voxcpm/padrao-en_narrador_f`
+
+#### Scenario: Idioma do canal trocado (teste automatizado)
+- **WHEN** o canal de uma série com narrador e personagens com voz passa de `pt` para `en`
+- **THEN** as vozes do narrador e dos personagens continuam as mesmas
 
 ### Requirement: Voz exclusiva e adequada do personagem
-A escolha automática de voz para um personagem SHALL usar como candidatas só as vozes do VoxCPM2 do workspace com o mesmo gênero e a mesma faixa etária do personagem (personagem sem faixa conta como adulto). SHALL tirar das candidatas:
-- as vozes que outro personagem do mesmo projeto já usa;
+A escolha automática de voz para um personagem SHALL usar como candidatas só as vozes do VoxCPM2 do workspace com o mesmo gênero e a mesma faixa etária do personagem (personagem sem faixa conta como adulto) e que servem ao idioma do canal da série (requisito "Idioma da voz"). SHALL tirar das candidatas:
 - a voz do narrador do projeto;
-- as vozes padrão de narrador (`padrao-narrador_m` e `padrao-narrador_f`).
+- as vozes padrão de narrador, dos dois idiomas.
 
-A voz escolhida SHALL ser a primeira candidata na ordem do catálogo (vozes padrão primeiro). Sem candidata, ou com o personagem sem gênero, o personagem SHALL ficar sem voz. A escolha SHALL ser determinística para o mesmo banco e o mesmo projeto.
+A voz escolhida SHALL ser:
+1. a primeira candidata que nenhum outro personagem do projeto usa, na ordem do catálogo (vozes padrão primeiro);
+2. sem candidata livre, a candidata usada por menos personagens do projeto; no empate, a primeira na ordem do catálogo.
+
+Sem nenhuma candidata, ou com o personagem sem gênero, o personagem SHALL ficar sem voz; a escolha SHALL NOT cair em outra faixa, outro gênero nem outro idioma. A escolha SHALL ser determinística para o mesmo banco e o mesmo projeto. A escolha manual continua exclusiva: o usuário SHALL NOT poder dar a um personagem a voz de outro personagem ou do narrador do mesmo projeto.
 
 #### Scenario: Vozes diferentes no mesmo projeto (teste automatizado)
-- **WHEN** o banco tem as 14 vozes padrão e três personagens femininas adultas novas recebem voz em sequência no mesmo projeto
-- **THEN** a primeira recebe `voxcpm/padrao-adulto_f1`, a segunda `voxcpm/padrao-adulto_f2` e a terceira fica sem voz
+- **WHEN** o banco tem as vozes padrão e quatro personagens femininas adultas novas recebem voz em sequência numa série de canal `pt`
+- **THEN** elas recebem `voxcpm/padrao-adulto_f1`, `f2`, `f3` e `f4`, nessa ordem
+
+#### Scenario: Reaproveita a menos usada (teste automatizado)
+- **WHEN** a mesma série ganha a quinta e a sexta personagens femininas adultas
+- **THEN** a quinta recebe `voxcpm/padrao-adulto_f1` e a sexta `voxcpm/padrao-adulto_f2`, e nenhuma fica sem voz
+
+#### Scenario: Conjunto do idioma do canal (teste automatizado)
+- **WHEN** um homem adulto novo recebe voz numa série de canal `en`
+- **THEN** ele recebe `voxcpm/padrao-en_adulto_m1`, e nunca uma voz do conjunto `pt`
 
 #### Scenario: Faixa e gênero respeitados (teste automatizado)
 - **WHEN** o banco só tem vozes adultas e o enredo cria um menino criança
 - **THEN** o menino fica sem voz, em vez de receber uma voz adulta
 
 #### Scenario: Narrador fora (teste automatizado)
-- **WHEN** o narrador do projeto usa `voxcpm/padrao-adulto_m1` e um homem adulto novo recebe voz
-- **THEN** ele recebe `voxcpm/padrao-adulto_m2`, e nunca uma voz `padrao-narrador_*`
+- **WHEN** o narrador do projeto usa `voxcpm/padrao-adulto_m1` e cinco homens adultos novos recebem voz
+- **THEN** eles recebem `padrao-adulto_m2`, `m3`, `m4`, `m2` e `m3`, e nunca a voz do narrador nem uma voz padrão de narrador
 
 #### Scenario: Banco vazio ou sem gênero (teste automatizado)
 - **WHEN** o banco está vazio, ou o personagem não tem gênero
 - **THEN** o personagem fica sem voz
+
+#### Scenario: Escolha manual continua exclusiva (teste automatizado)
+- **WHEN** "Ana" usa `voxcpm/padrao-adulto_f1` e o usuário tenta salvar essa voz em "Bia"
+- **THEN** a resposta é o erro em pt-BR que cita "Ana"; e salvar outro campo de um personagem que já tem voz repetida é aceito
 
 ### Requirement: Bloqueio de áudio e vídeo sem voz
 No modo "personagens", enquanto algum personagem do projeto estiver sem voz, o backend SHALL recusar com 409 e mensagem em pt-BR que cita os personagens sem voz e sugere criar ou escolher uma voz:
@@ -235,18 +235,13 @@ A geração de roteiro e de imagens SHALL continuar liberada. No modo "narrado" 
 - **WHEN** "Rui" recebe uma voz exclusiva e o áudio é pedido de novo
 - **THEN** o job é enfileirado
 
-### Requirement: Ajuste das vozes dos projetos existentes
-Na inicialização, o backend SHALL aplicar a regra de voz exclusiva aos projetos existentes, percorrendo os personagens de cada projeto na ordem de criação (o mais antigo primeiro):
-- o primeiro dono de uma voz a mantém;
-- um personagem cuja voz já tem dono no projeto, ou é a do narrador, ou é uma voz padrão de narrador, perde essa voz;
-- todo personagem sem voz recebe uma voz pela regra "Voz exclusiva e adequada do personagem" ou fica sem voz.
+### Requirement: Voz para os personagens sem voz dos projetos existentes
+Na inicialização, depois de semear as vozes padrão, o backend SHALL dar voz aos personagens sem voz dos projetos existentes, pela regra "Voz exclusiva e adequada do personagem", percorrendo os personagens de cada projeto na ordem de criação (o mais antigo primeiro). Personagem que já tem voz SHALL NOT ser alterado, mesmo com voz repetida. Fichas de objeto e de cenário SHALL ser ignoradas. O ajuste SHALL ser idempotente, e as cenas dos personagens que ganharam voz ficam desatualizadas.
 
-O ajuste SHALL ser idempotente, e as cenas dos personagens cuja voz mudou ficam desatualizadas.
+#### Scenario: Série travada ganha voz (teste automatizado)
+- **WHEN** um projeto de canal `pt` tem três homens adultos, os dois primeiros com `padrao-adulto_m1` e `padrao-adulto_m2` e o terceiro sem voz, e o backend inicia
+- **THEN** o terceiro recebe `voxcpm/padrao-adulto_m3`, os outros não mudam, e iniciar de novo não muda nada
 
-#### Scenario: Voz dividida (teste automatizado)
-- **WHEN** um projeto tem "Ana" e "Bia" (femininas adultas) com `voxcpm/padrao-adulto_f1` e "Caio" (masculino adulto) com `voxcpm/padrao-narrador_m`
-- **THEN** "Ana" mantém a voz, "Bia" recebe `voxcpm/padrao-adulto_f2` e "Caio" recebe `voxcpm/padrao-adulto_m1`; rodar de novo não muda nada
-
-#### Scenario: Sem voz livre (teste automatizado)
-- **WHEN** um projeto tem três homens adultos com a mesma voz
-- **THEN** os dois primeiros ficam com `padrao-adulto_m1` e `padrao-adulto_m2` (na ordem de criação), e o terceiro fica sem voz
+#### Scenario: Voz repetida preservada (teste automatizado)
+- **WHEN** um projeto tem "Ana" e "Bia" com a mesma voz e o backend inicia
+- **THEN** as duas continuam com essa voz
