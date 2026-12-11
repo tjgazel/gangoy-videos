@@ -12,7 +12,8 @@ import {
 } from '../../../backend/voz/voz'
 import { VOZES_PADRAO, id_voz_padrao } from '../../../compartilhado/contratos/vozes_padrao'
 
-const padrao: VozBanco[] = VOZES_PADRAO.map((v) => ({
+// O conjunto pt (o do canal pt, D7): as clonadas entram como qualquer voz do banco.
+const padrao: VozBanco[] = VOZES_PADRAO.filter((v) => v.idioma === 'pt').map((v) => ({
   id: `voxcpm/${id_voz_padrao(v.chave)}`,
   genero: v.genero,
   faixa_etaria: v.faixa_etaria,
@@ -46,22 +47,27 @@ describe('id_para_assinatura', () => {
 })
 
 describe('escolher_voz (voz exclusiva por gênero e faixa)', () => {
-  it('três mulheres adultas no mesmo projeto: f1, f2 e a terceira sem voz', () => {
+  it('quatro mulheres adultas recebem f1 a f4; a quinta repete a menos usada (f1)', () => {
     const narr = 'voxcpm/padrao-narrador_f'
-    expect(escolher_voz(padrao, 'feminino', [], narr, 'adulto')).toBe('voxcpm/padrao-adulto_f1')
-    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1'], narr)).toBe('voxcpm/padrao-adulto_f2')
-    expect(escolher_voz(padrao, 'feminino', ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2'], narr)).toBeNull()
+    const f = (n: number) => `voxcpm/padrao-adulto_f${n}`
+    expect(escolher_voz(padrao, 'feminino', [], narr, 'adulto')).toBe(f(1))
+    expect(escolher_voz(padrao, 'feminino', [f(1)], narr)).toBe(f(2))
+    expect(escolher_voz(padrao, 'feminino', [f(1), f(2)], narr)).toBe(f(3))
+    expect(escolher_voz(padrao, 'feminino', [f(1), f(2), f(3)], narr)).toBe(f(4))
+    expect(escolher_voz(padrao, 'feminino', [f(1), f(2), f(3), f(4)], narr)).toBe(f(1))
   })
 
   it('narradores padrão nunca entram, mesmo com as adultas em uso', () => {
-    const em_uso = ['voxcpm/padrao-adulto_f1', 'voxcpm/padrao-adulto_f2']
-    expect(escolher_voz(padrao, 'feminino', em_uso, 'voxcpm/padrao-narrador_m')).toBeNull()
+    const em_uso = [1, 2, 3, 4].map((n) => `voxcpm/padrao-adulto_f${n}`)
+    expect(escolher_voz(padrao, 'feminino', em_uso, 'voxcpm/padrao-narrador_m')).toBe('voxcpm/padrao-adulto_f1')
   })
 
-  it('narrador do projeto com adulto_m1: o homem novo recebe adulto_m2, nunca padrao-narrador_*', () => {
-    const r = escolher_voz(padrao, 'masculino', [], 'voxcpm/padrao-adulto_m1', 'adulto')
-    expect(r).toBe('voxcpm/padrao-adulto_m2')
-    expect(escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m2'], 'voxcpm/padrao-adulto_m1')).toBeNull()
+  it('narrador do projeto com adulto_m1: o homem novo recebe adulto_m2, depois m3 e m4, nunca padrao-narrador_*', () => {
+    const narr = 'voxcpm/padrao-adulto_m1'
+    expect(escolher_voz(padrao, 'masculino', [], narr, 'adulto')).toBe('voxcpm/padrao-adulto_m2')
+    expect(escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m2'], narr)).toBe('voxcpm/padrao-adulto_m3')
+    expect(escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m2', 'voxcpm/padrao-adulto_m3'], narr)).toBe('voxcpm/padrao-adulto_m4')
+    expect(escolher_voz(padrao, 'masculino', ['voxcpm/padrao-adulto_m2', 'voxcpm/padrao-adulto_m3', 'voxcpm/padrao-adulto_m4'], narr)).toBe('voxcpm/padrao-adulto_m2')
   })
 
   it('criança e idoso recebem vozes da própria faixa', () => {

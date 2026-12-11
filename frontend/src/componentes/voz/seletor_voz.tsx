@@ -13,7 +13,7 @@
 //  - `data-testid` vai ao campo (combobox); `className`, ao contêiner.
 import { useId, useMemo, useState } from 'react'
 import { Volume2, LoaderCircle } from 'lucide-react'
-import { excluir_voz_local, type UsoVoz } from '@/api'
+import { excluir_voz_local, type IdiomaVoz, type UsoVoz } from '@/api'
 import { mesma_voz, normalizar_id_voz, vozes_do_seletor, type GeneroSeletor, type VozSeletor } from '@/componentes/voz/ordem_vozes'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
@@ -33,6 +33,8 @@ export interface SeletorVozProps {
   label?: string
   disabled?: boolean
   genero?: GeneroSeletor
+  // vozes-ampliadas · 4.2 · Idioma do canal da série: mostra só as vozes dele e as sem idioma.
+  idioma?: IdiomaVoz | null
   dono?: DonoVoz
   uso?: UsoVoz[]
   ignorar_episodio?: number
@@ -61,7 +63,7 @@ export function SeletorVoz(p: SeletorVozProps) {
     return outro ? `usada por ${outro.nome}` : null
   }
 
-  const itens = useMemo(() => vozes_do_seletor(p.items, p.genero, p.valor), [p.items, p.genero, p.valor])
+  const itens = useMemo(() => vozes_do_seletor(p.items, p.genero, p.valor, p.idioma), [p.items, p.genero, p.valor, p.idioma])
   // O id pode chegar sem o prefixo `voxcpm/`; o Select recebe o id do item que é a mesma voz.
   const valor_select = p.items.find((i) => mesma_voz(i.id, p.valor))?.id ?? p.valor ?? ''
   const nome_atual = p.items.find((i) => i.id === valor_select)?.nome ?? (valor_select || undefined)

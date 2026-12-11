@@ -1,4 +1,4 @@
-// Cabeçalho do card: avatar (inicial ou ícone do tipo), nome, chip de origem e chip "Sem voz".
+// Cabeçalho do card: avatar (inicial ou ícone do tipo), nome, chip de origem e chips "Sem voz" e "Voz repetida".
 import { Box, Mountain } from 'lucide-react'
 import type { Personagem } from '@/api'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -8,9 +8,11 @@ export interface CabecalhoPersonagemProps {
   personagem: Personagem
   eh_personagem: boolean
   sem_voz: boolean
+  // vozes-ampliadas · 4.4 · Nomes dos outros personagens que usam a mesma voz.
+  repetida_com?: string[]
 }
 
-export function CabecalhoPersonagem({ personagem, eh_personagem, sem_voz }: CabecalhoPersonagemProps) {
+export function CabecalhoPersonagem({ personagem, eh_personagem, sem_voz, repetida_com = [] }: CabecalhoPersonagemProps) {
   const Icone = personagem.tipo === 'cenario' ? Mountain : Box
   return (
     <div className="mb-3 flex items-center gap-3">
@@ -29,6 +31,11 @@ export function CabecalhoPersonagem({ personagem, eh_personagem, sem_voz }: Cabe
       </Badge>
       {sem_voz && (
         <Badge className="bg-destructive/15 text-destructive" data-testid="chip-sem-voz">Sem voz</Badge>
+      )}
+      {repetida_com.length > 0 && (
+        <Badge className="bg-aviso/15 text-aviso" data-testid="chip-voz-repetida">
+          Voz repetida com {repetida_com.join(', ')}
+        </Badge>
       )}
     </div>
   )

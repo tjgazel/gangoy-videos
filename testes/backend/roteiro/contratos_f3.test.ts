@@ -33,12 +33,13 @@ describe('F3 T-2.2 · projeto — modo de voz', () => {
     }
   })
 
-  it('projeto_sem_campos_de_voz_aceita_defaults_narrado_e_narradora_padrao', () => {
+  it('projeto_sem_campos_de_voz_aceita_default_narrado_e_deixa_a_narradora_para_a_criacao', () => {
     const r = validar_projeto(projeto_base)
     expect(r.valido).toBe(true)
     if (r.valido) {
       expect(r.valor.modo_voz).toBe('narrado')
-      expect(r.valor.voz_narrador).toBe('voxcpm/padrao-narrador_f')
+      // vozes-ampliadas · 3.3: o narrador padrão depende do idioma do canal e é posto na criação (`projetos.ts`).
+      expect(r.valor.voz_narrador).toBeUndefined()
     }
   })
 

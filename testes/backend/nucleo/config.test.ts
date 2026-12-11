@@ -14,8 +14,14 @@ describe('carregar_config', () => {
     expect(c.url_ollama).toContain(':11434')
     expect(c.url_comfyui).toContain(':8188')
     expect(c.dir_migrations).toBe(path.join(cwd, 'banco', 'migrations'))
+    expect(c.dir_vozes_padrao).toBe(path.join(cwd, 'banco', 'vozes_padrao'))
     expect(c.workspace_padrao).toBe(path.join(cwd, 'GangoyVideosWorkspace'))
     expect(c.dir_dados).toBe(path.join(cwd, 'dados'))
+  })
+
+  it('GANGOY_DIR_VOZES_PADRAO vence o padrão', () => {
+    const dir = path.resolve('minhas_vozes')
+    expect(carregar_config({ GANGOY_DIR_VOZES_PADRAO: dir }, path.resolve('x')).dir_vozes_padrao).toBe(dir)
   })
 
   it('GANGOY_DIR_DADOS vence o padrão', () => {

@@ -36,6 +36,23 @@ describe('vozes_do_seletor', () => {
     ])
   })
 
+  it('Filtro por idioma: cenário da spec', () => {
+    const lista: VozSeletor[] = [
+      v('voxcpm/padrao-adulto_f1', 'feminino', { padrao: true, idioma: 'pt' }),
+      v('voxcpm/padrao-en_adulto_f1', 'feminino', { padrao: true, idioma: 'en' }),
+      v('voxcpm/padrao-en_adulto_f2', 'feminino', { padrao: true, idioma: 'en' }),
+      v('voxcpm/minha_voz', 'feminino', { nome: 'Minha voz', origem: 'design', padrao: false, idioma: null }),
+    ]
+    expect(ids(vozes_do_seletor(lista, null, 'voxcpm/padrao-adulto_f1', 'en'))).toEqual([
+      'voxcpm/padrao-en_adulto_f1', 'voxcpm/padrao-en_adulto_f2', 'voxcpm/minha_voz', 'voxcpm/padrao-adulto_f1',
+    ])
+  })
+
+  it('sem idioma informado, não filtra por idioma', () => {
+    const lista: VozSeletor[] = [v('a', null, { idioma: 'pt' }), v('b', null, { idioma: 'en' })]
+    expect(ids(vozes_do_seletor(lista, null, null))).toEqual(['a', 'b'])
+  })
+
   it('selecionada do próprio gênero não duplica', () => {
     expect(ids(vozes_do_seletor(BANCO, 'masculino', 'voxcpm/padrao-adulto_m1'))).toEqual(['voxcpm/padrao-adulto_m1'])
   })

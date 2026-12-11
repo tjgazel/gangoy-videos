@@ -12,6 +12,7 @@ import type { Personagem } from '../personagens/personagens'
 import { listar_personagens, inserir_personagem_do_modelo, completar_semente, so_personagens, type TipoFicha } from '../personagens/personagens'
 import { escolher_voz, type FaixaEtaria, type VozBanco } from '../voz/voz'
 import { vozes_do_elenco } from '../voz/vozes_locais'
+import { idioma_do_projeto } from '../voz/palavras_cena'
 import { obter_projeto } from '../projetos/projetos'
 import { obter_config } from '../nucleo/banco'
 import { faixa_duracao } from '../modelos/visuais'
@@ -483,9 +484,10 @@ export function pedido_das_fases(modelo: string, prompt: string): PedidoChatOlla
 // D-6: o banco de vozes é lido antes do BEGIN, e só quando alguém precisa de voz.
 // vozes-padrao · 2.2 · D5 · O banco são as vozes do VoxCPM2 do workspace (tabela `vozes_locais`),
 // mesmo com o motor desligado: as padrão na ordem da lista, depois as do usuário.
-function ler_vozes_elenco(banco: DatabaseSync, plano: PlanoCast): VozBanco[] {
+// vozes-ampliadas · 3.2 · D7: só as vozes do idioma do canal do projeto (ou sem idioma).
+function ler_vozes_elenco(banco: DatabaseSync, plano: PlanoCast, canal_id: string | null): VozBanco[] {
   const precisa_de_voz = plano.criar.length > 0 || plano.completar.length > 0
-  return precisa_de_voz ? vozes_do_elenco(banco) : []
+  return precisa_de_voz ? vozes_do_elenco(banco, idioma_do_projeto(banco, canal_id) === 'en' ? 'en' : 'pt') : []
 }
 
 // Antes do BEGIN: o que o modelo escreveu em português nos campos em inglês é traduzido (o Ollama
@@ -629,7 +631,7 @@ export async function gerar_enredo(
   await garantir_ingles_do_enredo(chat, modelo, enredo.cenas, plano, signal)
 
   // D-6: o banco de vozes é lido antes do BEGIN, e só quando alguém precisa de voz.
-  const vozes = ler_vozes_elenco(banco, plano)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
 
   const agora = Date.now()
   const cenas: Cena[] = []
@@ -1028,7 +1030,7 @@ async function gerar_plano_resumo(
     k > 0 ? (projeto.enredo ?? '') : '',
   )
   const plano = planejar_cast(personagens, { personagens: planejado.personagens, cenas: [] })
-  const vozes = ler_vozes_elenco(banco, plano)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
   const paginas = ler_paginas_do_recorte(banco, projeto_id, documento)
   const por_numero = new Map(planejado.episodios.map((e) => [e.numero, e]))
 
@@ -1135,7 +1137,7 @@ export async function gerar_plano(
     // 4.9 · D9: sem documento, os blocos de cada episódio são os momentos.
     blocos_de = (i) => (plano_ollama.episodios[i].momentos ?? []).map((m) => m.trim())
   }
-  const vozes = ler_vozes_elenco(banco, plano)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
 
   const agora = Date.now()
   abortar_se_cancelado(signal)
@@ -1800,7 +1802,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
   const fichas_novas: FichasPlano = { objetos: resposta.objetos, cenarios: resposta.cenarios }
   const { nome_canonico: canonico_bloco, tipos: tipos_bloco } = mapa_fichas_bloco(todas_fichas, plano, fichas_novas)
   await garantir_ingles_do_enredo(chat, modelo, resposta.cenas, plano, signal)
-  const vozes = ler_vozes_elenco(banco, plano)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
   const ultimo_bloco = k === blocos.length
 
   const agora = Date.now()

@@ -10,7 +10,7 @@ import { VOZES_PADRAO, id_voz_padrao } from '../../../compartilhado/contratos/vo
 import { banco_temporario, episodios_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import { aprovar_pacotes_de_teste } from '../../apoio/pacote_aprovado'
 
-// As 14 vozes padrão, como o boot as semeia no workspace.
+// As vozes padrão (lista real de 52), como o boot as semeia no workspace.
 function semear_padrao(banco: BancoTemporario['banco']): void {
   semear_vozes(banco, VOZES_PADRAO.map((v) => ({ id: id_voz_padrao(v.chave), genero: v.genero, faixa_etaria: v.faixa_etaria })))
 }
@@ -84,7 +84,7 @@ describe('enredo_faixa_etaria', () => {
     expect(listar_personagens(tmp.banco, id).find((p) => p.nome === 'Dita')!.voz).toBe('voxcpm/voz_da_avo')
   })
 
-  it('Elenco maior que as vozes: dois homens adultos recebem m1 e m2, o terceiro fica sem voz', async () => {
+  it('Três homens adultos recebem m1, m2 e m3 (a lista padrão ampliada)', async () => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)
     semear_padrao(tmp.banco)
@@ -98,7 +98,28 @@ describe('enredo_faixa_etaria', () => {
     const todos = listar_personagens(tmp.banco, id)
     expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
     expect(todos.find((p) => p.nome === 'Ivo')!.voz).toBe('voxcpm/padrao-adulto_m2')
-    expect(todos.find((p) => p.nome === 'Zeca')!.voz).toBeNull()
+    expect(todos.find((p) => p.nome === 'Zeca')!.voz).toBe('voxcpm/padrao-adulto_m3')
+  })
+
+  it('Quando as vozes da combinação esgotam, o terceiro reaproveita a menos usada em vez de ficar sem voz', async () => {
+    tmp = banco_temporario()
+    const id = projeto_de_teste(tmp.banco)
+    semear_vozes(tmp.banco, [
+      { id: 'padrao-adulto_m1', genero: 'masculino', faixa_etaria: 'adulto' },
+      { id: 'padrao-adulto_m2', genero: 'masculino', faixa_etaria: 'adulto' },
+    ])
+    const fake = chat_duas_fases([
+      ficha('Rui', { faixa_etaria: 'adulto' }),
+      ficha('Ivo', { faixa_etaria: 'adulto' }),
+      ficha('Zeca', { faixa_etaria: 'adulto' }),
+    ])
+    await gerar_plano(tmp.banco, id, { chat: fake.chat })
+    aprovar_pacotes_de_teste(tmp.banco, id)
+    const todos = listar_personagens(tmp.banco, id)
+    expect(todos.find((p) => p.nome === 'Rui')!.voz).toBe('voxcpm/padrao-adulto_m1')
+    expect(todos.find((p) => p.nome === 'Ivo')!.voz).toBe('voxcpm/padrao-adulto_m2')
+    // Empate em um uso cada: a primeira da lista é reaproveitada.
+    expect(todos.find((p) => p.nome === 'Zeca')!.voz).toBe('voxcpm/padrao-adulto_m1')
   })
 
   it('Voz já usada por um personagem do projeto não é dada a um novo', async () => {

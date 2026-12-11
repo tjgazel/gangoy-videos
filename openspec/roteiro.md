@@ -17,12 +17,13 @@ Exceção só por dependência real (o treinador precisa de vídeos publicados).
 | 5 | modelo-padrao | feito | Um modelo do Ollama só, com visão, escolhido na tela Sistema e usado por todos os jobs de IA; sai a escolha por projeto e as regras de fallback espalhadas, para o Ollama não trocar de modelo na GPU |
 | 6 | formatos | feito | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
 | 7 | pacote-publicacao | feito | Título, promessa e capa definidos antes do roteiro; descrição, tags |
-| 8 | vozes-ampliadas | a planejar, próxima | Mais vozes padrão por gênero e idade (hoje 2 por combinação; personagem fica sem voz quando esgota), conjunto próprio para canal `en` (as atuais são descritas como brasileiras) e reaproveitar a voz menos usada em vez de deixar sem voz |
-| 9 | referencias-visuais | a planejar | Personagens e cenários com imagem de referência aprovada; cena gerada consultando as referências |
-| 10 | tipos-de-cena | planejada (ajustar; delta de painel-projeto sem o modelo do Ollama, depois da modelo-padrao) | Gráficos, imagem animada e vídeo IA por cena; música e efeitos. Ajustar ao formato e às referências visuais |
-| 11 | checagens-e-revisao | a planejar | Checagens automáticas e painel Aprovar/Reprovar do episódio pronto |
-| 12 | esteira-e-publicacao | a planejar | Produção em lote, shorts, publicação agendada no YouTube |
-| 13 | treinador | a planejar | Análise dos resultados do próprio canal e recomendações |
+| 8 | vozes-ampliadas | planejada, próxima | Mais vozes padrão por gênero e idade (hoje 2 por combinação; personagem fica sem voz quando esgota), conjunto próprio para canal `en` (as atuais são descritas como brasileiras) e reaproveitar a voz menos usada em vez de deixar sem voz |
+| 9 | vozes-das-referencias | a planejar | Voz desenhada (nunca clonada) a partir do narrador das referências estudadas: o estudo passa a registrar gênero, idade aparente, tom e sotaque do narrador, e o VoxCPM2 desenha uma voz própria com esse perfil |
+| 10 | referencias-visuais | a planejar | Personagens e cenários com imagem de referência aprovada; cena gerada consultando as referências |
+| 11 | tipos-de-cena | planejada (ajustar; delta de painel-projeto sem o modelo do Ollama, depois da modelo-padrao) | Gráficos, imagem animada e vídeo IA por cena; música e efeitos. Ajustar ao formato e às referências visuais |
+| 12 | checagens-e-revisao | a planejar | Checagens automáticas e painel Aprovar/Reprovar do episódio pronto |
+| 13 | esteira-e-publicacao | a planejar | Produção em lote, shorts, publicação agendada no YouTube |
+| 14 | treinador | a planejar | Análise dos resultados do próprio canal e recomendações |
 
 ## Pendências transversais
 - **Site público** (política de privacidade, termos, início): repositório separado em `D:\Projects\gangoy-videos-site-github` (GitHub Pages, `<usuario>.github.io`). Exigido pelo Google para publicar o app OAuth e pela auditoria dos YouTube API Services.

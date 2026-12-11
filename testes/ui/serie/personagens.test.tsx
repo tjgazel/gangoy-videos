@@ -1,6 +1,6 @@
 // Tarefa 6.4 (frontend-react) · etapa Personagens e card_personagem (porte de testes/ui/etapa_personagens,
 // etapas_lista e card_personagem).
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -411,6 +411,55 @@ describe('card_personagem', () => {
     await user.click(screen.getByTestId('btn-criar-voz-personagem'))
     await user.click(screen.getByText('salvar-falso'))
     expect(await screen.findByTestId('personagem-erro')).toHaveTextContent('já é usada por')
+  })
+
+  // vozes-ampliadas · 4.4 · Voz repetida (D9): chip com o nome do outro e "Criar voz" pelo cartão.
+  const compartilhada = (id: string, nome: string, extra: Partial<Personagem> = {}) =>
+    ({ ...rui, id, nome, genero: 'feminino', faixa_etaria: 'adulto', voz: 'voxcpm/padrao-adulto_f1', ...extra }) as Personagem
+
+  it('Chip no cartão: "Voz repetida" com o nome do outro, só em quem divide a voz', () => {
+    const a = compartilhada('pa', 'Ana')
+    const e = compartilhada('pe', 'Eva')
+    const b = compartilhada('pb', 'Bia', { voz: 'voxcpm/padrao-adulto_f2' })
+    com_modo('personagens')
+    useProjetoAtualStore.setState({ personagens: [a, e, b] as never })
+    const { unmount } = montar_card({ personagem: a })
+    expect(screen.getByTestId('chip-voz-repetida')).toHaveTextContent('Voz repetida')
+    expect(screen.getByTestId('chip-voz-repetida')).toHaveTextContent('Eva')
+    expect(screen.queryByTestId('chip-sem-voz')).not.toBeInTheDocument()
+    expect(screen.getByTestId('btn-criar-voz-personagem')).toBeInTheDocument()
+    unmount()
+    montar_card({ personagem: e })
+    expect(screen.getByTestId('chip-voz-repetida')).toHaveTextContent('Ana')
+    cleanup()
+    montar_card({ personagem: b })
+    expect(screen.queryByTestId('chip-voz-repetida')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('btn-criar-voz-personagem')).not.toBeInTheDocument()
+  })
+
+  it('Criar voz pelo chip: abre com gênero e faixa, atribui a voz e o chip some dos dois cartões', async () => {
+    const user = userEvent.setup()
+    const a = compartilhada('pa', 'Ana')
+    const e = compartilhada('pe', 'Eva')
+    com_modo('personagens')
+    useProjetoAtualStore.setState({ personagens: [a, e] as never })
+    const salvar = vi.fn(async () => {
+      useProjetoAtualStore.setState({ personagens: [a, { ...e, voz: 'voxcpm/rui' }] as never })
+    })
+    const dois = () => (
+      <>
+        <CardPersonagem personagem={useProjetoAtualStore.getState().personagens[0] as Personagem} vozes={vozes} salvar={vi.fn()} />
+        <CardPersonagem personagem={useProjetoAtualStore.getState().personagens[1] as Personagem} vozes={vozes} salvar={salvar} />
+      </>
+    )
+    const r = render(dois())
+    expect(screen.getAllByTestId('chip-voz-repetida')).toHaveLength(2)
+    await user.click(screen.getAllByTestId('btn-criar-voz-personagem')[1]!)
+    expect(criar_voz.props).toMatchObject({ genero_inicial: 'feminino', faixa_inicial: 'adulto' })
+    await user.click(screen.getByText('salvar-falso'))
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith({ voz: 'voxcpm/rui' }))
+    r.rerender(dois())
+    expect(screen.queryAllByTestId('chip-voz-repetida')).toHaveLength(0)
   })
 
   // voz-exclusiva-personagem · 5.3 · "Voz em uso indisponível no seletor": o card monta o mapa pelo store.

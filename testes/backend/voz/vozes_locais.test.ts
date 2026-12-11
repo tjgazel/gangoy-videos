@@ -222,3 +222,25 @@ describe('nome único de voz', () => {
     expect(total()).toBe(1)
   })
 })
+
+// vozes-ampliadas · 2.1 · idioma e origem da voz (spec voz-local-voxcpm "Criar voz desenhada" e "Idioma da voz").
+describe('idioma e origem da voz', () => {
+  it('voz criada pelo usuário fica sem idioma e sem origem', async () => {
+    const d = vozes.criar_desenhada({ nome: 'Minha', descricao: 'voz de teste', semente: 1 })
+    expect(d).toMatchObject({ idioma: null, fonte: null, licenca: null, link_fonte: null })
+    const c = await vozes.clonar({ nome: 'Clone', arquivo_origem: origem, autorizacao: true })
+    expect(c).toMatchObject({ idioma: null, fonte: null, licenca: null, link_fonte: null })
+    expect(vozes.obter(d.id)!.idioma).toBe(null)
+  })
+
+  it('desenhada padrão grava o idioma da lista; as 14 atuais ficam em pt', () => {
+    const lista = [
+      { chave: 'en_adulto_f1', nome: 'Woman', tipo: 'desenhada', idioma: 'en', papel: 'personagem', genero: 'feminino', faixa_etaria: 'adulto', semente: 1, descricao: 'An American woman' },
+      { chave: 'adulto_f1', nome: 'Mulher', tipo: 'desenhada', idioma: 'pt', papel: 'personagem', genero: 'feminino', faixa_etaria: 'adulto', semente: 2, descricao: 'Uma brasileira' },
+    ] as const
+    const v = criar_vozes_locais({ banco: tmp.banco, workspace, ffprobe: ffprobe_falso, ffmpeg: ffmpeg_falso, vozes_padrao: lista })
+    v.semear_padrao()
+    expect(v.obter('padrao-en_adulto_f1')).toMatchObject({ idioma: 'en', fonte: null, licenca: null, link_fonte: null, padrao: true })
+    expect(v.obter('padrao-adulto_f1')!.idioma).toBe('pt')
+  })
+})

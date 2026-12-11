@@ -19,6 +19,7 @@ import { provedor_voxcpm_atual, sintetizar, type FuncaoSintetizar } from './serv
 import type { ProvedorVoxcpm } from './provedor_voxcpm'
 import { catalogo_vozes } from './provedores_voz'
 import { separar_provedor } from './voz'
+import { frase_previa } from '../../compartilhado/contratos/vozes_padrao'
 import { ErroOperacional } from '../nucleo/erros'
 import { pasta_cena } from '../nucleo/caminhos'
 
@@ -36,7 +37,6 @@ export interface ContextoRotasVoz {
   gpu_voz?: () => string
 }
 
-const FRASE_PREVIA = 'Olá! Esta é a minha voz para contar a história.'
 const TEXTO_PREVIA_MAX = 300
 
 export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
@@ -70,7 +70,7 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
       res.status(400).json({ erro: 'O texto da prévia deve ser uma string.', sugestao: 'Envie até 300 caracteres ou omita "texto" para ouvir a frase padrão.' })
       return
     }
-    const texto = typeof texto_bruto === 'string' ? texto_bruto.trim() : FRASE_PREVIA
+    const texto = typeof texto_bruto === 'string' ? texto_bruto.trim() : frase_previa(idioma_da_voz(banco, voz.trim()))
     if (texto.length < 1 || texto.length > TEXTO_PREVIA_MAX) {
       res.status(400).json({
         erro: `O texto da prévia deve ter de 1 a ${TEXTO_PREVIA_MAX} caracteres.`,
@@ -229,4 +229,11 @@ export function registrar_rotas_voz(app: Express, ctx: ContextoRotasVoz): void {
     }
     res.json({ alias: projeto.alias, cenas: estado_voz_cenas(banco, projeto, resolver_workspace()) })
   })
+}
+
+// Idioma da voz local pelo id qualificado (`voxcpm/<id>`); voz desconhecida ou do usuário fica sem idioma.
+function idioma_da_voz(banco: DatabaseSync, voz: string): 'pt' | 'en' | null {
+  const id = voz.includes('/') ? voz.slice(voz.indexOf('/') + 1) : voz
+  const linha = banco.prepare('SELECT idioma FROM vozes_locais WHERE id = ?').get(id) as { idioma: string | null } | undefined
+  return linha?.idioma === 'en' || linha?.idioma === 'pt' ? linha.idioma : null
 }

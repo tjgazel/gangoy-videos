@@ -10,6 +10,9 @@ import path from 'node:path'
 import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { canal_padrao } from '../../apoio/canal_padrao'
+import { criar_canal, editar_canal } from '../../../backend/canais/canais'
+import { criar_projeto as criar_projeto_modulo, obter_projeto } from '../../../backend/projetos/projetos'
+import { VOZES_PADRAO, type VozPadrao } from '../../../compartilhado/contratos/vozes_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -67,6 +70,8 @@ describe('F3 T-3.1 — CRUD com voz (HTTP)', () => {
     expect(projeto.modo_voz).toBe('narrado')
     // vozes-padrao · 2.2: o narrador de projeto novo é a narradora padrão do VoxCPM2.
     expect(projeto.voz_narrador).toBe('voxcpm/padrao-narrador_f')
+    // vozes-ampliadas · 3.3 · a resposta traz o idioma do canal
+    expect(projeto.canal_idioma).toBe('pt')
   })
 
   it('modo_pessoa_personagens_via_PUT: modo_voz personagens + pm_alex persistem (PUT e GET)', async () => {
@@ -229,5 +234,47 @@ describe('voz-exclusiva-personagem 2.1 — troca do narrador', () => {
       body: JSON.stringify(corpo_projeto_completo({ voz_narrador: 'voxcpm/voz-duda' })),
     })
     expect(resp.status).toBe(200)
+  })
+})
+
+// vozes-ampliadas · 3.3 · Narrador padrão pelo idioma do canal (lista injetada: a real ganha as `en` na 5.2).
+describe('vozes-ampliadas 3.3 — narrador padrão por idioma do canal', () => {
+  const narrador_en: VozPadrao = {
+    chave: 'en_narrador_f', nome: 'Narrator', tipo: 'desenhada', idioma: 'en', papel: 'narrador',
+    genero: 'feminino', faixa_etaria: 'adulto', semente: 1, descricao: 'A calm American woman, documentary narrator',
+  }
+  const lista = [...VOZES_PADRAO, narrador_en]
+  const dados = { titulo: 'Serie narradora', descricao: '', resolucao: '720p' as const, duracao_cena_s: 5, num_cenas: 5, modo_voz: 'narrado' as const }
+
+  it('canal pt: narradora padrão pt; canal en: narradora padrão en; ambos devolvem canal_idioma', () => {
+    const banco = inst!.banco
+    const pt = criar_canal(banco, { nome: 'Canal PT 33', idioma: 'pt' })
+    const en = criar_canal(banco, { nome: 'Canal EN 33', idioma: 'en' })
+    const a = criar_projeto_modulo(banco, { ...dados, canal_id: pt.id }, undefined, lista)
+    const b = criar_projeto_modulo(banco, { ...dados, titulo: 'Serie narradora en', canal_id: en.id }, undefined, lista)
+    expect(a.voz_narrador).toBe('voxcpm/padrao-narrador_f')
+    expect(a.canal_idioma).toBe('pt')
+    expect(b.voz_narrador).toBe('voxcpm/padrao-en_narrador_f')
+    expect(b.canal_idioma).toBe('en')
+  })
+
+  it('voz do narrador informada não é trocada pelo padrão', () => {
+    const banco = inst!.banco
+    const en = criar_canal(banco, { nome: 'Canal EN 33b', idioma: 'en' })
+    const p = criar_projeto_modulo(banco, { ...dados, titulo: 'Serie voz propria', voz_narrador: 'voxcpm/abc', canal_id: en.id }, undefined, lista)
+    expect(p.voz_narrador).toBe('voxcpm/abc')
+  })
+
+  it('canal trocado de pt para en: narrador e personagens ficam com as mesmas vozes', () => {
+    const banco = inst!.banco
+    const canal = criar_canal(banco, { nome: 'Canal troca 33', idioma: 'pt' })
+    const p = criar_projeto_modulo(banco, { ...dados, titulo: 'Serie troca', canal_id: canal.id }, undefined, lista)
+    banco.prepare(`INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, voz, criado_em) VALUES ('p-troca', ?, 'Ana', 'x', 's', 'voxcpm/padrao-adulto_f1', 1)`).run(p.id)
+    editar_canal(banco, canal.id, { idioma: 'en' })
+    const depois = obter_projeto(banco, p.id)!
+    expect(depois.canal_idioma).toBe('en')
+    expect(depois.voz_narrador).toBe('voxcpm/padrao-narrador_f')
+    const ana = banco.prepare("SELECT voz FROM personagens WHERE id = 'p-troca'").get() as { voz: string }
+    expect(ana.voz).toBe('voxcpm/padrao-adulto_f1')
   })
 })

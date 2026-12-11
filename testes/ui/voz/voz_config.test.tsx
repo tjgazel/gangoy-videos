@@ -194,7 +194,7 @@ describe('vozes padrão na configuração de voz', () => {
     const user = userEvent.setup()
     api.obter_vozes_padrao.mockResolvedValue({ faltam: 0, aviso: 'pendente' })
     await montar(pe)
-    expect(await screen.findByTestId('aviso-vozes-padrao')).toHaveTextContent('As 14 vozes padrão estão prontas para usar.')
+    expect(await screen.findByTestId('aviso-vozes-padrao')).toHaveTextContent('Há vozes padrão novas prontas para usar, em português e em inglês.')
     await user.click(screen.getByTestId('fechar-aviso-vozes-padrao'))
     await waitFor(() => expect(api.fechar_aviso_vozes_padrao).toHaveBeenCalledTimes(1))
     expect(screen.queryByTestId('aviso-vozes-padrao')).toBeNull()

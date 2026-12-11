@@ -22,6 +22,9 @@ asarUnpack:
 extraResources:
   - from: banco/migrations
     to: banco/migrations
+  # Amostras e fichas das vozes padrão (GANGOY_DIR_VOZES_PADRAO).
+  - from: banco/vozes_padrao
+    to: banco/vozes_padrao
   # Bundle do Remotion gerado no build (electron/scripts/bundle_video.cjs); GANGOY_DIR_VIDEO_BUNDLE.
   - from: out/video-bundle
     to: video-bundle

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { CriarVoz } from '@/componentes/voz/criar_voz'
+import { mesma_voz } from '@/componentes/voz/ordem_vozes'
 import { useProjetoAtualStore } from '@/stores/projeto_atual'
 import { CabecalhoPersonagem } from './personagem/cabecalho_personagem'
 import { CamposPersonagem } from './personagem/campos_personagem'
@@ -37,16 +38,21 @@ export function CardPersonagem({ personagem, vozes, uso, salvar, on_vozes_altera
   // voz-exclusiva-personagem · 5.2 · modo "personagens" e personagem sem voz salva: "Sem voz" e "Criar voz".
   const modo_voz = useProjetoAtualStore((s) => s.projeto?.modo_voz)
   const sem_voz = eh_personagem && modo_voz === 'personagens' && !personagem.voz?.trim()
+  // vozes-ampliadas · 4.4 · Voz repetida (D9): outro personagem do projeto usa a mesma voz. Não bloqueia nada.
+  const outros = useProjetoAtualStore((s) => s.personagens)
+  const repetida_com = eh_personagem
+    ? outros.filter((o) => o.id !== personagem.id && mesma_voz(o.voz, personagem.voz)).map((o) => o.nome)
+    : []
 
   return (
     <Card className="gap-3 p-4" data-testid="card-personagem">
-      <CabecalhoPersonagem personagem={personagem} eh_personagem={eh_personagem} sem_voz={sem_voz} />
+      <CabecalhoPersonagem personagem={personagem} eh_personagem={eh_personagem} sem_voz={sem_voz} repetida_com={repetida_com} />
       <CamposPersonagem
         personagem={personagem} valores={form.valores} vozes={vozes} uso={uso}
         eh_personagem={eh_personagem} salvando={form.salvando} traduzindo={traducao.traduzindo}
         on_mudar={form.mudar} on_traduzir={traducao.traduzir}
       />
-      {sem_voz && (
+      {(sem_voz || repetida_com.length > 0) && (
         <div className="flex justify-end">
           <Button
             variant="secondary" size="sm" disabled={form.salvando}

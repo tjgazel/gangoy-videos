@@ -116,23 +116,30 @@ export interface VozBanco {
   faixa_etaria: FaixaEtaria | null
 }
 
-// voz-exclusiva-personagem · D4 · Candidatas = vozes do mesmo gênero e da mesma faixa (faixa nula da voz
-// e do personagem conta como adulto), fora as já usadas por outros personagens do projeto, a voz do
-// narrador e as vozes padrão de narrador. Devolve a primeira candidata na ordem recebida (catálogo,
-// padrão primeiro). Sem candidata, sem gênero ou banco vazio → null: não cai em outra faixa, outro
-// gênero nem no banco inteiro, e o personagem fica sem voz.
+// vozes-ampliadas · 3.1 · D8 · Candidatas = vozes do mesmo gênero e da mesma faixa (faixa nula da voz
+// e do personagem conta como adulto), fora a voz do narrador do projeto e as vozes padrão de narrador.
+// `vozes_em_uso` traz uma entrada por personagem, com repetições. Escolhe a primeira candidata livre na
+// ordem recebida (catálogo, padrão primeiro); sem livre, a candidata menos usada, com empate pela
+// ordem do catálogo. Sem candidata, sem gênero ou banco vazio → null (não cai em outra faixa nem gênero).
 export function escolher_voz(vozes: VozBanco[], genero: GeneroVoz | null, vozes_em_uso: string[], voz_narrador?: string, faixa?: FaixaEtaria | null): string | null {
   if (vozes.length === 0 || !genero) return null
   const alvo: FaixaEtaria = faixa ?? 'adulto'
   const narrador = voz_narrador?.trim()
-  const em_uso = new Set(vozes_em_uso)
-  const livre = vozes.find((v) =>
+  const usos = new Map<string, number>()
+  for (const id of vozes_em_uso) usos.set(id, (usos.get(id) ?? 0) + 1)
+  const candidatas = vozes.filter((v) =>
     v.genero === genero &&
     (v.faixa_etaria ?? 'adulto') === alvo &&
-    !em_uso.has(v.id) &&
     v.id !== narrador &&
     !e_narrador_padrao(v.id))
-  return livre?.id ?? null
+  let escolhida: VozBanco | null = null
+  let menor = Infinity
+  for (const v of candidatas) {
+    const n = usos.get(v.id) ?? 0
+    if (n === 0) return v.id
+    if (n < menor) { menor = n; escolhida = v }
+  }
+  return escolhida?.id ?? null
 }
 
 // voz-exclusiva-personagem · D1 · Nomes dos personagens sem voz (nula ou vazia) no modo "personagens";

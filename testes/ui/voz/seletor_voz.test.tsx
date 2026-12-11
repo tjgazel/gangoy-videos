@@ -320,6 +320,23 @@ describe('seletor_voz: lista', () => {
     ])
   })
 
+  it('Filtro por idioma: o idioma do canal escolhe o conjunto', async () => {
+    const user = userEvent.setup()
+    montar({
+      valor: 'voxcpm/padrao-adulto_f1',
+      idioma: 'en',
+      items: [
+        v('voxcpm/padrao-adulto_f1', 'feminino', { padrao: true, idioma: 'pt' }),
+        v('voxcpm/padrao-en_adulto_f1', 'feminino', { padrao: true, idioma: 'en' }),
+        v('voxcpm/padrao-en_adulto_f2', 'feminino', { padrao: true, idioma: 'en' }),
+        v('voxcpm/minha_voz', 'feminino', { origem: 'design', padrao: false, idioma: null }),
+      ],
+    })
+    expect(nomes(await abrir(user))).toEqual([
+      'voxcpm/padrao-en_adulto_f1', 'voxcpm/padrao-en_adulto_f2', 'voxcpm/minha_voz', 'voxcpm/padrao-adulto_f1',
+    ])
+  })
+
   it('Etiquetas: "Padrão" e "Idoso", "Design" e "Clonada", sem chip de provedor', async () => {
     const user = userEvent.setup()
     montar({

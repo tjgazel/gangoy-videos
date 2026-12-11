@@ -24,6 +24,7 @@ export function VozesEpisodio({ projeto_id, episodio, cenas_do_ep }: VozesEpisod
                 key={d.chave}
                 valor={v.voz_do(d)}
                 items={v.vozes}
+                idioma={v.idioma}
                 label={d.nome}
                 genero={d.chave === 'narrador' ? undefined : d.genero}
                 dono={{ chave: d.chave, nome: d.nome }}

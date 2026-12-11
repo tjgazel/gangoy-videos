@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
+import { VOZES_PADRAO } from '../../../compartilhado/contratos/vozes_padrao'
 import type { RespostaListaVozesLocais } from '../../../compartilhado/contratos/vozes_locais'
 
 const motor_falso = { async sintetizar() { return { saida: '', duracao_s: 1 } }, encerrar() {} }
@@ -37,9 +38,9 @@ afterAll(async () => {
 })
 
 describe('rotas das vozes padrão', () => {
-  it('o boot cadastra as 14 e o catálogo as marca como padrão', async () => {
+  it('o boot cadastra todas as padrão da lista e o catálogo as marca como padrão', async () => {
     const lista = (await json('/api/vozes-locais')).corpo as RespostaListaVozesLocais
-    expect(lista.vozes).toHaveLength(14)
+    expect(lista.vozes).toHaveLength(VOZES_PADRAO.length)
     expect(lista.vozes.every((v) => v.padrao)).toBe(true)
     const cat = (await json('/api/vozes')).corpo as { vozes: { id: string; padrao: boolean; genero: string | null; faixa_etaria: string }[] }
     const narradora = cat.vozes.find((v) => v.id === 'voxcpm/padrao-narrador_f')

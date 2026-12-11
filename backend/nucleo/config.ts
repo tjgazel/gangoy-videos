@@ -16,6 +16,8 @@ export interface Config {
   caminho_python: string
   dir_comfyui: string
   dir_migrations: string
+  // vozes-ampliadas · 1.3 (D3) · Amostras e fichas das vozes padrão (GANGOY_DIR_VOZES_PADRAO; em dev, banco/vozes_padrao).
+  dir_vozes_padrao: string
   // narracao-primeiro · 6.3 · Bundle do Remotion (GANGOY_DIR_VIDEO_BUNDLE; em dev, out/video-bundle).
   dir_video_bundle: string
   workspace_padrao: string
@@ -55,6 +57,7 @@ export function carregar_config(env: Ambiente, cwd: string): Config {
     dir_comfyui: path.join(dir_ferramentas, 'comfyui'),
     dir_video_bundle: valor(env, 'GANGOY_DIR_VIDEO_BUNDLE') ?? path.join(raiz_app, 'out', 'video-bundle'),
     dir_migrations: valor(env, 'GANGOY_DIR_MIGRATIONS') ?? path.join(raiz_app, 'banco', 'migrations'),
+    dir_vozes_padrao: valor(env, 'GANGOY_DIR_VOZES_PADRAO') ?? path.join(raiz_app, 'banco', 'vozes_padrao'),
     workspace_padrao: valor(env, 'GANGOY_WORKSPACE_PADRAO') ?? path.join(raiz_app, 'GangoyVideosWorkspace'),
     token: valor(env, 'GANGOY_TOKEN') ?? null,
     origens_permitidas: origens

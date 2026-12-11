@@ -9,6 +9,7 @@ import { fonte_sistema } from '../../../backend/sistema/perfil_recursos'
 import type { PedidoSintese } from '../../../backend/voz/servico_tts'
 
 const FRASE = 'Olá! Esta é a minha voz para contar a história.'
+const FRASE_EN = 'Hello! This is my voice for telling the story.'
 const ffmpeg_vedado = async (): Promise<void> => { throw new Error('ffmpeg não deve ser chamado') }
 
 let falha = false
@@ -77,6 +78,16 @@ describe('POST /api/vozes/previa', () => {
     expect(path.dirname(saida)).toBe(path.join(ws, '.tmp', 'previas'))
     expect(path.basename(saida)).toMatch(/^previa_[0-9a-f-]{36}\.wav$/)
     expect(await sumiu(saida)).toBe(true)
+  })
+
+  it('voz padrão em inglês: a frase fixa sai em inglês', async () => {
+    pedidos.length = 0
+    falha = false
+    inst.banco.prepare("INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, idioma, criada_em) VALUES ('padrao-en_crianca_m1', 'Curious Boy', 'desenhada', 'boy', 1, 'en', 1)").run()
+    const res = await postar({ voz: 'voxcpm/padrao-en_crianca_m1' })
+    expect(res.status).toBe(200)
+    await res.arrayBuffer()
+    expect(pedidos[0].texto).toBe(FRASE_EN)
   })
 
   it('Prévia com falha: 422 com erro e sugestao', async () => {

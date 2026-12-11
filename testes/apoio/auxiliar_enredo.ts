@@ -229,12 +229,13 @@ export interface VozSemeada {
   id: string
   genero: 'feminino' | 'masculino' | null
   faixa_etaria?: 'crianca' | 'adulto' | 'idoso' | null
+  idioma?: 'pt' | 'en' | null
 }
 
 export function semear_vozes(banco: DatabaseSync, vozes: VozSemeada[]): void {
   const inserir = banco.prepare(
-    `INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, genero, faixa_etaria, criada_em)
-     VALUES (?, ?, 'desenhada', 'voz de teste', 1, ?, ?, ?)`,
+    `INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, genero, faixa_etaria, idioma, criada_em)
+     VALUES (?, ?, 'desenhada', 'voz de teste', 1, ?, ?, ?, ?)`,
   )
-  vozes.forEach((v, i) => inserir.run(v.id, v.id, v.genero, v.faixa_etaria ?? null, i + 1))
+  vozes.forEach((v, i) => inserir.run(v.id, v.id, v.genero, v.faixa_etaria ?? null, v.idioma ?? null, i + 1))
 }

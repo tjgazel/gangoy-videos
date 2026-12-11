@@ -1,6 +1,6 @@
 // vozes-gratis · 2.4 · Provedor VoxCPM2 (design D2 e D3; spec voz-local-voxcpm — 'Síntese pelo
 // VoxCPM2'; spec voz-tts — 'Catálogo com o VoxCPM2'). Lista as vozes próprias como
-// `voxcpm/<id>` (pt-BR) e sintetiza pelo motor residente na GPU do job:
+// `voxcpm/<id>` (com o idioma da voz: `pt`, `en` ou nulo) e sintetiza pelo motor residente na GPU do job:
 // descrição + semente (desenhada) ou referência + transcrição + semente (clonada). O motor grava
 // um WAV bruto num temporário; o ffmpeg o normaliza para WAV mono 16 bits de 24 kHz num segundo
 // temporário, que só vira `saida` no sucesso. Falha nunca toca em `saida`.
@@ -104,11 +104,13 @@ export function criar_provedor_voxcpm(deps: DepsProvedorVoxcpm): ProvedorVoxcpm 
           deps.vozes.listar().map((v) => ({
             id: v.id,
             nome: v.nome,
-            idioma: 'pt-BR',
+            idioma: v.idioma ?? null,
             genero: v.genero,
             faixa_etaria: v.faixa_etaria ?? 'adulto',
             origem: v.tipo === 'desenhada' ? 'design' : 'clonada',
             padrao: v.padrao,
+            // vozes-ampliadas · 2.3 · Origem e licença da padrão clonada (as demais não trazem).
+            ...(v.fonte ? { fonte: v.fonte, licenca: v.licenca ?? null, link_fonte: v.link_fonte ?? null } : {}),
           })),
       }
     },

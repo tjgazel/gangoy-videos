@@ -5,6 +5,7 @@
 // A prévia de desenho não salva nada e devolve `{ semente, wav_base64, descricao_modelo }`: a descrição
 // em português passa pelo Ollama (o modelo do sistema) antes do VoxCPM2, que só acerta idade e gênero
 // em inglês (vozes-padrao 4.10).
+import { frase_previa } from '../../compartilhado/contratos/vozes_padrao'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { randomInt, randomUUID } from 'node:crypto'
 import path from 'node:path'
@@ -55,7 +56,6 @@ const PALAVRAS_VOZ_PT =
 function descricao_em_portugues(descricao: string): boolean {
   return parece_portugues(descricao) || PALAVRAS_VOZ_PT.test(descricao)
 }
-const FRASE_PREVIA = 'Olá! Esta é a minha voz para contar a história.'
 const TEXTO_PREVIA_MAX = 300
 const SEMENTE_MAX = 2 ** 31 - 1
 
@@ -150,7 +150,7 @@ export function registrar_rotas_vozes_locais(app: Express, ctx: ContextoRotasVoz
     if (b.texto !== undefined && b.texto !== null && typeof b.texto !== 'string') {
       throw invalido('O texto da prévia deve ser uma string.', 'Envie até 300 caracteres ou omita "texto" para ouvir a frase padrão.')
     }
-    const texto = typeof b.texto === 'string' ? b.texto.trim() : FRASE_PREVIA
+    const texto = typeof b.texto === 'string' ? b.texto.trim() : frase_previa(null)
     if (texto.length < 1 || texto.length > TEXTO_PREVIA_MAX) {
       throw invalido(
         `O texto da prévia deve ter de 1 a ${TEXTO_PREVIA_MAX} caracteres.`,

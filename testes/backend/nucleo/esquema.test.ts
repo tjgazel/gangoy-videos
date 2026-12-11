@@ -20,7 +20,7 @@ const TABELAS = [
   'referencias', 'referencias_videos', 'sugestoes_cena', 'temas', 'vozes_locais',
 ]
 
-const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql', '004_pacotes.sql']
+const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql', '004_pacotes.sql', '005_vozes_idioma_licenca.sql']
 
 function abrir(): DatabaseSync {
   return abrir_banco(caminho, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
@@ -62,7 +62,7 @@ afterEach(() => {
 })
 
 describe('esquema único', () => {
-  it('banco novo: 001 a 004, 22 tabelas e sem sqlite_sequence', () => {
+  it('banco novo: 001 a 005, 22 tabelas e sem sqlite_sequence', () => {
     expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(MIGRACOES)
     const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
     expect(migracoes).toEqual(MIGRACOES)
@@ -75,11 +75,11 @@ describe('esquema único', () => {
     banco.close()
     banco = abrir()
     const n = banco.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }
-    expect(Number(n.n)).toBe(4)
+    expect(Number(n.n)).toBe(5)
   })
 
   // modelo-padrao · 3.1 (D9a): banco em uso (só o 001) preserva os dados e roda só a 002.
-  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002, a 003 e a 004 rodam e os dados ficam', () => {
+  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002 a 005 rodam e os dados ficam', () => {
     banco.close()
     const dir_so_001 = path.join(dir, 'migracoes-001')
     mkdirSync(dir_so_001)
@@ -130,7 +130,7 @@ describe('esquema único', () => {
     expect(indices).toEqual(expect.arrayContaining(['idx_projetos_alias', 'idx_projetos_canal', 'idx_projetos_criado_em']))
   })
 
-  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 e a 004 rodam e tudo fica', () => {
+  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 a 005 rodam e tudo fica', () => {
     banco.close()
     const dir_antigo = path.join(dir, 'migracoes-001-002')
     mkdirSync(dir_antigo)
@@ -160,7 +160,7 @@ describe('esquema único', () => {
   })
 
   // pacote-publicacao · 1.2 · Tabela pacotes (004), sem mexer nas tabelas existentes.
-  it('banco com 001 a 003, série com 2 episódios e 3 cenas: só a 004 roda, tudo fica e pacotes nasce vazia', () => {
+  it('banco com 001 a 003, série com 2 episódios e 3 cenas: só a 004 e a 005 rodam, tudo fica e pacotes nasce vazia', () => {
     banco.close()
     const dir_antigo = path.join(dir, 'migracoes-001-003')
     mkdirSync(dir_antigo)
@@ -182,6 +182,36 @@ describe('esquema único', () => {
     expect(banco.prepare('SELECT COUNT(*) AS n FROM pacotes').get()).toEqual({ n: 0 })
     expect(Number((banco.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number | bigint }).foreign_keys)).toBe(1)
     expect(banco.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
+  // vozes-ampliadas · 1.1 · Idioma, fonte, licença e link na vozes_locais (005).
+  it('banco com 001 a 004, 14 vozes padrão, uma voz do usuário e personagem com voz: só a 005 roda e as padrão ficam pt', () => {
+    banco.close()
+    const dir_antigo = path.join(dir, 'migracoes-001-004')
+    mkdirSync(dir_antigo)
+    for (const n of MIGRACOES.slice(0, 4)) copyFileSync(path.join(DIR_MIGRATIONS, n), path.join(dir_antigo, n))
+    const caminho_antigo = path.join(dir, 'em-uso4.sqlite')
+    const velho = abrir_banco(caminho_antigo, { dir_migrations: dir_antigo, log: () => {} })
+    const ins = velho.prepare("INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, genero, faixa_etaria, criada_em) VALUES (?, ?, 'desenhada', 'd', 1, 'feminino', 'adulto', 1)")
+    for (let i = 1; i <= 14; i++) ins.run(`padrao-chave_${i}`, `Padrão ${i}`)
+    ins.run('voz-usuario', 'Minha voz')
+    const antes = velho.prepare("SELECT id, nome, tipo, descricao, semente, genero, faixa_etaria, criada_em FROM vozes_locais ORDER BY id").all()
+    velho.close()
+
+    banco = abrir_banco(caminho_antigo, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
+    expect((banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)).toEqual(MIGRACOES)
+    expect(banco.prepare("SELECT id, nome, tipo, descricao, semente, genero, faixa_etaria, criada_em FROM vozes_locais ORDER BY id").all()).toEqual(antes)
+    expect(banco.prepare("SELECT COUNT(*) AS n FROM vozes_locais WHERE id LIKE 'padrao-%' AND idioma = 'pt'").get()).toEqual({ n: 14 })
+    expect(banco.prepare("SELECT idioma, fonte, licenca, link_fonte FROM vozes_locais WHERE id = 'voz-usuario'").get())
+      .toEqual({ idioma: null, fonte: null, licenca: null, link_fonte: null })
+    expect(banco.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  })
+
+  it('idioma inválido é recusado; pt, en e nulo passam', () => {
+    const ins = (id: string, idioma: string | null) =>
+      banco.prepare("INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, idioma, criada_em) VALUES (?, ?, 'desenhada', 'd', 1, ?, 1)").run(id, id, idioma)
+    expect(() => ins('a', 'es')).toThrow(/CHECK/i)
+    ins('b', 'pt'); ins('c', 'en'); ins('d', null)
   })
 
   const inserir_pacote = (projeto: string, numero: number) =>

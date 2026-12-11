@@ -4,7 +4,6 @@
 import { z } from 'zod'
 import { validar, type ResultadoValidacao } from '../nucleo/validar'
 import { dados_formato_schema } from '../../compartilhado/contratos/formato'
-import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 
 export const esquema_projeto = z
   .object({
@@ -18,8 +17,9 @@ export const esquema_projeto = z
     // F3 · T-2.2 · Modo de voz por projeto (spec projetos): 'narrado' (voz única)
     // ou 'personagens' (cada personagem fala com a sua voz).
     modo_voz:       z.enum(['narrado', 'personagens']).default('narrado'),
-    // Voz do narrador em modo 'narrado'; id qualificado do VoxCPM2 (spec: voz-tts — "Narrador padrão").
-    voz_narrador:   z.string().min(1).default(VOZ_NARRADOR_PADRAO),
+    // Voz do narrador em modo 'narrado'; id qualificado do VoxCPM2. vozes-ampliadas · 3.3 · ausente na
+    // criação = a narradora padrão do idioma do canal (`criar_projeto`); ausente na edição = mantém a atual.
+    voz_narrador:   z.string().min(1).optional(),
     // video-ken-burns · Modo de vídeo por projeto (spec projetos): 'ken_burns' (zoom/pan na CPU)
     // ou 'movimento' (IA: o Wan 2.2 14B no ComfyUI).
     modo_video:     z.enum(['ken_burns', 'movimento']).default('ken_burns'),

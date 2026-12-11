@@ -50,7 +50,17 @@ export function LinhaVoz(p: LinhaVozProps) {
         ) : (
           <span className="truncate text-sm">{voz.nome}</span>
         )}
+        {voz.fonte && (
+          <p className="truncate text-xs text-muted-foreground" data-testid="origem-fonte-voz">
+            Origem:{' '}
+            {voz.link_fonte
+              ? <a href={voz.link_fonte} target="_blank" rel="noreferrer" className="underline">{voz.fonte}</a>
+              : voz.fonte}
+            {voz.licenca ? ` · ${voz.licenca}` : ''}
+          </p>
+        )}
       </div>
+      {voz.idioma && <Badge variant="outline" data-testid="idioma-voz">{voz.idioma.toUpperCase()}</Badge>}
       <Badge variant="ghost" className={cn(COR_ETIQUETA[etiqueta])} data-testid="origem-voz">{etiqueta}</Badge>
       {voz.genero && <Badge variant="outline" data-testid="genero-voz">{TEXTO_GENERO[voz.genero]}</Badge>}
       {faixa && <Badge variant="outline" data-testid="faixa-voz">{faixa}</Badge>}

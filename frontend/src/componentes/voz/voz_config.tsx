@@ -62,7 +62,7 @@ export function VozConfig(p: VozConfigProps) {
 
         {/* O narrador fala nos dois modos: no modo personagens ele conta o que não é diálogo. */}
         <SeletorVoz
-          className="max-w-sm" valor={c.narrador} items={p.vozes} disabled={bloqueado} label="Voz do narrador"
+          className="max-w-sm" valor={c.narrador} items={p.vozes} idioma={c.idioma} disabled={bloqueado} label="Voz do narrador"
           dono={{ chave: 'narrador', nome: 'Narrador' }} uso={p.uso} em_uso={c.em_uso_de('narrador')} excluir
           data-testid="select-voz-narrador"
           on_change={(v) => void c.trocar_voz_narrador(v)} on_vozes_alteradas={ao_excluir_voz}
@@ -70,7 +70,7 @@ export function VozConfig(p: VozConfigProps) {
 
         {c.modo === 'personagens' && p.personagens.map((personagem, indice) => (
           <SeletorVoz
-            key={personagem.id} className="max-w-sm" valor={c.vozes_personagens[personagem.id]} items={p.vozes}
+            key={personagem.id} className="max-w-sm" valor={c.vozes_personagens[personagem.id]} items={p.vozes} idioma={c.idioma}
             disabled={bloqueado} label={personagem.nome} dono={{ chave: personagem.id, nome: personagem.nome }}
             uso={p.uso} em_uso={c.em_uso_de(personagem.id)} genero={personagem.genero} excluir
             data-testid={`select-voz-p-${indice}`}

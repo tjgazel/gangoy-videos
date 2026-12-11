@@ -35,6 +35,7 @@ describe('montar_ambiente_api', () => {
       GANGOY_TOKEN: 'tok',
       GANGOY_RAIZ_APP: raiz,
       GANGOY_DIR_MIGRATIONS: path.join(RECURSOS, 'banco', 'migrations'),
+      GANGOY_DIR_VOZES_PADRAO: path.join(RECURSOS, 'banco', 'vozes_padrao'),
       GANGOY_WORKSPACE_PADRAO: path.join(DOCUMENTOS, 'GangoyVideosWorkspace'),
       GANGOY_ORIGENS: 'app://gangoy',
     })
@@ -46,6 +47,7 @@ describe('montar_ambiente_api', () => {
       env: {
         GANGOY_SUBIR_API: '1',
         GANGOY_DIR_MIGRATIONS: 'velho',
+        GANGOY_DIR_VOZES_PADRAO: 'velho',
         GANGOY_WORKSPACE_PADRAO: 'velho',
       },
       caminho_exe: EXE,
@@ -59,6 +61,7 @@ describe('montar_ambiente_api', () => {
     expect(r.env.GANGOY_TOKEN).toBe('tok')
     expect(r.env.GANGOY_ORIGENS).toBe('app://gangoy')
     expect(r.env.GANGOY_DIR_MIGRATIONS).toBeUndefined()
+    expect(r.env.GANGOY_DIR_VOZES_PADRAO).toBeUndefined()
     expect(r.env.GANGOY_WORKSPACE_PADRAO).toBeUndefined()
   })
 })

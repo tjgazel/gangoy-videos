@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { gerar_enredo, listar_cenas } from '../../../backend/roteiro/enredo'
 import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import { canal_semente } from '../../apoio/canal_semente'
 import { banco_temporario, chat_fake, projeto_de_teste, semear_vozes, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario
@@ -114,5 +115,34 @@ describe('enredo_cast', () => {
     await gerar_enredo(tmp.banco, id, chat)
     expect(por_nome(id, 'Lia')!.voz).toBe('voxcpm/pf_dora')
     expect(por_nome(id, 'Bia')!.voz).toBe('voxcpm/pf_ana')
+  })
+  // vozes-ampliadas · 3.2 · D7: o elenco só usa as vozes do idioma do canal (ou sem idioma).
+  it('canal en: a voz nova vem só do conjunto en, nunca do pt', async () => {
+    tmp = banco_temporario()
+    const canal_en = canal_semente(tmp.banco, 'Canal en')
+    tmp.banco.prepare("UPDATE canais SET idioma = 'en' WHERE id = ?").run(canal_en)
+    const id = projeto_de_teste(tmp.banco, 5, canal_en)
+    semear_vozes(tmp.banco, [
+      { id: 'pm_pt', genero: 'masculino', idioma: 'pt' },
+      { id: 'pm_en', genero: 'masculino', idioma: 'en' },
+    ])
+    const chat = chat_fake([{ falante: 'Rui' }], [{ nome: 'Rui', descricao_visual: 'homem', genero: 'masculino' }])
+    await gerar_enredo(tmp.banco, id, chat)
+    expect(por_nome(id, 'Rui')!.voz).toBe('voxcpm/pm_en')
+  })
+
+  // vozes-ampliadas · 3.2 · D8: sem voz livre, a menos usada (a lista de uso vai com repetições).
+  it('sem voz livre, o personagem novo recebe a menos usada', async () => {
+    tmp = banco_temporario()
+    const id = projeto_de_teste(tmp.banco)
+    tmp.banco.prepare('UPDATE projetos SET voz_narrador = NULL WHERE id = ?').run(id)
+    semear_vozes(tmp.banco, [{ id: 'pm_a', genero: 'masculino' }, { id: 'pm_b', genero: 'masculino' }])
+    for (const [nome, voz] of [['A', 'pm_a'], ['B', 'pm_a'], ['C', 'pm_b']]) {
+      const f = criar_personagem(tmp.banco, id, { nome, descricao_visual: 'x', genero: 'masculino' })
+      tmp.banco.prepare('UPDATE personagens SET voz = ? WHERE id = ?').run(`voxcpm/${voz}`, f.id)
+    }
+    const chat = chat_fake([{ falante: 'Rui' }], [{ nome: 'Rui', descricao_visual: 'homem', genero: 'masculino' }])
+    await gerar_enredo(tmp.banco, id, chat)
+    expect(por_nome(id, 'Rui')!.voz).toBe('voxcpm/pm_b')
   })
 })

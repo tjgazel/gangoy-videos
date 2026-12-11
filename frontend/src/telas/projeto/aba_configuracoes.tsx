@@ -41,7 +41,7 @@ export default function AbaConfiguracoes() {
         {/* VozConfig só aplica o valor e devolve: quem grava é o "Salvar" desta aba. */}
         <VozConfig
           modo={form.modo_voz} voz_narrador={form.voz_narrador || c.vozes[0]?.id || null} personagens={[]}
-          vozes={c.vozes} desabilitado={c.salvando} on_vozes_alteradas={() => void c.recarregar_vozes()}
+          vozes={c.vozes} idioma={c.projeto?.canal_idioma} desabilitado={c.salvando} on_vozes_alteradas={() => void c.recarregar_vozes()}
           salvar_modo={async (modo_voz) => mudar({ modo_voz })}
           salvar_voz_narrador={async (voz_narrador) => mudar({ voz_narrador })}
           // Vozes por personagem continuam na etapa de voz (gravam direto no personagem).

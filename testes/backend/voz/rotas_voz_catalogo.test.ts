@@ -49,7 +49,7 @@ describe('GET /api/vozes só com o VoxCPM2', () => {
     expect(corpo.avisos).toEqual([])
     expect(corpo.vozes.map((v) => v.id)).toEqual(VOZES_PADRAO.map((v) => `voxcpm/${id_voz_padrao(v.chave)}`))
     expect(corpo.vozes[0]).toMatchObject({
-      provedor: 'voxcpm', voice_id: 'padrao-crianca_m1', idioma: 'pt-BR', genero: 'masculino',
+      provedor: 'voxcpm', voice_id: 'padrao-crianca_m1', idioma: 'pt', genero: 'masculino',
       faixa_etaria: 'crianca', origem: 'design', padrao: true, disponivel: true,
     })
   })

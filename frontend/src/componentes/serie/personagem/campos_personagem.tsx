@@ -35,8 +35,8 @@ export interface CamposPersonagemProps {
 
 export function CamposPersonagem(p: CamposPersonagemProps) {
   const { personagem: pers, valores: v } = p
-  const { personagens, voz_narrador } = useProjetoAtualStore(
-    useShallow((s) => ({ personagens: s.personagens, voz_narrador: s.projeto?.voz_narrador })),
+  const { personagens, voz_narrador, idioma } = useProjetoAtualStore(
+    useShallow((s) => ({ personagens: s.personagens, voz_narrador: s.projeto?.voz_narrador, idioma: s.projeto?.canal_idioma })),
   )
   // voz-exclusiva-personagem · 5.3 · Vozes dos outros personagens e do narrador ficam desativadas no seletor.
   const em_uso = useMemo(() => vozes_em_uso(personagens, voz_narrador, pers.id), [personagens, voz_narrador, pers.id])
@@ -73,7 +73,7 @@ export function CamposPersonagem(p: CamposPersonagemProps) {
             on_change={(f) => f && p.on_mudar('faixa', f as ValoresPersonagem['faixa'])}
           />
           <SeletorVoz
-            valor={v.voz} items={p.vozes} label="Voz" genero={v.genero}
+            valor={v.voz} items={p.vozes} label="Voz" genero={v.genero} idioma={idioma}
             dono={{ chave: pers.id, nome: pers.nome }} uso={p.uso} em_uso={em_uso}
             disabled={p.salvando || p.vozes.length === 0} className="min-w-40 flex-1"
             data-testid="personagem-voz" on_change={(voz) => p.on_mudar('voz', voz)}

@@ -1,7 +1,7 @@
 // Estado otimista da configuração de voz: o valor é aplicado na hora e volta ao anterior (rollback) se o
 // salvamento falhar. Quem persiste é o pai, pelas funções recebidas.
 import { useEffect, useMemo, useState } from 'react'
-import type { Personagem, Voz } from '@/api'
+import type { IdiomaVoz, Personagem, Voz } from '@/api'
 import { mesma_voz, vozes_em_uso } from '@/componentes/voz/ordem_vozes'
 
 export type ModoVoz = 'narrado' | 'personagens'
@@ -11,6 +11,8 @@ export interface VozConfigDados {
   voz_narrador: string | null
   personagens: Personagem[]
   vozes: Voz[]
+  // vozes-ampliadas · 4.2 · Idioma do canal da série (os seletores filtram por ele).
+  idioma?: IdiomaVoz | null
   salvar_modo: (modo: ModoVoz) => Promise<void>
   salvar_voz_narrador: (voz: string) => Promise<void>
   salvar_voz_personagem: (personagem_id: string, voz: string) => Promise<void>
@@ -89,5 +91,5 @@ export function use_voz_config(d: VozConfigDados) {
     }
   }
 
-  return { modo, narrador, vozes_personagens, erro, set_erro, em_uso_de, trocar_modo, trocar_voz_narrador, trocar_voz_personagem }
+  return { idioma: d.idioma, modo, narrador, vozes_personagens, erro, set_erro, em_uso_de, trocar_modo, trocar_voz_narrador, trocar_voz_personagem }
 }

@@ -7,7 +7,7 @@ import { type DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import type { ProjetoCriacao } from './esquema_projeto'
 import { VISUAIS } from '../modelos/visuais'
-import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
+import { voz_narrador_padrao, VOZES_PADRAO, type IdiomaVozPadrao, type VozPadrao } from '../../compartilhado/contratos/vozes_padrao'
 import { assegurar_voz_narrador_livre } from '../personagens/personagens'
 import { ErroOperacional } from '../nucleo/erros'
 import type { DadosFormato, FormatoDaSerie } from '../../compartilhado/contratos/formato'
@@ -33,7 +33,10 @@ const FORMATO_PADRAO_ID = 'pronto:ficcao'
 export type ModoDocumento = 'integral' | 'resumo' | 'inspiracao'
 export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'
 
-export interface Projeto extends Omit<ProjetoCriacao, 'modo_documento' | 'nivel_resumo' | 'visual'> {
+export interface Projeto extends Omit<ProjetoCriacao, 'modo_documento' | 'nivel_resumo' | 'visual' | 'voz_narrador'> {
+  voz_narrador: string
+  // vozes-ampliadas · 3.3 · idioma do canal da série (série sem canal conta como `pt`).
+  canal_idioma: IdiomaVozPadrao
   // projeto-visual · 1.2 · id do visual aplicado; null ou 'personalizado' = ajustado à mão.
   visual: string | null
   // formatos · 2.1 · cópia do formato na série e o id de origem (nulo se o formato foi apagado).
@@ -95,7 +98,7 @@ function mapear(linha: Record<string, unknown>): Projeto {
     // F3 · T-2.2 · Colunas da migration 007; fallback defensivo para linhas
     // escritas antes da migração (o DEFAULT do SQLite já cobre a maioria).
     modo_voz: (linha.modo_voz ?? 'narrado') as 'narrado' | 'personagens',
-    voz_narrador: (linha.voz_narrador ?? VOZ_NARRADOR_PADRAO) as string,
+    voz_narrador: linha.voz_narrador as string,
     // video-ken-burns · coluna da migration 011 (DEFAULT 'ken_burns').
     modo_video: (linha.modo_video ?? 'ken_burns') as 'ken_burns' | 'movimento',
     modelo_movimento: linha.modelo_movimento as 'wan',
@@ -114,6 +117,7 @@ function mapear(linha: Record<string, unknown>): Projeto {
     visual: (linha.visual ?? null) as string | null,
     canal_id: (linha.canal_id ?? null) as string | null,
     canal_nome: (linha.canal_nome ?? null) as string | null,
+    canal_idioma: linha.canal_idioma === 'en' ? 'en' : 'pt',
     criado_em: linha.criado_em as number,
     atualizado_em: linha.atualizado_em as number,
   }
@@ -129,13 +133,25 @@ function campos_do_visual(id: string) {
   }
 }
 
+function idioma_do_canal(banco: DatabaseSync, canal_id: string | null): IdiomaVozPadrao {
+  if (canal_id === null) return 'pt'
+  const linha = banco.prepare('SELECT idioma FROM canais WHERE id = ?').get(canal_id) as { idioma?: string } | undefined
+  return linha?.idioma === 'en' ? 'en' : 'pt'
+}
+
 function formato_existente(banco: DatabaseSync, id: string) {
   const f = criar_formatos({ banco }).obter(id)
   if (!f) throw new ErroOperacional('Formato não encontrado.', 'Escolha um formato da biblioteca.', 404)
   return f
 }
 
-export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_ocupada?: (alias: string) => boolean): Projeto {
+// `lista_vozes` é injetável nos testes (a lista real ganha as vozes `en` na 5.2 de vozes-ampliadas).
+export function criar_projeto(
+  banco: DatabaseSync,
+  dados: ProjetoEntrada,
+  pasta_ocupada?: (alias: string) => boolean,
+  lista_vozes: readonly VozPadrao[] = VOZES_PADRAO,
+): Projeto {
   const agora = Date.now()
   const id = randomUUID()
   const alias = gerar_alias(dados.titulo, banco, pasta_ocupada)
@@ -147,6 +163,8 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
   if (canal_id !== null && !banco.prepare('SELECT 1 FROM canais WHERE id = ?').get(canal_id)) {
     throw new ErroOperacional('Canal não encontrado.', 'Verifique o ID do canal.', 404)
   }
+  // vozes-ampliadas · 3.3 · D7 · sem voz informada, a narradora padrão do idioma do canal.
+  const voz_narrador = dados.voz_narrador ?? voz_narrador_padrao(idioma_do_canal(banco, canal_id), lista_vozes)
   banco.prepare(`
     INSERT INTO projetos
       (id, titulo, descricao, resolucao, duracao_cena_s, num_cenas,
@@ -161,7 +179,7 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
     dados.num_cenas,
     alias,
     dados.modo_voz,
-    dados.voz_narrador,
+    voz_narrador,
     campos ? campos.modo_video : (dados.modo_video ?? 'ken_burns'),
     campos ? campos.modelo_movimento : (dados.modelo_movimento ?? 'wan'),
     (dados.fallback_ken_burns ?? true) ? 1 : 0,
@@ -181,7 +199,7 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
 
 // estudio-base · 1.5 · Leitura com o nome do canal (LEFT JOIN: projeto sem canal traz null).
 const SELECT_PROJETO = `
-  SELECT p.*, length(p.documento_historia) AS documento_caracteres, c.nome AS canal_nome
+  SELECT p.*, length(p.documento_historia) AS documento_caracteres, c.nome AS canal_nome, c.idioma AS canal_idioma
   FROM projetos p LEFT JOIN canais c ON c.id = p.canal_id`
 
 export function obter_projeto(banco: DatabaseSync, id: string): Projeto | null {
@@ -222,7 +240,8 @@ export function atualizar_projeto(
   const existente = obter_projeto(banco, id)
   if (!existente) return null
   // voz-exclusiva-personagem · 2.1 · 409 se a voz nova do narrador já é de um personagem do projeto.
-  if (dados.voz_narrador !== existente.voz_narrador) assegurar_voz_narrador_livre(banco, id, dados.voz_narrador)
+  const voz_narrador = dados.voz_narrador ?? existente.voz_narrador
+  if (voz_narrador !== existente.voz_narrador) assegurar_voz_narrador_livre(banco, id, voz_narrador)
   const formato_novo = formato_da_edicao(banco, existente, dados)
   const agora = Date.now()
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
@@ -251,7 +270,7 @@ export function atualizar_projeto(
     dados.duracao_cena_s,
     dados.num_cenas,
     dados.modo_voz,
-    dados.voz_narrador,
+    voz_narrador,
     modo_video,
     modelo_movimento,
     (dados.fallback_ken_burns ?? existente.fallback_ken_burns) ? 1 : 0,

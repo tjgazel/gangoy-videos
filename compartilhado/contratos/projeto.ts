@@ -33,6 +33,8 @@ export const esquema_projeto_resposta = z
     // estudio-base · 1.5 · canal da série (null em projeto antigo sem canal) e o nome dele (LEFT JOIN).
     canal_id: z.string().nullable(),
     canal_nome: z.string().nullable(),
+    // vozes-ampliadas · 3.3 · idioma do canal da série (sem canal: `pt`).
+    canal_idioma: z.enum(['pt', 'en']),
     criado_em: z.number(),
     atualizado_em: z.number(),
   })

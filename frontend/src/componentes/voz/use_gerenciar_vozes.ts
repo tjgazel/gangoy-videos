@@ -26,6 +26,7 @@ export function use_gerenciar_vozes(on_vozes_alteradas?: () => void) {
     vozes_api.map((v) => ({
       id: v.voz_id, nome: v.nome, genero: v.genero, faixa_etaria: v.faixa_etaria ?? undefined,
       origem: v.tipo === 'clonada' ? 'clonada' : 'design', padrao: v.padrao,
+      idioma: v.idioma, fonte: v.fonte, licenca: v.licenca, link_fonte: v.link_fonte,
     })),
     null, null,
   ), [vozes_api])

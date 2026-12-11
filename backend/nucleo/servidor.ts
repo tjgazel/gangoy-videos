@@ -88,8 +88,7 @@ import type { ExecutarFfmpeg, FuncaoSondar } from './executar_ffmpeg'
 import { definir_provedor_voxcpm, provedor_voxcpm_atual, type FuncaoSintetizar } from '../voz/servico_tts'
 // vozes-gratis · 2.5 · Vozes próprias e VoxCPM2 (motor residente, provedor e rotas).
 import { criar_vozes_locais } from '../voz/vozes_locais'
-import { migrar_vozes_antigas } from '../voz/migrar_vozes_antigas'
-import { ajustar_vozes_exclusivas } from '../voz/ajustar_vozes_exclusivas'
+import { preencher_vozes_faltantes } from '../voz/preencher_vozes_faltantes'
 import { criar_motor_voxcpm, type MotorVoxcpm } from '../voz/motor_voxcpm'
 import { criar_provedor_voxcpm } from '../voz/provedor_voxcpm'
 import { caminhos_voz_local, deps_voz_local_reais, sondar_transcritor, sondar_voxcpm } from '../ferramentas/instalar_voz_local'
@@ -276,6 +275,7 @@ export function criar_servidor(
   })
   const vozes_locais = () => criar_vozes_locais({
     banco, workspace: resolver_workspace(), ffprobe: voz_local.ffprobe ?? deps.sondar ?? sondar_padrao, ffmpeg: ffmpeg_vozes,
+    dir_vozes_padrao: config.dir_vozes_padrao,
   })
   const motor_voxcpm = voz_local.motor ?? (() => {
     const c = caminhos_voz_local()
@@ -290,12 +290,10 @@ export function criar_servidor(
     ffmpeg: ffmpeg_vozes,
   })
   const voxcpm_ligado = deps.deps_voz_local !== undefined
-  // vozes-padrao · design D3/D4 · semeia as vozes padrão e, em seguida, troca as vozes antigas.
+  // vozes-padrao · design D3 · semeia as vozes padrão; vozes-ampliadas · D10 · e dá voz a quem está sem.
   if (voz_local.semear_padrao) {
     vozes_locais().semear_padrao()
-    migrar_vozes_antigas(banco)
-    // voz-exclusiva-personagem · 4.1 · D5 · Aplica a voz exclusiva aos projetos existentes.
-    ajustar_vozes_exclusivas(banco)
+    preencher_vozes_faltantes(banco)
   }
   if (voxcpm_ligado) definir_provedor_voxcpm(provedor_voxcpm)
   // vozes-gratis · 3.3 · D5 · Transcritor real: abre o Python a cada chamada; o ffmpeg do app é

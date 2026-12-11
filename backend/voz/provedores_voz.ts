@@ -19,6 +19,10 @@ export interface VozProvedor {
   faixa_etaria?: FaixaEtaria | null
   origem?: OrigemVoz | null
   padrao?: boolean // vozes-padrao: voz padrão do VoxCPM2
+  // vozes-ampliadas · 2.3 · Só a voz padrão clonada traz a origem e a licença da amostra.
+  fonte?: string | null
+  licenca?: string | null
+  link_fonte?: string | null
 }
 
 export interface ProvedorVoz {
@@ -39,6 +43,9 @@ export interface VozCatalogo {
   faixa_etaria: FaixaEtaria
   origem: OrigemVoz
   padrao: boolean
+  fonte?: string | null
+  licenca?: string | null
+  link_fonte?: string | null
   disponivel: true
 }
 
@@ -86,6 +93,7 @@ export async function catalogo_vozes(provedores: ProvedorVoz[]): Promise<Catalog
         faixa_etaria: voz.faixa_etaria ?? 'adulto',
         origem: voz.origem ?? 'design',
         padrao: voz.padrao ?? false,
+        ...(voz.fonte ? { fonte: voz.fonte, licenca: voz.licenca ?? null, link_fonte: voz.link_fonte ?? null } : {}),
         disponivel: true,
       })
     }

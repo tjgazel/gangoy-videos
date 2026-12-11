@@ -28,6 +28,11 @@ export interface VozLocalApi {
   autorizacao_em: number | null
   criada_em: number
   padrao: boolean // voz padrão (id `padrao-<chave>`, change vozes-padrao)
+  // vozes-ampliadas · 2.3 · idioma do conjunto (voz do usuário: nulo) e origem da padrão clonada.
+  idioma: 'pt' | 'en' | null
+  fonte: string | null
+  licenca: string | null
+  link_fonte: string | null
 }
 
 export interface RespostaListaVozesLocais {

@@ -143,17 +143,23 @@ export interface Voz {
 // vozes-padrao · 4.1 · Só existe o VoxCPM2 (`voxcpm/<id>`); `padrao` marca as vozes padrão.
 export type ProvedorVoz = 'voxcpm';
 export type OrigemVoz = 'design' | 'clonada';
+// vozes-ampliadas · Idioma da voz padrão; nulo = voz do usuário, que serve a qualquer idioma.
+export type IdiomaVoz = 'pt' | 'en';
 
 export interface VozCatalogo {
   id: string;
   provedor: ProvedorVoz;
   voice_id: string;
   nome: string;
-  idioma: string | null;
+  idioma: IdiomaVoz | null;
   genero: 'feminino' | 'masculino' | null;
   faixa_etaria: FaixaEtaria;
   origem: OrigemVoz;
   padrao: boolean;
+  // vozes-ampliadas · 4.1 · Só na clonada padrão (depende do backend, tarefa 2.3).
+  fonte?: string | null;
+  licenca?: string | null;
+  link_fonte?: string | null;
   disponivel: true;
 }
 

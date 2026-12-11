@@ -50,11 +50,20 @@ function voz(dados: Partial<VozLocal> & { id: string; tipo: VozLocal['tipo'] }):
     autorizacao_em: null,
     criada_em: 1,
     padrao: false,
+    idioma: null,
+    fonte: null,
+    licenca: null,
+    link_fonte: null,
     ...dados,
   }
 }
 
 const DESENHADA = voz({ id: 'abc', tipo: 'desenhada', descricao: 'mulher jovem, voz calma', semente: 42 })
+const PADRAO_PT = voz({ id: 'padrao-pt1', tipo: 'desenhada', descricao: 'x', semente: 1, padrao: true, idioma: 'pt' })
+const PADRAO_EN_CLONADA = voz({
+  id: 'padrao-en_clone', tipo: 'clonada', semente: 2, padrao: true, idioma: 'en', arquivo_referencia: '/ws/vozes/padrao-en_clone.wav',
+  transcricao_referencia: 'hello there', fonte: 'Kokoro-82M', licenca: 'Apache-2.0', link_fonte: 'https://huggingface.co/hexgrad/Kokoro-82M',
+})
 const CLONADA = voz({ id: 'cln', tipo: 'clonada', genero: 'masculino', faixa_etaria: 'idoso', semente: 7, arquivo_referencia: '/ws/vozes/cln.wav', transcricao_referencia: 'olá, eu sou o avô' })
 
 interface Falsos {
@@ -67,7 +76,7 @@ interface Falsos {
 function falsos(opcoes: { pronto?: boolean; motor_falha?: boolean } = {}): Falsos {
   const pedidos: Falsos['pedidos'] = []
   const ffmpeg_args: string[][] = []
-  const vozes = [DESENHADA, CLONADA]
+  const vozes = [DESENHADA, CLONADA, PADRAO_PT, PADRAO_EN_CLONADA]
   const deps: DepsProvedorVoxcpm = {
     vozes: { listar: () => vozes, obter: (id) => vozes.find((v) => v.id === id) ?? null },
     motor: {
@@ -109,14 +118,22 @@ async function get_vozes(deps: DepsProvedorVoxcpm): Promise<{ vozes: Array<Recor
 }
 
 describe('vozes-gratis 2.4 — catálogo', () => {
-  it('com o motor pronto, traz voxcpm/<id> em pt-BR e com a origem do tipo', async () => {
+  it('com o motor pronto, traz voxcpm/<id> com o idioma da voz e a origem do tipo', async () => {
     const { vozes } = await get_vozes(falsos().deps)
     const abc = vozes.find((v) => v.id === 'voxcpm/abc')
+    // voz do usuário: sem idioma (nulo), sem fonte
     expect(abc).toMatchObject({
-      provedor: 'voxcpm', voice_id: 'abc', nome: 'Voz abc', idioma: 'pt-BR', genero: 'feminino',
+      provedor: 'voxcpm', voice_id: 'abc', nome: 'Voz abc', idioma: null, genero: 'feminino',
       faixa_etaria: 'adulto', origem: 'design', padrao: false,
     })
-    expect(vozes.find((v) => v.id === 'voxcpm/cln')).toMatchObject({ origem: 'clonada', genero: 'masculino', faixa_etaria: 'idoso' })
+    expect(abc).not.toHaveProperty('fonte')
+    expect(vozes.find((v) => v.id === 'voxcpm/cln')).toMatchObject({ origem: 'clonada', genero: 'masculino', faixa_etaria: 'idoso', idioma: null })
+    expect(vozes.find((v) => v.id === 'voxcpm/padrao-pt1')).toMatchObject({ idioma: 'pt', origem: 'design', padrao: true })
+    // padrão clonada: idioma, fonte, licença e link
+    expect(vozes.find((v) => v.id === 'voxcpm/padrao-en_clone')).toMatchObject({
+      idioma: 'en', origem: 'clonada', padrao: true,
+      fonte: 'Kokoro-82M', licenca: 'Apache-2.0', link_fonte: 'https://huggingface.co/hexgrad/Kokoro-82M',
+    })
     expect(vozes.every((v) => v.provedor === 'voxcpm')).toBe(true)
     expect(abc).not.toHaveProperty('custo_creditos_por_caractere')
   })
@@ -167,6 +184,17 @@ describe('vozes-gratis 2.4 — síntese', () => {
     const r = await sintetizar({ texto: 'Bom dia.', voz: 'voxcpm/cln', saida })
     expect(r.ok).toBe(true)
     expect(f.pedidos[0].pedido).toMatchObject({ texto: 'Bom dia.', referencia: '/ws/vozes/cln.wav', transcricao_referencia: 'olá, eu sou o avô', semente: 7 })
+    expect(f.pedidos[0].pedido.descricao).toBeUndefined()
+  })
+
+  // vozes-ampliadas · 2.3 · Voz padrão clonada: o motor recebe o áudio do workspace e a transcrição.
+  it('voz padrão clonada: manda a referência do workspace e a transcrição ao motor', async () => {
+    const f = falsos()
+    definir_provedor_voxcpm(criar_provedor_voxcpm(f.deps))
+    const saida = path.join(mkdtempSync(path.join(raiz, 'pcl-')), 'audio.wav')
+    const r = await sintetizar({ texto: 'Good morning.', voz: 'voxcpm/padrao-en_clone', saida })
+    expect(r.ok).toBe(true)
+    expect(f.pedidos[0].pedido).toMatchObject({ referencia: '/ws/vozes/padrao-en_clone.wav', transcricao_referencia: 'hello there', semente: 2 })
     expect(f.pedidos[0].pedido.descricao).toBeUndefined()
   })
 

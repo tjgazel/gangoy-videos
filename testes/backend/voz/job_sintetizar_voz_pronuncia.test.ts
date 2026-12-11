@@ -45,7 +45,7 @@ function com_semelhanca(s: number): string {
 const DESENHADA: VozLocal = {
   id: 'abc', voz_id: 'voxcpm/abc', nome: 'Voz abc', tipo: 'desenhada', descricao: 'mulher jovem', semente: 42,
   arquivo_referencia: null, transcricao_referencia: null, genero: 'feminino', faixa_etaria: 'adulto',
-  autorizacao_em: null, criada_em: 1, padrao: false,
+  autorizacao_em: null, criada_em: 1, padrao: false, idioma: null, fonte: null, licenca: null, link_fonte: null,
 }
 
 // Motor falso grava "semente-<n>" no bruto; o ffmpeg falso copia para o normalizado.

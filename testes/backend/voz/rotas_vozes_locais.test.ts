@@ -146,6 +146,8 @@ describe('rotas de vozes próprias', () => {
     expect(voz.voz_id).toBe(`voxcpm/${voz.id}`)
     expect(voz.tipo).toBe('desenhada')
     expect(voz.semente).toBe(42)
+    // vozes-ampliadas · 2.3 · voz do usuário: sem idioma e sem origem
+    expect(voz).toMatchObject({ idioma: null, fonte: null, licenca: null, link_fonte: null })
 
     const lista = (await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais
     expect(lista.vozes.map((v) => v.id)).toContain(voz.id)

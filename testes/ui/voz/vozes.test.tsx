@@ -338,6 +338,25 @@ describe('gerenciar_vozes', () => {
     expect(l[1]).toHaveTextContent('Masculina')
   })
 
+  it('Idioma, origem e licença: etiqueta PT/EN e linha de origem só na clonada padrão', async () => {
+    api.listar_vozes_locais.mockResolvedValue([
+      voz('padrao-adulto_f1', 'Ana', { padrao: true, idioma: 'pt' }),
+      voz('padrao-en_adulto_f1', 'Emma', {
+        padrao: true, tipo: 'clonada', idioma: 'en', fonte: 'Kokoro-82M', licenca: 'Apache-2.0', link_fonte: 'https://exemplo.org/kokoro',
+      }),
+      voz('abc', 'Minha voz', { idioma: null }),
+    ])
+    await abrir()
+    const [pt, en, usuario] = linhas()
+    expect(within(pt).getByTestId('idioma-voz')).toHaveTextContent('PT')
+    expect(within(pt).queryByTestId('origem-fonte-voz')).toBeNull()
+    expect(within(en).getByTestId('idioma-voz')).toHaveTextContent('EN')
+    expect(within(en).getByTestId('origem-fonte-voz')).toHaveTextContent('Origem: Kokoro-82M · Apache-2.0')
+    expect(within(en).getByRole('link', { name: 'Kokoro-82M' })).toHaveAttribute('href', 'https://exemplo.org/kokoro')
+    expect(within(usuario).queryByTestId('idioma-voz')).toBeNull()
+    expect(within(usuario).queryByTestId('origem-fonte-voz')).toBeNull()
+  })
+
   it('ouvir toca a prévia da voz', async () => {
     const user = userEvent.setup()
     await abrir()

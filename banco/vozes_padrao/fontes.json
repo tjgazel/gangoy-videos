@@ -1,0 +1,82 @@
+{
+  "adulto_f3": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "pf_dora",
+    "transcricao": "Num vilarejo à beira do rio, as manhãs começam com neblina e cheiro de café. Cada família guarda uma história antiga, contada devagar, ao pé do fogão.",
+    "sha256": "62e81dd343fe8261f39042e203884b91bb511a3045bafd890c92fdf2b7506fb9"
+  },
+  "adulto_m3": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "pm_alex",
+    "transcricao": "Num vilarejo à beira do rio, as manhãs começam com neblina e cheiro de café. Cada família guarda uma história antiga, contada devagar, ao pé do fogão.",
+    "sha256": "a9b960bf023b464f18f453dcffb1c13af84a78b36f0d41411ca9795025731d23"
+  },
+  "adulto_m4": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "pm_santa",
+    "transcricao": "Num vilarejo à beira do rio, as manhãs começam com neblina e cheiro de café. Cada família guarda uma história antiga, contada devagar, ao pé do fogão.",
+    "sha256": "2a141d561ee8de2b29332920336d66eab47da8014e99213af37db40997ea02a8"
+  },
+  "en_adulto_f1": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "af_bella",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "92a8fa0e44d058af95c720e5992a4cddad85012d04d40384a3edbb8121f0b876"
+  },
+  "en_adulto_f2": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "bf_emma",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "7349f82219fea946e5cd5099269a1ac564e432da534b086b6975b07d6dc427db"
+  },
+  "en_adulto_f3": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "af_nicole",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "9573874dcb993559f727a2b92b3dfa8af122b473485821301761cdc5c29f002d"
+  },
+  "en_adulto_m1": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "am_michael",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "554357c0d5d654454190f80783bd2df9c115268b3f3d90b300ba05d88c272dc6"
+  },
+  "en_adulto_m2": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "am_fenrir",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "b459a8092fc64a28e35e64a18aed9fb49bab4fa9d9cb9df67b040f3b2912b6c1"
+  },
+  "en_narrador_f": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "af_heart",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "ce53a931368411f2990c625ae927896ea38af458a61002459e7d9b1f6a1f1fb0"
+  },
+  "en_narrador_m": {
+    "fonte": "Kokoro-82M",
+    "licenca": "Apache-2.0",
+    "link": "https://huggingface.co/hexgrad/Kokoro-82M",
+    "voz_origem": "bm_george",
+    "transcricao": "In a quiet town by the river, mornings begin with fog and the smell of fresh bread. Every family keeps an old story, told slowly by the warm kitchen stove.",
+    "sha256": "d4cd726fc9448de16248b3a5a554f46148cc5c2a65d446190a955ffa0130ac0e"
+  }
+}
