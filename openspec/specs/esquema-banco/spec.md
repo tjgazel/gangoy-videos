@@ -159,16 +159,20 @@ A migração `005_vozes_idioma_licenca.sql` SHALL acrescentar à tabela `vozes_l
 - **WHEN** uma voz é gravada com `idioma` `es`
 - **THEN** o banco recusa a gravação
 
-### Requirement: Voz da série e medidas no banco
-A migração `006_vozes_da_serie.sql` SHALL acrescentar, preservando os dados existentes: em `vozes_locais`, a série dona (`projeto_id`, opcional, apagada em cascata com o projeto) e as medidas da voz (`medidas`, opcional); em `personagens`, a data da tentativa de voz automática (`voz_tentada_em`, opcional). Apagar uma série SHALL apagar as vozes dela, e as vozes sem série SHALL ficar.
+### Requirement: Voz da série sem dono no banco
+A `006_vozes_da_serie.sql` SHALL acrescentar, preservando os dados: `vozes_locais.projeto_id` (série dona, opcional), `vozes_locais.medidas` (opcional) e `personagens.voz_tentada_em` (opcional). A `007_vozes_sem_dono.sql` SHALL reconstruir `vozes_locais` sem mudar colunas, valores nem restrições, com a chave `projeto_id` em `ON DELETE SET NULL`. Apagar uma série SHALL deixar as vozes dela sem série, sem apagar nenhuma voz.
 
 #### Scenario: Banco em uso migrado (teste automatizado)
 - **WHEN** a migração roda num banco com as vozes padrão, uma voz do usuário e personagens com voz
 - **THEN** todas as vozes ficam sem série e sem medidas, nenhum personagem fica marcado como tentado, e os outros campos não mudam
 
-#### Scenario: Série apagada leva as vozes dela (teste automatizado)
+#### Scenario: Banco em uso migrado pela 007 (teste automatizado)
+- **WHEN** a 007 roda num banco migrado até a 006, com uma voz padrão, uma voz do usuário e uma voz de série com medidas
+- **THEN** as três vozes continuam com todos os campos iguais, inclusive `projeto_id` e `medidas`, e não há violação de chave estrangeira
+
+#### Scenario: Série apagada deixa as vozes sem dono (teste automatizado)
 - **WHEN** uma série com uma voz gerada recebe `DELETE /api/projetos/:id`
-- **THEN** a voz gerada não existe mais, e as vozes padrão e do usuário continuam
+- **THEN** a voz gerada continua, com `projeto_id` nulo, e as vozes padrão e do usuário continuam iguais
 
 #### Scenario: Série inexistente recusada (teste automatizado)
 - **WHEN** uma voz é gravada com `projeto_id` de uma série que não existe

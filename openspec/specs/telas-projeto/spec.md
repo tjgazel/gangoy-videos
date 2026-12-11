@@ -263,7 +263,7 @@ A cena com áudio SHALL mostrar o estado da checagem de pronúncia: "ok", "Pron�
 - **THEN** o novo áudio passa pela checagem e o aviso some se a semelhança atingir o limite
 
 ### Requirement: Vozes na tela Sistema
-A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir um projeto, pelo cartão do VoxCPM2. O "Criar voz" SHALL NOT pedir modelo: a tradução da descrição usa o modelo de IA do sistema. "Gerenciar vozes" SHALL mostrar as vozes dos dois idiomas, cada voz padrão com a etiqueta do idioma ("PT" ou "EN"), e cada voz padrão clonada com a linha "Origem: <fonte> · <licença>" e o link da fonte.
+A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir um projeto, pelo cartão do VoxCPM2. O "Criar voz" SHALL NOT pedir modelo: a tradução da descrição usa o modelo de IA do sistema. "Gerenciar vozes" SHALL mostrar as vozes dos dois idiomas, cada voz padrão com a etiqueta do idioma ("PT" ou "EN"), e cada voz padrão clonada com a linha "Origem: <fonte> · <licença>" e o link da fonte. "Gerenciar vozes" SHALL ser o único lugar do app que apaga voz. Cada voz usada em alguma série SHALL mostrar o aviso "Em uso em <canal> › <série> (<onde>)" para cada uso, com o botão de apagar desabilitado e a dica de trocar a voz nessas séries antes; voz sem uso SHALL ser apagada após a confirmação.
 
 #### Scenario: Botões no cartão
 - **WHEN** o VoxCPM2 está pronto na tela Sistema
@@ -272,8 +272,16 @@ A tela Sistema SHALL permitir criar, ouvir, excluir e restaurar vozes sem abrir 
 #### Scenario: Gerenciar vozes
 - **WHEN** o usuário abre "Gerenciar vozes"
 - **THEN** vê todas as vozes, as padrão primeiro, com gênero, faixa, ouvir e excluir
-- **AND** excluir pede confirmação, e uma voz em uso mostra o erro com os projetos que a usam
+- **AND** excluir pede confirmação
 - **AND** "Restaurar vozes padrão" aparece quando falta alguma voz padrão
+
+#### Scenario: Voz em uso com aviso que impede (teste automatizado)
+- **WHEN** "Gerenciar vozes" lista uma voz usada como narrador da série "Mistérios" do canal "Contos"
+- **THEN** a linha mostra "Em uso em Contos › Mistérios (narrador)", o botão de apagar fica desabilitado e a API de exclusão não é chamada
+
+#### Scenario: Voz sem uso apaga (teste automatizado)
+- **WHEN** o usuário clica em apagar numa voz sem uso e confirma
+- **THEN** a API de exclusão recebe o id e a lista é recarregada
 
 #### Scenario: Idioma, origem e licença (teste automatizado)
 - **WHEN** "Gerenciar vozes" lista `padrao-adulto_f1` (desenhada, `pt`), `padrao-en_adulto_f1` (clonada, fonte "Kokoro-82M", licença "Apache-2.0") e uma voz do usuário
@@ -313,21 +321,6 @@ Na aba Desenhar do diálogo "Criar voz", "Gerar 3 variações" SHALL pedir três
 #### Scenario: Comparar na tela (verificação na tela)
 - **WHEN** o usuário descreve uma voz e gera as variações
 - **THEN** ouve A, B e C lado a lado e salva a que preferir
-
-### Requirement: Excluir voz no seletor
-Na configuração de voz do projeto, cada opção do seletor SHALL ter uma lixeira. Ela abre uma confirmação com o nome da voz e, ao confirmar, apaga a voz pela API e recarrega a lista e o estado de "Restaurar vozes padrão". Se a voz estiver em uso, o seletor SHALL mostrar a mensagem do backend com os lugares de uso, sem apagar.
-
-#### Scenario: Apagar com confirmação (teste automatizado)
-- **WHEN** o usuário clica na lixeira de "Minha voz" e confirma
-- **THEN** a API de exclusão recebe o id sem o prefixo `voxcpm/`, e a tela recarrega as vozes
-
-#### Scenario: Voz em uso (teste automatizado)
-- **WHEN** o usuário confirma a exclusão de uma voz usada como narrador de um projeto
-- **THEN** o seletor mostra a mensagem do backend com o projeto, e nada é recarregado
-
-#### Scenario: Apagar e restaurar na tela (verificação na tela)
-- **WHEN** o usuário apaga uma voz padrão sem uso e clica em "Restaurar vozes padrão"
-- **THEN** a voz some da lista e volta depois da restauração
 
 ### Requirement: Etiqueta da voz no seletor
 Cada opção da lista do seletor de voz SHALL mostrar uma etiqueta: "Padrão" para a voz padrão, "Design" para a voz desenhada pelo usuário e "Clonada" para a voz clonada. A etiqueta de faixa etária SHALL mostrar "Criança", "Adulto" ou "Idoso" quando a voz tiver faixa.
