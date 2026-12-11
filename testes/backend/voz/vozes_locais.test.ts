@@ -8,7 +8,7 @@ import path from 'node:path'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 import { ErroOperacional } from '../../../backend/nucleo/erros'
 import type { ExecutarFfmpeg, FuncaoSondar } from '../../../backend/nucleo/executar_ffmpeg'
-import { criar_vozes_locais, type VozesLocais } from '../../../backend/voz/vozes_locais'
+import { criar_vozes_locais, vozes_do_elenco, type VozesLocais } from '../../../backend/voz/vozes_locais'
 
 let tmp: BancoTemporario
 let workspace: string
@@ -242,5 +242,39 @@ describe('idioma e origem da voz', () => {
     v.semear_padrao()
     expect(v.obter('padrao-en_adulto_f1')).toMatchObject({ idioma: 'en', fonte: null, licenca: null, link_fonte: null, padrao: true })
     expect(v.obter('padrao-adulto_f1')!.idioma).toBe('pt')
+  })
+})
+
+// vozes-automaticas · 1.3 (D8) · Série dona da voz.
+describe('voz da série', () => {
+  const ids = (idioma: 'pt' | 'en', projeto_id?: string) => vozes_do_elenco(tmp.banco, idioma, projeto_id).map((v) => v.id)
+
+  it('voz da série fora das outras séries', () => {
+    const a = projeto_de_teste(tmp.banco)
+    const b = projeto_de_teste(tmp.banco)
+    vozes.criar_desenhada({ nome: 'Geral', descricao: 'voz geral', semente: 1 })
+    const da_a = vozes.criar_desenhada({ nome: 'Ana · A', descricao: 'voz da A', semente: 2, projeto_id: a, idioma: 'pt' })
+    expect(da_a).toMatchObject({ projeto_id: a, idioma: 'pt', medidas: null })
+    expect(ids('pt', a).sort()).toEqual(['voxcpm/v1', 'voxcpm/v2'])
+    expect(ids('pt', b)).toEqual(['voxcpm/v1'])
+    // sem série informada, só as vozes sem série (nunca vaza a voz de uma série)
+    expect(ids('pt')).toEqual(['voxcpm/v1'])
+  })
+
+  it('o idioma continua filtrando dentro da série', () => {
+    const a = projeto_de_teste(tmp.banco)
+    vozes.criar_desenhada({ nome: 'Ana · A', descricao: 'voz da A', semente: 2, projeto_id: a, idioma: 'en' })
+    expect(ids('pt', a)).toEqual([])
+    expect(ids('en', a)).toEqual(['voxcpm/v1'])
+  })
+
+  it('catálogo informa a série dona', () => {
+    const a = projeto_de_teste(tmp.banco)
+    vozes.criar_desenhada({ nome: 'Geral', descricao: 'voz geral', semente: 1 })
+    vozes.criar_desenhada({ nome: 'Ana · A', descricao: 'voz da A', semente: 2, projeto_id: a })
+    vozes.semear_padrao()
+    const lista = vozes.listar()
+    expect(lista.find((v) => v.id === 'v2')!.projeto_id).toBe(a)
+    expect(lista.filter((v) => v.id !== 'v2').every((v) => v.projeto_id === null)).toBe(true)
   })
 })

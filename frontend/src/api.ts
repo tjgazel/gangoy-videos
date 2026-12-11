@@ -26,6 +26,7 @@ import type {
   RespostaTestarYoutube,
 } from '@compartilhado/contratos/provedores';
 import type {
+  CorpoChecagemVozLocal,
   CorpoPreviaVozLocal,
   CorpoVozDesenhada,
   FaixaEtariaVozLocalApi,
@@ -36,6 +37,8 @@ import type {
   RespostaVozLocal,
   VozLocalApi,
 } from '@compartilhado/contratos/vozes_locais';
+import type { RespostaVozAutomatica } from '@compartilhado/contratos/personagem';
+import type { ChecagemVoz } from '@compartilhado/contratos/checagem_voz';
 import type {
   Referencia,
   RespostaListaReferencias,
@@ -160,6 +163,8 @@ export interface VozCatalogo {
   fonte?: string | null;
   licenca?: string | null;
   link_fonte?: string | null;
+  // vozes-automaticas · 4.4 · Série dona da voz gerada pelo personagem (null/ausente = voz geral).
+  projeto_id?: string | null;
   disponivel: true;
 }
 
@@ -282,6 +287,12 @@ export async function atualizar_personagem(
     body: JSON.stringify(campos),
   });
   return personagem;
+}
+
+// vozes-automaticas · 4.3 (D10) · "Gerar voz" no cartão: POST /api/personagens/:id/voz-automatica → 202 `{ job }`.
+// 404/409/422/503 chegam como Error com a mensagem do backend.
+export async function gerar_voz_automatica(id: string): Promise<RespostaVozAutomatica> {
+  return request<RespostaVozAutomatica>(`/api/personagens/${encodeURIComponent(id)}/voz-automatica`, { method: 'POST' });
 }
 
 // Tarefa 5.1 · Ferramentas — listar status e disparar ação (GET/POST /api/ferramentas)
@@ -458,6 +469,15 @@ export async function clonar_voz(arquivo: File | Blob, campos: CamposVozClonada)
 // Sem `semente`, o backend sorteia; nada é salvo. Motor não pronto: 503 (vira ErroApi).
 export async function previa_voz_desenhada(corpo: CorpoPreviaVozLocal): Promise<RespostaPreviaVozLocal> {
   return request<RespostaPreviaVozLocal>('/api/vozes-locais/previa', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+}
+
+// vozes-automaticas · 4.5 · Checa o áudio de uma prévia (CPU, nada é salvo). 400/413 viram ErroApi.
+export async function checar_voz_local(corpo: CorpoChecagemVozLocal): Promise<ChecagemVoz> {
+  return request<ChecagemVoz>('/api/vozes-locais/checagem', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(corpo),

@@ -22,13 +22,14 @@ import { use_desenhar_voz } from './use_desenhar_voz'
 export interface CriarVozProps {
   genero_inicial?: GeneroVoz | null
   faixa_inicial?: FaixaVoz | null
+  projeto_id?: string | null // série do personagem; ausente fora do cartão
   on_salva: (voz: VozLocalApi) => void
   on_fechar: () => void
 }
 
 export function CriarVoz(p: CriarVozProps) {
   const [aba, set_aba] = useState<'desenhar' | 'clonar'>('desenhar')
-  const base = { genero_inicial: p.genero_inicial, faixa_inicial: p.faixa_inicial, on_salva: p.on_salva, on_fechar: p.on_fechar }
+  const base = { genero_inicial: p.genero_inicial, faixa_inicial: p.faixa_inicial, projeto_id: p.projeto_id, on_salva: p.on_salva, on_fechar: p.on_fechar }
   const desenhar = use_desenhar_voz(base)
   const clonar = use_clonar_voz(base)
   const ocupado = desenhar.ocupado || clonar.ocupado

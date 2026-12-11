@@ -9,7 +9,7 @@ import type { FaixaEtaria, IdiomaVoz, Voz, VozCatalogo } from '@/api'
 export type GeneroSeletor = 'feminino' | 'masculino' | null | undefined
 
 // Voz aceita pelo seletor: a `Voz` com os metadados opcionais do catálogo.
-export type VozSeletor = Voz & Partial<Pick<VozCatalogo, 'provedor' | 'idioma' | 'origem' | 'padrao' | 'fonte' | 'licenca' | 'link_fonte'>>
+export type VozSeletor = Voz & Partial<Pick<VozCatalogo, 'provedor' | 'idioma' | 'origem' | 'padrao' | 'fonte' | 'licenca' | 'link_fonte' | 'projeto_id'>>
 
 const PREFIXO_PROVEDOR = 'voxcpm/'
 
@@ -50,10 +50,14 @@ export function vozes_do_seletor<T extends VozSeletor>(
   genero: GeneroSeletor,
   selecionada: string | null | undefined,
   idioma?: IdiomaVoz | null,
+  projeto_id?: string | null,
 ): T[] {
   // vozes-ampliadas · 4.1 · Com idioma do canal: as desse idioma e as sem idioma; a selecionada de
   // outro idioma ou de outro gênero entra no fim. Sem idioma informado, não filtra por idioma.
-  const serve = (v: T) => !idioma || !v.idioma || v.idioma === idioma
+  // vozes-automaticas · 4.4 · Com a série atual: a voz gerada para outra série fica de fora. Sem série
+  // (Gerenciar vozes), não filtra. A selecionada de outra série entra no fim, como no idioma.
+  const da_serie = (v: T) => !projeto_id || !v.projeto_id || v.projeto_id === projeto_id
+  const serve = (v: T) => (!idioma || !v.idioma || v.idioma === idioma) && da_serie(v)
   const do_genero = vozes.filter((v) => (!genero || v.genero === genero) && serve(v))
   const extra = vozes.filter((v) => !do_genero.includes(v) && mesma_voz(v.id, selecionada))
   return [...ordenar(do_genero), ...extra]

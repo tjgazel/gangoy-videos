@@ -42,6 +42,9 @@ export interface VozLocal {
   fonte: string | null
   licenca: string | null
   link_fonte: string | null
+  // vozes-automaticas · 1.3 (D8): série dona (nulo = voz geral) e medidas da voz (JSON do MFCC, nulo até medir).
+  projeto_id: string | null
+  medidas: string | null
   padrao: boolean // id `padrao-<chave>` (design D1)
 }
 
@@ -54,6 +57,9 @@ interface Comuns {
 export interface DadosVozDesenhada extends Comuns {
   descricao: string
   semente: number
+  // vozes-automaticas · 1.3: voz gerada para uma série (série dona e idioma do canal dela).
+  projeto_id?: string | null
+  idioma?: IdiomaVozPadrao | null
 }
 
 export interface DadosVozClonada extends Comuns {
@@ -107,6 +113,8 @@ interface Linha {
   fonte: string | null
   licenca: string | null
   link_fonte: string | null
+  projeto_id?: string | null
+  medidas?: string | null
 }
 
 const num = (v: number | bigint | null): number | null => (v === null ? null : Number(v))
@@ -138,15 +146,18 @@ function validar_comuns(dados: Comuns): { nome: string; genero: GeneroVoz | null
 // personagem pelo VoxCPM2"): id qualificado, gênero e faixa lidos direto da tabela, mesmo com o
 // motor desligado (não depende do workspace nem do motor). Ordem: as padrão na ordem da lista,
 // depois as do usuário por data e nome. vozes-ampliadas · D7: com `idioma`, só as desse idioma ou sem idioma.
+// vozes-automaticas · 1.3 (D8): só as vozes gerais e as da série `projeto_id` (sem ela, só as gerais).
 export function vozes_do_elenco(
   banco: DatabaseSync,
   idioma?: IdiomaVozPadrao,
+  projeto_id?: string,
 ): { id: string; genero: GeneroVoz | null; faixa_etaria: FaixaEtariaVoz | null }[] {
   const ordem = new Map(VOZES_PADRAO.map((v, i) => [id_voz_padrao(v.chave), i]))
   const linhas = banco
     .prepare(`SELECT id, genero, faixa_etaria FROM vozes_locais
-      WHERE ? IS NULL OR idioma IS NULL OR idioma = ? ORDER BY criada_em, nome`)
-    .all(idioma ?? null, idioma ?? null) as unknown as { id: string; genero: GeneroVoz | null; faixa_etaria: FaixaEtariaVoz | null }[]
+      WHERE (? IS NULL OR idioma IS NULL OR idioma = ?) AND (projeto_id IS NULL OR projeto_id = ?)
+      ORDER BY criada_em, nome`)
+    .all(idioma ?? null, idioma ?? null, projeto_id ?? null) as unknown as { id: string; genero: GeneroVoz | null; faixa_etaria: FaixaEtariaVoz | null }[]
   return linhas
     .map((l, i) => ({ l, i, o: ordem.get(l.id) ?? Number.MAX_SAFE_INTEGER }))
     .sort((a, b) => a.o - b.o || a.i - b.i)
@@ -177,6 +188,8 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
     fonte: l.fonte ?? null,
     licenca: l.licenca ?? null,
     link_fonte: l.link_fonte ?? null,
+    projeto_id: l.projeto_id ?? null,
+    medidas: l.medidas ?? null,
     padrao: e_voz_padrao(l.id),
   })
 
@@ -189,11 +202,12 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
     banco
       .prepare(
         `INSERT INTO vozes_locais (id, nome, tipo, descricao, semente, arquivo_referencia, transcricao_referencia,
-           genero, faixa_etaria, autorizacao_em, criada_em, idioma, fonte, licenca, link_fonte)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           genero, faixa_etaria, autorizacao_em, criada_em, idioma, fonte, licenca, link_fonte, projeto_id, medidas)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(l.id, l.nome, l.tipo, l.descricao, l.semente, l.arquivo_referencia, l.transcricao_referencia,
-        l.genero, l.faixa_etaria, l.autorizacao_em, l.criada_em, l.idioma, l.fonte, l.licenca, l.link_fonte)
+        l.genero, l.faixa_etaria, l.autorizacao_em, l.criada_em, l.idioma, l.fonte, l.licenca, l.link_fonte,
+        l.projeto_id ?? null, l.medidas ?? null)
     return obter(l.id)!
   }
 
@@ -275,7 +289,8 @@ export function criar_vozes_locais(deps: DepsVozesLocais): VozesLocais {
       return inserir({
         id: gerar_id(), nome, tipo: 'desenhada', descricao, semente: dados.semente,
         arquivo_referencia: null, transcricao_referencia: null, genero, faixa_etaria: faixa,
-        autorizacao_em: null, criada_em: agora(), idioma: null, fonte: null, licenca: null, link_fonte: null,
+        autorizacao_em: null, criada_em: agora(), idioma: dados.idioma ?? null, fonte: null, licenca: null, link_fonte: null,
+        projeto_id: dados.projeto_id ?? null, medidas: null,
       })
     },
 

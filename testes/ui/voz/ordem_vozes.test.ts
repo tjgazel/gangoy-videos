@@ -79,3 +79,24 @@ describe('etiquetas', () => {
     expect(mesma_voz(null, 'voxcpm/ana')).toBe(false)
   })
 })
+
+describe('vozes_do_seletor · voz da série (vozes-automaticas 4.4)', () => {
+  const lista: VozSeletor[] = [
+    v('voxcpm/padrao-adulto_f1', 'feminino', { padrao: true }),
+    v('voxcpm/geral', 'feminino', { origem: 'design', padrao: false, projeto_id: null }),
+    v('voxcpm/da_a', 'feminino', { origem: 'design', padrao: false, projeto_id: 'A' }),
+  ]
+
+  it('voz da série A aparece em A e não em B', () => {
+    expect(ids(vozes_do_seletor(lista, null, null, null, 'A'))).toContain('voxcpm/da_a')
+    expect(ids(vozes_do_seletor(lista, null, null, null, 'B'))).toEqual(['voxcpm/padrao-adulto_f1', 'voxcpm/geral'])
+  })
+
+  it('a voz selecionada de outra série continua na lista, no fim', () => {
+    expect(ids(vozes_do_seletor(lista, null, 'voxcpm/da_a', null, 'B')).at(-1)).toBe('voxcpm/da_a')
+  })
+
+  it('sem série informada (Gerenciar vozes) lista todas', () => {
+    expect(ids(vozes_do_seletor(lista, null, null))).toHaveLength(3)
+  })
+})

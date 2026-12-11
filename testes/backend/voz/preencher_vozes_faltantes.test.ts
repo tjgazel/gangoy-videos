@@ -90,4 +90,23 @@ describe('preencher vozes faltantes', () => {
     expect(preencher_vozes_faltantes(tmp.banco)).toBe(1)
     expect(voz_de(novo)).toBe('voxcpm/padrao-adulto_m2')
   })
+
+  // vozes-automaticas · 1.4 (D8): a voz gerada de uma série não é escolhida em outra.
+  it('voz da série A não entra na escolha da série B, mas entra na da A', () => {
+    const a = projeto_de_teste(tmp.banco)
+    const b = projeto_de_teste(tmp.banco)
+    const vozes = criar_vozes_locais({ banco: tmp.banco, workspace: mkdtempSync(path.join(tmpdir(), 'gangoy-preencher-')), ffprobe: async () => 10, ffmpeg: async () => {} })
+    const da_a = vozes.criar_desenhada({ nome: 'Homem · A', descricao: 'voz da A', semente: 9, genero: 'masculino', faixa_etaria: 'adulto', projeto_id: a, idioma: 'pt' })
+    // todas as vozes masculinas padrão em uso nas duas séries: sobra só a gerada, e só para a A
+    for (const p of [a, b]) {
+      ficha(p, `${p}-1`, 'A', 'masculino', 'voxcpm/padrao-adulto_m1')
+      ficha(p, `${p}-2`, 'B', 'masculino', 'voxcpm/padrao-adulto_m2')
+      ficha(p, `${p}-3`, 'C', 'masculino', 'voxcpm/padrao-adulto_m3')
+    }
+    const na_a = ficha(a, `${a}-4`, 'D', 'masculino', null)
+    const na_b = ficha(b, `${b}-4`, 'D', 'masculino', null)
+    expect(preencher_vozes_faltantes(tmp.banco)).toBe(2)
+    expect(voz_de(na_a)).toBe(da_a.voz_id)
+    expect(voz_de(na_b)).not.toBe(da_a.voz_id)
+  })
 })

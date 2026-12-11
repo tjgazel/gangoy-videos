@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   previa_voz: vi.fn(),
   traduzir_campo: vi.fn(),
   listar_modelos_ollama: vi.fn(),
+  gerar_voz_automatica: vi.fn(),
 }))
 vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
 
@@ -34,7 +35,7 @@ vi.mock('@/componentes/voz/criar_voz', () => ({
 import type { Personagem } from '@/api'
 import { CardPersonagem, type CardPersonagemProps } from '@/componentes/serie/card_personagem'
 import EtapaPersonagens from '@/telas/projeto/etapa_personagens'
-import { reiniciar_fila } from '@/stores/fila'
+import { reiniciar_fila, useFilaStore } from '@/stores/fila'
 import { reiniciar_projeto_atual, useProjetoAtualStore } from '@/stores/projeto_atual'
 
 let erro: ReturnType<typeof vi.spyOn>
@@ -460,6 +461,56 @@ describe('card_personagem', () => {
     await waitFor(() => expect(salvar).toHaveBeenCalledWith({ voz: 'voxcpm/rui' }))
     r.rerender(dois())
     expect(screen.queryAllByTestId('chip-voz-repetida')).toHaveLength(0)
+  })
+
+  // vozes-automaticas · 4.3 · "Gerar voz pelo cartão do personagem" (D10).
+  const job_voz = (status: string, extra: object = {}) =>
+    ({ id: 'j1', nome: 'criar_voz_personagem', gpu: 'voz', prioridade: 'interativo', status, mensagem: null, sugestao: null, referencia: 'voz_auto:pa', ...extra }) as never
+
+  it('Gerar voz: visível com "Voz repetida" e com "Sem voz"; ausente com voz própria', () => {
+    com_modo('personagens')
+    const a = compartilhada('pa', 'Ana')
+    const e = compartilhada('pe', 'Eva')
+    useProjetoAtualStore.setState({ personagens: [a, e] as never })
+    const { unmount } = montar_card({ personagem: a })
+    expect(screen.getByTestId('btn-gerar-voz-personagem')).toHaveTextContent('Gerar voz')
+    unmount()
+    useProjetoAtualStore.setState({ personagens: [] as never })
+    const { unmount: u2 } = montar_card({ personagem: rui })
+    expect(screen.getByTestId('btn-gerar-voz-personagem')).toBeInTheDocument()
+    u2()
+    montar_card({ personagem: { ...rui, voz: 'voxcpm/rui' } })
+    expect(screen.queryByTestId('btn-gerar-voz-personagem')).not.toBeInTheDocument()
+  })
+
+  it('Gerar voz: pede a rota, troca por "Gerando voz…" com job ativo e recarrega ao concluir', async () => {
+    const user = userEvent.setup()
+    com_modo('personagens')
+    const a = compartilhada('pa', 'Ana')
+    const e = compartilhada('pe', 'Eva')
+    const recarregar = vi.fn(async () => {})
+    useProjetoAtualStore.setState({ personagens: [a, e] as never, recarregar_personagens: recarregar })
+    api.gerar_voz_automatica.mockResolvedValue({ job: job_voz('pendente') })
+    const { on_vozes_alteradas } = montar_card({ personagem: a })
+    await user.click(screen.getByTestId('btn-gerar-voz-personagem'))
+    expect(api.gerar_voz_automatica).toHaveBeenCalledWith('pa')
+    const botao = await screen.findByTestId('btn-gerar-voz-personagem')
+    await waitFor(() => expect(botao).toHaveTextContent('Gerando voz…'))
+    expect(botao).toBeDisabled()
+    act(() => { useFilaStore.getState().aplicar(job_voz('concluido')) })
+    await waitFor(() => expect(recarregar).toHaveBeenCalledTimes(1))
+    expect(on_vozes_alteradas).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('btn-gerar-voz-personagem')).toHaveTextContent('Gerar voz')
+  })
+
+  it('Gerar voz: erro da API (503) aparece no cartão', async () => {
+    const user = userEvent.setup()
+    com_modo('personagens')
+    api.gerar_voz_automatica.mockRejectedValue(new Error('O VoxCPM2 não está instalado.'))
+    montar_card({ personagem: rui })
+    await user.click(screen.getByTestId('btn-gerar-voz-personagem'))
+    expect(await screen.findByTestId('personagem-erro')).toHaveTextContent('VoxCPM2 não está instalado')
+    expect(screen.getByTestId('btn-gerar-voz-personagem')).toHaveTextContent('Gerar voz')
   })
 
   // voz-exclusiva-personagem · 5.3 · "Voz em uso indisponível no seletor": o card monta o mapa pelo store.

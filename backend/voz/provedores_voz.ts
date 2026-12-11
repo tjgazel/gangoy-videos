@@ -23,6 +23,8 @@ export interface VozProvedor {
   fonte?: string | null
   licenca?: string | null
   link_fonte?: string | null
+  // vozes-automaticas · 1.3: série dona da voz gerada (ausente nas vozes padrão e do usuário).
+  projeto_id?: string | null
 }
 
 export interface ProvedorVoz {
@@ -46,6 +48,7 @@ export interface VozCatalogo {
   fonte?: string | null
   licenca?: string | null
   link_fonte?: string | null
+  projeto_id?: string | null
   disponivel: true
 }
 
@@ -93,6 +96,7 @@ export async function catalogo_vozes(provedores: ProvedorVoz[]): Promise<Catalog
         faixa_etaria: voz.faixa_etaria ?? 'adulto',
         origem: voz.origem ?? 'design',
         padrao: voz.padrao ?? false,
+        ...(voz.projeto_id ? { projeto_id: voz.projeto_id } : {}),
         ...(voz.fonte ? { fonte: voz.fonte, licenca: voz.licenca ?? null, link_fonte: voz.link_fonte ?? null } : {}),
         disponivel: true,
       })

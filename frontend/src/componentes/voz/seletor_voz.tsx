@@ -35,6 +35,8 @@ export interface SeletorVozProps {
   genero?: GeneroSeletor
   // vozes-ampliadas · 4.2 · Idioma do canal da série: mostra só as vozes dele e as sem idioma.
   idioma?: IdiomaVoz | null
+  // vozes-automaticas · 4.4 · Série atual: esconde as vozes geradas para outra série.
+  projeto_id?: string | null
   dono?: DonoVoz
   uso?: UsoVoz[]
   ignorar_episodio?: number
@@ -63,7 +65,7 @@ export function SeletorVoz(p: SeletorVozProps) {
     return outro ? `usada por ${outro.nome}` : null
   }
 
-  const itens = useMemo(() => vozes_do_seletor(p.items, p.genero, p.valor, p.idioma), [p.items, p.genero, p.valor, p.idioma])
+  const itens = useMemo(() => vozes_do_seletor(p.items, p.genero, p.valor, p.idioma, p.projeto_id), [p.items, p.genero, p.valor, p.idioma, p.projeto_id])
   // O id pode chegar sem o prefixo `voxcpm/`; o Select recebe o id do item que é a mesma voz.
   const valor_select = p.items.find((i) => mesma_voz(i.id, p.valor))?.id ?? p.valor ?? ''
   const nome_atual = p.items.find((i) => i.id === valor_select)?.nome ?? (valor_select || undefined)

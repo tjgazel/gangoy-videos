@@ -32,7 +32,7 @@ export function preencher_vozes_faltantes(banco: DatabaseSync): number {
       const personagens = ler_personagens.all(projeto.id) as unknown as LinhaPersonagem[]
       if (!personagens.some((p) => !p.voz?.trim())) continue
       const idioma = idioma_do_projeto(banco, projeto.canal_id) === 'en' ? 'en' : 'pt'
-      const vozes = vozes_do_elenco(banco, idioma)
+      const vozes = vozes_do_elenco(banco, idioma, projeto.id)
       const narrador = projeto.voz_narrador?.trim() ?? ''
       // Vozes em uso (com repetições), na ordem dos personagens, para a escolha do D8 contar o uso de cada uma.
       const em_uso = personagens.map((p) => p.voz?.trim() ?? '').filter((v) => v !== '')

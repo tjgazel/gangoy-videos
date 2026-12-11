@@ -78,6 +78,8 @@ export function comparar_prioridade(a: PrioridadeAgendamento, b: PrioridadeAgend
 // kits-e-motores · 3.5 (D7) · Render de imagem e de movimento entram no grupo `comfyui`: a placa
 // é decidida pelo executor na hora de começar (`placa_deve_esperar`) e gravada no job. O fundo da capa
 // (`render_capa`, pacote-publicacao) também.
+// vozes-automaticas · 3.4 (D4) · Jobs que ocupam a placa da voz: a síntese e a voz automática do personagem.
+export const NOMES_VOZ: ReadonlySet<string> = new Set(['sintetizar_voz', 'criar_voz_personagem'])
 export const GRUPO_COMFYUI = 'comfyui'
 export const NOMES_GRUPO_COMFYUI: ReadonlySet<string> = new Set(['render_imagem', 'render_movimento', 'render_capa'])
 
@@ -88,7 +90,7 @@ export function escolher_gpu(
 ): string | null {
   if (gpus.length === 0) return null
   if (NOMES_GRUPO_COMFYUI.has(nome)) return GRUPO_COMFYUI
-  if (nome === 'sintetizar_voz') return gpu_voz_efetiva(gpus, gpu_voz)
+  if (NOMES_VOZ.has(nome)) return gpu_voz_efetiva(gpus, gpu_voz)
   return null
 }
 

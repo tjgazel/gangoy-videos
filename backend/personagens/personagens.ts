@@ -127,6 +127,17 @@ export function assegurar_voz_livre(
   voz: string,
 ): void {
   const alvo = voz.trim()
+  // vozes-automaticas · 1.4 (D8): a voz gerada para uma série só serve a ela.
+  const serie_da_voz = alvo.startsWith('voxcpm/')
+    ? (banco.prepare('SELECT projeto_id FROM vozes_locais WHERE id = ?').get(alvo.slice('voxcpm/'.length)) as { projeto_id: string | null } | undefined)
+    : undefined
+  if (serie_da_voz?.projeto_id && serie_da_voz.projeto_id !== projeto_id) {
+    throw new ErroOperacional(
+      'Esta voz foi criada para outra série.',
+      'Escolha outra voz ou crie uma nova para este personagem.',
+      400,
+    )
+  }
   const dono = banco
     .prepare('SELECT nome FROM personagens WHERE projeto_id = ? AND id <> ? AND trim(voz) = ? ORDER BY criado_em LIMIT 1')
     .get(projeto_id, personagem_id, alvo) as { nome: string } | undefined

@@ -1,5 +1,6 @@
 // Contrato de resposta de Personagem (D7): espelha `Personagem` de backend/personagens/personagens.ts.
 import * as z from 'zod'
+import { esquema_job } from './job'
 
 export const esquema_personagem = z
   .object({
@@ -22,3 +23,8 @@ export const esquema_personagem = z
   .strict()
 
 export type PersonagemResposta = z.infer<typeof esquema_personagem>
+
+// vozes-automaticas · 4.1 (D10) · POST /api/personagens/:id/voz-automatica → 202 com o job enfileirado.
+export const esquema_resposta_voz_automatica = z.object({ job: esquema_job }).strict()
+
+export type RespostaVozAutomatica = z.infer<typeof esquema_resposta_voz_automatica>

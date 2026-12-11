@@ -16,6 +16,14 @@ export interface DepsJobEnredo {
   // episodios-e-documento · D2 · O executor nasce depois dos manipuladores; é lido sob demanda
   // para encadear os jobs de episódio. Sem ele, a cadeia não segue (só a fase 1 roda).
   obter_executor?: () => ExecutorJobs
+  // vozes-automaticas · 3.6 · Chamado ao fim dos jobs que montam o elenco, para dar voz a quem ficou sem ou
+  // com voz repetida. Melhor esforço: a falha do disparo nunca derruba o job do enredo.
+  disparar_vozes?: (projeto_id: string) => unknown
+}
+
+async function disparar_vozes(deps: DepsJobEnredo, projeto_id: string, signal: AbortSignal): Promise<void> {
+  if (!deps.disparar_vozes || signal.aborted) return
+  try { await deps.disparar_vozes(projeto_id) } catch { /* só adia a voz: o disparo repete no próximo boot */ }
 }
 
 export interface ParametrosGerarEnredo {
@@ -48,6 +56,7 @@ export function criar_manipulador_gerar_enredo(deps: DepsJobEnredo): Manipulador
     await gerar_plano(deps.banco, projeto_id, {
       chat: deps.chat, signal, reportar, instrucao,
     })
+    await disparar_vozes(deps, projeto_id, signal)
   }
 }
 
@@ -89,6 +98,7 @@ export function criar_manipulador_gerar_cenas_episodio(deps: DepsJobEnredo): Man
       chat: deps.chat,
       signal,
     })
+    await disparar_vozes(deps, projeto_id, signal)
     if (!proximo || signal.aborted || !deps.obter_executor) return
     enfileirar_episodio(deps.obter_executor(), projeto_id, n, job.prioridade, proximo.bloco)
   }

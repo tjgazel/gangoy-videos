@@ -20,6 +20,7 @@ import { enfileirar_video_cena } from '../midia/enfileirar_video'
 import { personagens_sem_voz } from '../voz/pendencias_voz'
 import { obter_projeto } from '../projetos/projetos'
 import type { ExecutorJobs } from './executor_jobs'
+import { criar_manipulador_criar_voz_personagem, type DepsJobCriarVozPersonagem } from '../voz/job_criar_voz_personagem'
 import { criar_manipulador_sintetizar_voz } from '../voz/job_sintetizar_voz'
 import { criar_manipulador_transcrever_palavras } from '../voz/job_transcrever_palavras'
 import type { Transcritor } from '../voz/transcritor'
@@ -43,7 +44,7 @@ import { criar_manipulador_gerar_pacote, deps_gerar_pacote_padrao } from '../pac
 import { criar_manipulador_gerar_descricao, deps_gerar_descricao_padrao } from '../pacote/job_gerar_descricao'
 import { criar_manipulador_compor_capa, criar_manipulador_render_capa } from '../pacote/job_capa'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'compor_capa' | 'gerar_descricao'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'criar_voz_personagem' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato' | 'gerar_pacote' | 'render_capa' | 'compor_capa' | 'gerar_descricao'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -64,6 +65,10 @@ export interface DepsManipuladores {
   obter_executor?: () => ExecutorJobs
   // movimento-real-comfyui · D10 · GPUs do perfil, para a checagem de VRAM da placa do job (3.6, D8).
   listar_gpus?: () => Gpu[]
+  // vozes-automaticas · 3.6 · Disparo da voz automática ao fim dos jobs do enredo e deps do job `criar_voz_personagem`
+  // (sem elas, o job não é registrado).
+  disparar_vozes?: (projeto_id: string) => unknown
+  deps_voz_automatica?: DepsJobCriarVozPersonagem
   // estudar-referencias · 3.1 · Dependências do `estudar_video` (testes trocam download, ffmpeg e Ollama).
   deps_estudar_video?: Partial<DepsEstudarVideo>
   // descobrir-canais · 4.6 · Workspace, chave do YouTube e yt-dlp dos jobs do radar. Sem isto (testes de outros
@@ -96,7 +101,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
     enfileirar_video_cena(deps.banco, deps.obter_executor(), projeto, p.ordem, apoio.job.prioridade, p.workspace)
   }
   // episodios-e-documento · D2 · Enredo em cadeia: plano (`gerar_enredo`) → episódio 1 → … → N.
-  const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, obter_executor: deps.obter_executor }
+  const deps_enredo: DepsJobEnredo = { banco: deps.banco, chat, obter_executor: deps.obter_executor, disparar_vozes: deps.disparar_vozes }
   return {
     gerar_enredo: criar_manipulador_gerar_enredo(deps_enredo),
     // resumo-fiel-documento · 2.3 · Extração dos fatos do recorte (modo resumo).
@@ -114,6 +119,7 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       relogio: deps.relogio,
       listar_gpus: deps.listar_gpus ?? (() => []),
     }),
+    ...(deps.deps_voz_automatica ? { criar_voz_personagem: criar_manipulador_criar_voz_personagem(deps.deps_voz_automatica) } : {}),
     sintetizar_voz: criar_manipulador_sintetizar_voz({ banco: deps.banco, sintetizar_voz: deps.funcao_sintetizar, transcritor: deps.transcritor }),
     // narracao-primeiro · 3.4 · Palavras de áudios já sintetizados (CPU, sem nova síntese).
     transcrever_palavras: criar_manipulador_transcrever_palavras({ banco: deps.banco, transcritor: deps.transcritor }),

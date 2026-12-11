@@ -22,6 +22,7 @@ import type {
   RespostaPreviaVozLocal,
   RespostaVozLocal,
 } from '../../../compartilhado/contratos/vozes_locais'
+import type { ChecagemVoz } from '../../../compartilhado/contratos'
 import { canal_padrao } from '../../apoio/canal_padrao'
 import { definir_modelo_de_teste } from '../../apoio/auxiliar_enredo'
 import { definir_config } from '../../../backend/nucleo/banco'
@@ -68,6 +69,31 @@ const ffmpeg_falso = async (args: string[]): Promise<void> => {
   copyFileSync(args[args.indexOf('-i') + 1], args[args.length - 1])
 }
 
+// vozes-automaticas · 4.2 · Transcritor e medidor falsos da checagem (sem Python).
+const wavs_checados: { caminho: string; existia: boolean }[] = []
+let f0_falso: number | null = 140
+const medidor_falso = {
+  async medir(wav: string) {
+    wavs_checados.push({ caminho: wav, existia: existsSync(wav) })
+    return { estado: 'ok' as const, medidas: { f0_mediana_hz: f0_falso, mfcc: Array.from({ length: 38 }, () => 0), duracao_s: 1 } }
+  },
+}
+const transcritor_falso = {
+  async transcrever_segmentos(_arquivo: string, _duracao: number) {
+    return { estado: 'ok' as const, texto: FRASE_CHECADA, idioma: 'pt', segmentos: [] }
+  },
+}
+const FRASE_CHECADA = 'Hoje o dia amanheceu claro e eu fui andando'
+// WAV mínimo válido (cabeçalho de 44 bytes + silêncio) com `extra` bytes de dados.
+function wav_valido(extra = 100): Buffer {
+  const dados = Buffer.alloc(extra)
+  const c = Buffer.alloc(44)
+  c.write('RIFF', 0); c.writeUInt32LE(36 + extra, 4); c.write('WAVE', 8); c.write('fmt ', 12)
+  c.writeUInt32LE(16, 16); c.writeUInt16LE(1, 20); c.writeUInt16LE(1, 22); c.writeUInt32LE(24000, 24)
+  c.writeUInt32LE(48000, 28); c.writeUInt16LE(2, 32); c.writeUInt16LE(16, 34); c.write('data', 36); c.writeUInt32LE(extra, 40)
+  return Buffer.concat([c, dados])
+}
+
 let dirA: string
 let wsA: string
 let dirB: string
@@ -84,7 +110,14 @@ beforeAll(async () => {
     caminho_banco: path.join(dirA, 'teste.sqlite'),
     porta: 0,
     fonte_recursos: fonte_duas_gpus,
-    deps_voz_local: { motor: motor_falso, pronto: () => true, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso, chat: chat_falso },
+    deps_voz_local: {
+      motor: motor_falso, pronto: () => true, ffprobe: async () => duracao_fake, ffmpeg: ffmpeg_falso, chat: chat_falso,
+      checagem: {
+        transcritor: transcritor_falso,
+        medidor: medidor_falso,
+        referencias: async () => ({ vozes: [], estatistica: { media: [], desvio: [] } }),
+      },
+    },
   })
   definir_modelo_de_teste(instA.banco)
   await instA.iniciar()
@@ -431,6 +464,78 @@ describe('rotas de vozes próprias', () => {
       const r2 = await patch(lara.id, { nome: 'LARA' })
       expect(r2.status).toBe(200)
       expect(((await r2.json()) as RespostaVozLocal).voz.nome).toBe('LARA')
+    })
+  })
+
+  describe('POST /api/vozes-locais/checagem', () => {
+    const corpo_checagem = (wav: Buffer, extra: Record<string, unknown> = {}) => json({
+      wav_base64: wav.toString('base64'), texto: FRASE_CHECADA, genero: 'masculino', faixa_etaria: 'crianca', projeto_id: 'serie-1', ...extra,
+    })
+    const pasta_previas = (ws: string): string[] => {
+      const pasta = path.join(ws, '.tmp', 'previas')
+      return existsSync(pasta) ? readdirSync(pasta) : []
+    }
+
+    it('cenário "Checagem da prévia pela API": quatro itens, altura em alerta (140 Hz) e nenhuma voz salva', async () => {
+      f0_falso = 140
+      const antes = ((await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais).vozes.length
+      const r = await fetch(`${baseA}/api/vozes-locais/checagem`, corpo_checagem(wav_valido()))
+      expect(r.status).toBe(200)
+      const c = (await r.json()) as ChecagemVoz
+      expect(Object.keys(c.itens).sort()).toEqual(['altura', 'clareza', 'idioma', 'semelhanca'])
+      expect(c.itens.altura.estado).toBe('alerta')
+      expect(c.itens.altura.valor).toBe(140)
+      expect(c.itens.clareza.estado).toBe('ok')
+      expect(c.estado).toBe('alerta')
+      const depois = ((await (await fetch(`${baseA}/api/vozes-locais`)).json()) as RespostaListaVozesLocais).vozes.length
+      expect(depois).toBe(antes)
+    })
+
+    it('mede um arquivo real e apaga o temporário depois', async () => {
+      wavs_checados.length = 0
+      const r = await fetch(`${baseA}/api/vozes-locais/checagem`, corpo_checagem(wav_valido()))
+      expect(r.status).toBe(200)
+      expect(wavs_checados).toHaveLength(1)
+      expect(wavs_checados[0].existia).toBe(true)
+      expect(existsSync(wavs_checados[0].caminho)).toBe(false)
+      expect(pasta_previas(wsA).filter((n) => n.startsWith('checagem_'))).toEqual([])
+    })
+
+    it('corpo de cerca de 1 MB é aceito (passa do limite padrão de 100 kb)', async () => {
+      const r = await fetch(`${baseA}/api/vozes-locais/checagem`, corpo_checagem(wav_valido(750_000)))
+      expect(r.status).toBe(200)
+    })
+
+    it('WAV inválido: 400 em pt-BR e o medidor não roda', async () => {
+      wavs_checados.length = 0
+      const r = await fetch(`${baseA}/api/vozes-locais/checagem`, corpo_checagem(Buffer.from('isto não é um wav')))
+      expect(r.status).toBe(400)
+      const corpo = (await r.json()) as { erro: string; sugestao: string }
+      expect(corpo.erro).toBe('O áudio enviado não é um WAV válido.')
+      expect(corpo.sugestao).toBeTruthy()
+      expect(wavs_checados).toHaveLength(0)
+    })
+
+    it('sem áudio, sem texto ou gênero inválido: 400 em pt-BR', async () => {
+      const wav = wav_valido()
+      for (const corpo of [
+        { texto: FRASE_CHECADA },
+        { wav_base64: wav.toString('base64') },
+        { wav_base64: wav.toString('base64'), texto: FRASE_CHECADA, genero: 'outro' },
+        { wav_base64: wav.toString('base64'), texto: FRASE_CHECADA, faixa_etaria: 'bebe' },
+      ]) {
+        const r = await fetch(`${baseA}/api/vozes-locais/checagem`, json(corpo))
+        expect(r.status).toBe(400)
+        expect(((await r.json()) as { erro: string }).erro).toMatch(/[áâãéíóúç]|deve|Envie/)
+      }
+    })
+
+    it('sem medidor instalado: 200 com altura não verificada (a checagem nunca derruba a prévia)', async () => {
+      f0_falso = null
+      const r = await fetch(`${baseA}/api/vozes-locais/checagem`, corpo_checagem(wav_valido()))
+      expect(r.status).toBe(200)
+      expect(((await r.json()) as ChecagemVoz).itens.altura.estado).toBe('nao_verificada')
+      f0_falso = 140
     })
   })
 

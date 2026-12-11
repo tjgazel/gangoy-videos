@@ -7,6 +7,8 @@
 //        motor não pronto → 503. Nada é salvo: o front guarda a última semente ouvida e a envia
 //        ao salvar a desenhada. O WAV vem em base64 no JSON (vira `data:audio/wav;base64,...`
 //        direto no <audio>, sem header extra a expor no CORS).
+// POST   /api/vozes-locais/checagem  (CorpoChecagemVozLocal, JSON até 5 MB) → 200 ChecagemVoz
+//        (vozes-automaticas · 4.2 · D9). Roda na CPU e não salva nada; WAV inválido → 400.
 // DELETE /api/vozes-locais/:id        → 204 | 404 | 409 { erro, sugestao, usos: string[] }
 // Erros: { erro, sugestao } em pt-BR (400 nos dados inválidos).
 
@@ -33,6 +35,8 @@ export interface VozLocalApi {
   fonte: string | null
   licenca: string | null
   link_fonte: string | null
+  // vozes-automaticas · 1.3: série dona da voz gerada (nulo nas vozes padrão e do usuário).
+  projeto_id: string | null
 }
 
 export interface RespostaListaVozesLocais {
@@ -83,4 +87,15 @@ export interface RespostaPreviaVozLocal {
   // vozes-padrao · 4.10 · Descrição enviada ao VoxCPM2 (em inglês; igual à digitada se já estava).
   // O front a reusa nas outras variações e ao salvar a voz, para o som não mudar.
   descricao_modelo: string
+}
+
+// vozes-automaticas · 4.2 · D9 · Checagem do áudio da prévia (a resposta é um `ChecagemVoz`).
+// `projeto_id` (quando o diálogo abre pelo cartão do personagem) liga o idioma esperado (o do canal
+// da série) e a comparação de timbre; sem ele, `idioma` e `semelhanca` não são comparados.
+export interface CorpoChecagemVozLocal {
+  wav_base64: string
+  texto: string // o texto falado no áudio
+  genero?: GeneroVozLocalApi | null
+  faixa_etaria?: FaixaEtariaVozLocalApi | null
+  projeto_id?: string | null
 }

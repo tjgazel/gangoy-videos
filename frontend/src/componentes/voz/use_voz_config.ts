@@ -13,6 +13,8 @@ export interface VozConfigDados {
   vozes: Voz[]
   // vozes-ampliadas · 4.2 · Idioma do canal da série (os seletores filtram por ele).
   idioma?: IdiomaVoz | null
+  // vozes-automaticas · 4.4 · Série atual: os seletores escondem as vozes geradas para outra série.
+  projeto_id?: string | null
   salvar_modo: (modo: ModoVoz) => Promise<void>
   salvar_voz_narrador: (voz: string) => Promise<void>
   salvar_voz_personagem: (personagem_id: string, voz: string) => Promise<void>

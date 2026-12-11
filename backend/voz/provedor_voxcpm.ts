@@ -109,6 +109,7 @@ export function criar_provedor_voxcpm(deps: DepsProvedorVoxcpm): ProvedorVoxcpm 
             faixa_etaria: v.faixa_etaria ?? 'adulto',
             origem: v.tipo === 'desenhada' ? 'design' : 'clonada',
             padrao: v.padrao,
+            ...(v.projeto_id ? { projeto_id: v.projeto_id } : {}),
             // vozes-ampliadas · 2.3 · Origem e licença da padrão clonada (as demais não trazem).
             ...(v.fonte ? { fonte: v.fonte, licenca: v.licenca ?? null, link_fonte: v.link_fonte ?? null } : {}),
           })),

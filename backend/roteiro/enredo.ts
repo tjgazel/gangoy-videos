@@ -485,9 +485,9 @@ export function pedido_das_fases(modelo: string, prompt: string): PedidoChatOlla
 // vozes-padrao · 2.2 · D5 · O banco são as vozes do VoxCPM2 do workspace (tabela `vozes_locais`),
 // mesmo com o motor desligado: as padrão na ordem da lista, depois as do usuário.
 // vozes-ampliadas · 3.2 · D7: só as vozes do idioma do canal do projeto (ou sem idioma).
-function ler_vozes_elenco(banco: DatabaseSync, plano: PlanoCast, canal_id: string | null): VozBanco[] {
+function ler_vozes_elenco(banco: DatabaseSync, plano: PlanoCast, canal_id: string | null, projeto_id: string): VozBanco[] {
   const precisa_de_voz = plano.criar.length > 0 || plano.completar.length > 0
-  return precisa_de_voz ? vozes_do_elenco(banco, idioma_do_projeto(banco, canal_id) === 'en' ? 'en' : 'pt') : []
+  return precisa_de_voz ? vozes_do_elenco(banco, idioma_do_projeto(banco, canal_id) === 'en' ? 'en' : 'pt', projeto_id) : []
 }
 
 // Antes do BEGIN: o que o modelo escreveu em português nos campos em inglês é traduzido (o Ollama
@@ -631,7 +631,7 @@ export async function gerar_enredo(
   await garantir_ingles_do_enredo(chat, modelo, enredo.cenas, plano, signal)
 
   // D-6: o banco de vozes é lido antes do BEGIN, e só quando alguém precisa de voz.
-  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id, projeto.id)
 
   const agora = Date.now()
   const cenas: Cena[] = []
@@ -1030,7 +1030,7 @@ async function gerar_plano_resumo(
     k > 0 ? (projeto.enredo ?? '') : '',
   )
   const plano = planejar_cast(personagens, { personagens: planejado.personagens, cenas: [] })
-  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id, projeto.id)
   const paginas = ler_paginas_do_recorte(banco, projeto_id, documento)
   const por_numero = new Map(planejado.episodios.map((e) => [e.numero, e]))
 
@@ -1137,7 +1137,7 @@ export async function gerar_plano(
     // 4.9 · D9: sem documento, os blocos de cada episódio são os momentos.
     blocos_de = (i) => (plano_ollama.episodios[i].momentos ?? []).map((m) => m.trim())
   }
-  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id, projeto.id)
 
   const agora = Date.now()
   abortar_se_cancelado(signal)
@@ -1802,7 +1802,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
   const fichas_novas: FichasPlano = { objetos: resposta.objetos, cenarios: resposta.cenarios }
   const { nome_canonico: canonico_bloco, tipos: tipos_bloco } = mapa_fichas_bloco(todas_fichas, plano, fichas_novas)
   await garantir_ingles_do_enredo(chat, modelo, resposta.cenas, plano, signal)
-  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id)
+  const vozes = ler_vozes_elenco(banco, plano, projeto.canal_id, projeto.id)
   const ultimo_bloco = k === blocos.length
 
   const agora = Date.now()

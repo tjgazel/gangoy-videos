@@ -18,6 +18,7 @@ import { CabecalhoPersonagem } from './personagem/cabecalho_personagem'
 import { CamposPersonagem } from './personagem/campos_personagem'
 import type { AlteracoesPersonagem } from './personagem/tipos'
 import { use_form_personagem } from './personagem/use_form_personagem'
+import { use_gerar_voz } from './personagem/use_gerar_voz'
 import { use_traducao_personagem } from './personagem/use_traducao_personagem'
 
 export type { AlteracoesPersonagem } from './personagem/tipos'
@@ -33,6 +34,7 @@ export interface CardPersonagemProps {
 export function CardPersonagem({ personagem, vozes, uso, salvar, on_vozes_alteradas }: CardPersonagemProps) {
   const form = use_form_personagem(personagem, salvar, on_vozes_alteradas)
   const traducao = use_traducao_personagem(personagem, form.set_erro)
+  const gerar = use_gerar_voz(personagem, form.set_erro, on_vozes_alteradas)
   const [criando_voz, set_criando_voz] = useState(false)
   const eh_personagem = !personagem.tipo || personagem.tipo === 'personagem'
   // voz-exclusiva-personagem · 5.2 · modo "personagens" e personagem sem voz salva: "Sem voz" e "Criar voz".
@@ -53,7 +55,14 @@ export function CardPersonagem({ personagem, vozes, uso, salvar, on_vozes_altera
         on_mudar={form.mudar} on_traduzir={traducao.traduzir}
       />
       {(sem_voz || repetida_com.length > 0) && (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="secondary" size="sm" disabled={form.salvando || gerar.gerando}
+            data-testid="btn-gerar-voz-personagem" onClick={() => void gerar.gerar()}
+          >
+            {gerar.gerando && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {gerar.gerando ? 'Gerando voz…' : 'Gerar voz'}
+          </Button>
           <Button
             variant="secondary" size="sm" disabled={form.salvando}
             data-testid="btn-criar-voz-personagem" onClick={() => set_criando_voz(true)}
@@ -64,7 +73,7 @@ export function CardPersonagem({ personagem, vozes, uso, salvar, on_vozes_altera
       )}
       {criando_voz && (
         <CriarVoz
-          genero_inicial={personagem.genero} faixa_inicial={personagem.faixa_etaria ?? null}
+          genero_inicial={personagem.genero} faixa_inicial={personagem.faixa_etaria ?? null} projeto_id={personagem.projeto_id}
           on_salva={(nova) => void form.atribuir_voz_criada(nova)} on_fechar={() => set_criando_voz(false)}
         />
       )}

@@ -86,5 +86,5 @@ export function use_vozes_episodio(projeto_id: string, cenas_do_ep: Cena[]) {
     }
   }
 
-  return { idioma: projeto?.canal_idioma, vozes, uso, donos, voz_do, trocar_voz, erro }
+  return { idioma: projeto?.canal_idioma, projeto_id: projeto?.id, vozes, uso, donos, voz_do, trocar_voz, erro }
 }

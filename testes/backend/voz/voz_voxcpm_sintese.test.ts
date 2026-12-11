@@ -54,6 +54,8 @@ function voz(dados: Partial<VozLocal> & { id: string; tipo: VozLocal['tipo'] }):
     fonte: null,
     licenca: null,
     link_fonte: null,
+    projeto_id: null,
+    medidas: null,
     ...dados,
   }
 }
@@ -136,6 +138,18 @@ describe('vozes-gratis 2.4 — catálogo', () => {
     })
     expect(vozes.every((v) => v.provedor === 'voxcpm')).toBe(true)
     expect(abc).not.toHaveProperty('custo_creditos_por_caractere')
+  })
+
+  // vozes-automaticas · 1.3: o catálogo informa a série dona da voz gerada.
+  it('catálogo informa a série dona: a voz gerada traz projeto_id; padrão e do usuário não', async () => {
+    const gerada = voz({ id: 'ger', tipo: 'desenhada', descricao: 'x', semente: 5, projeto_id: 'serie-a' })
+    const f = falsos()
+    const base = f.deps.vozes.listar()
+    const deps = { ...f.deps, vozes: { listar: () => [...base, gerada], obter: f.deps.vozes.obter } }
+    const { vozes } = await get_vozes(deps)
+    expect(vozes.find((v) => v.id === 'voxcpm/ger')).toMatchObject({ projeto_id: 'serie-a' })
+    expect(vozes.find((v) => v.id === 'voxcpm/abc')!.projeto_id ?? null).toBeNull()
+    expect(vozes.find((v) => v.id === 'voxcpm/padrao-pt1')!.projeto_id ?? null).toBeNull()
   })
 
   it('sem o motor pronto, devolve vozes [] e um aviso que cita os 8 GB', async () => {

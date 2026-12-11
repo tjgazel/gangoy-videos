@@ -4,13 +4,15 @@
 // "Outras variações" sorteia três novas. Só a 1ª prévia traduz a descrição (vozes-padrao 4.10): B, C e
 // o salvar usam a `descricao_modelo` devolvida, para o som salvo ser o ouvido.
 import { useState } from 'react'
-import { criar_voz_desenhada, previa_voz_desenhada, type VozLocalApi } from '@/api'
+import type { ChecagemVoz } from '@compartilhado/contratos/checagem_voz'
+import { checar_voz_local, criar_voz_desenhada, previa_voz_desenhada, type VozLocalApi } from '@/api'
 import type { FaixaVoz, GeneroVoz } from './campos_genero_faixa'
 
 export const FRASE_PADRAO = 'Olá! Esta é a minha voz. Vou contar esta história com calma, do começo ao fim.'
 export const LETRAS = ['A', 'B', 'C'] as const
 
-export interface Variacao { semente: number; audio: string }
+// `checagem`: undefined = conferindo; null = a checagem falhou ("Não verificada"); senão o resultado.
+export interface Variacao { semente: number; audio: string; checagem?: ChecagemVoz | null }
 // `descricao` = a digitada (compara se mudou); `descricao_modelo` = a enviada ao VoxCPM2 (salva com a voz).
 export interface Variacoes { descricao: string; descricao_modelo: string | null; itens: Variacao[] }
 
@@ -23,6 +25,7 @@ export function mensagem_de(e: unknown, padrao: string): string {
 export interface DesenharVozOpcoes {
   genero_inicial?: GeneroVoz | null
   faixa_inicial?: FaixaVoz | null
+  projeto_id?: string | null // série do personagem (quando aberto pelo cartão): idioma do canal e vozes da série
   on_salva: (voz: VozLocalApi) => void
   on_fechar: () => void
 }
@@ -43,6 +46,23 @@ export function use_desenhar_voz(o: DesenharVozOpcoes) {
   const ouvida_vale = !!ouvida && variacoes?.descricao === descricao_limpa
   const pode_ouvir = !ocupado && descricao_limpa !== ''
   const pode_salvar = !ocupado && nome.trim() !== '' && ouvida_vale
+
+  // Checagem (D9) em segundo plano: não atrasa a prévia; falha vira "Não verificada" (checagem: null).
+  async function conferir(item: Variacao, wav_base64: string, texto: string, desc: string): Promise<void> {
+    let checagem: ChecagemVoz | null
+    try {
+      checagem = await checar_voz_local({
+        wav_base64, texto, genero, faixa_etaria: faixa, ...(o.projeto_id ? { projeto_id: o.projeto_id } : {}),
+      })
+    } catch {
+      checagem = null
+    }
+    item.checagem = checagem // o laço de prévias recopia `itens`; sem isto uma prévia nova apagaria a etiqueta
+    set_variacoes((atual) => {
+      if (!atual || atual.descricao !== desc) return atual
+      return { ...atual, itens: atual.itens.map((v) => (v.audio === item.audio ? { ...v, checagem } : v)) }
+    })
+  }
 
   // Três prévias em sequência (o motor atende uma por vez); cada uma aparece assim que fica pronta.
   // Sem semente = variação nova; com as sementes já geradas = as mesmas vozes (ex.: com outra frase).
@@ -66,8 +86,10 @@ export function use_desenhar_voz(o: DesenharVozOpcoes) {
           ...(semente !== undefined ? { semente } : {}),
         })
         descricao_modelo = r.descricao_modelo
-        itens.push({ semente: r.semente, audio: `data:audio/wav;base64,${r.wav_base64}` })
+        const item: Variacao = { semente: r.semente, audio: `data:audio/wav;base64,${r.wav_base64}` }
+        itens.push(item)
         set_variacoes({ descricao: descricao_limpa, descricao_modelo, itens: [...itens] })
+        void conferir(item, r.wav_base64, texto || FRASE_PADRAO, descricao_limpa)
       }
     } catch (e: unknown) {
       set_erro(mensagem_de(e, 'Não foi possível gerar a prévia da voz.'))

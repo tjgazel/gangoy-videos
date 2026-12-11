@@ -96,6 +96,12 @@ import { criar_transcritor, type Transcritor } from '../voz/transcritor'
 import { criar_executar_ffmpeg } from './executar_ffmpeg'
 import { gpu_voz_efetiva } from '../fila/agendador_gpu'
 import { registrar_rotas_vozes_locais } from '../voz/rotas_vozes_locais'
+import { checar_audio, type DepsChecagem, type PedidoChecagem } from '../voz/checagem_voz'
+import { criar_medidor_voz } from '../voz/medidor_voz'
+import { idioma_do_projeto } from '../voz/palavras_cena'
+import { criar_referencias_timbre } from '../voz/medidas_voz'
+import { criar_sintetizar_neutra } from '../voz/sintese_neutra'
+import { enfileirar_vozes_automaticas } from '../voz/disparo_voz_automatica'
 import { registrar_rotas_referencias, type ContextoRotasReferencias } from '../referencias/rotas_referencias'
 import { registrar_rotas_formatos } from '../formatos/rotas_formatos'
 import { registrar_rotas_pacote } from '../pacote/rotas_pacote'
@@ -163,6 +169,8 @@ export interface DepsServidor {
     // transcritor: as cenas ficam `nao_verificada`.
     transcritor?: Transcritor
     pronto_transcritor?: () => boolean | Promise<boolean>
+    // vozes-automaticas · 4.2 · Peças da checagem de voz (testes: transcritor e medidor falsos). Sem elas, as reais.
+    checagem?: Partial<DepsChecagem>
     ffprobe?: FuncaoSondar
     ffmpeg?: ExecutarFfmpeg
     // vozes-padrao · design D3 · cadastra as vozes padrão no boot (`iniciar_servidor` liga;
@@ -273,8 +281,8 @@ export function criar_servidor(
     if (!binario) throw new ErroOperacional('O ffmpeg não está instalado.', 'Instale o ffmpeg no painel Sistema e tente de novo.', 409)
     await criar_executar_ffmpeg(binario)(args, opcoes)
   })
-  const vozes_locais = () => criar_vozes_locais({
-    banco, workspace: resolver_workspace(), ffprobe: voz_local.ffprobe ?? deps.sondar ?? sondar_padrao, ffmpeg: ffmpeg_vozes,
+  const vozes_locais = (workspace: string = resolver_workspace()) => criar_vozes_locais({
+    banco, workspace, ffprobe: voz_local.ffprobe ?? deps.sondar ?? sondar_padrao, ffmpeg: ffmpeg_vozes,
     dir_vozes_padrao: config.dir_vozes_padrao,
   })
   const motor_voxcpm = voz_local.motor ?? (() => {
@@ -318,6 +326,34 @@ export function criar_servidor(
     transcrever_palavras: async (wav, idioma, signal) =>
       transcritor_real()?.transcrever_palavras(wav, idioma, signal) ?? sem_ffmpeg,
   }
+  // vozes-automaticas · 4.2 · D9 · Checagem da prévia de voz. O medidor real abre `medir_voz.py` na CPU e
+  // só roda com o transcritor instalado (mesmo Python e mesmo env). Medidas de voz sem gravação ficam de fora
+  // da comparação de timbre; 3.6 · `sintetizar_neutra` mede uma vez as vozes da série sem medida (GPU da voz).
+  const medidor_voz = voz_local.checagem?.medidor ?? (() => {
+    const c = caminhos_voz_local()
+    return criar_medidor_voz({
+      python: c.python, site: c.site,
+      script: path.join(config_padrao().dir_ferramentas, 'tts', 'medir_voz.py'),
+      pronto: voz_local.pronto_transcritor ?? (() => false),
+    })
+  })()
+  // vozes-automaticas · 3.6 · Uma só montagem da checagem: a rota `/api/vozes-locais/checagem` e o job
+  // `criar_voz_personagem` usam `checar_voz`, o chat e o modelo definidos aqui.
+  const chat_voz: FuncaoChatOllama = voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal))
+  const gpu_voz = (): string => gpu_voz_efetiva(fonte_recursos.listar_gpus(), obter_config(banco, 'gpu_voz')) ?? '0'
+  const referencias_voz = voz_local.checagem?.referencias ?? criar_referencias_timbre({
+    banco, arquivo_medidas_padrao: path.join(config.dir_vozes_padrao, 'medidas.json'), medidor: medidor_voz,
+    sintetizar_neutra: criar_sintetizar_neutra({ provedor: provedor_voxcpm, workspace: resolver_workspace, gpu_voz }),
+  })
+  const checar_voz = (pedido: PedidoChecagem, signal?: AbortSignal) => checar_audio({
+    transcritor: voz_local.checagem?.transcritor ?? transcritor_voz ?? { transcrever_segmentos: async () => ({ estado: 'ausente' }) },
+    medidor: medidor_voz,
+    referencias: referencias_voz,
+  }, pedido, signal)
+  const idioma_da_serie_voz = (projeto_id: string): string | null => {
+    const p = obter_projeto(banco, projeto_id)
+    return p ? idioma_do_projeto(banco, p.canal_id) : null
+  }
   const barramento = deps.barramento ?? criar_barramento()
   vincular_barramento(banco, barramento)
   const relogio = deps.relogio ?? relogio_real
@@ -333,7 +369,14 @@ export function criar_servidor(
     banco,
     relogio,
     // executor-jobs · D-5 · Manipuladores reais + os injetados (os injetados prevalecem).
-    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(), deps_radar: { resolver_workspace, provedores: repo_provedores, youtube: deps.deps_radar?.youtube ?? montar_youtube, fetch: deps.deps_youtube_api?.fetch } }), ...deps.manipuladores },
+    manipuladores: { ...criar_manipuladores({ banco, relogio, url_ollama, funcao_sintetizar: deps_voz?.sintetizar, transcritor: transcritor_voz, ffmpeg, deps_video: deps.deps_video, obter_executor: () => executor, listar_gpus: () => fonte_recursos.listar_gpus(),
+      // vozes-automaticas · 3.6 · Voz automática: disparo ao fim dos jobs do enredo e o job `criar_voz_personagem`.
+      disparar_vozes: (projeto_id: string) => enfileirar_vozes_automaticas(banco, executor, projeto_id, resolver_workspace(), voxcpm_pronto),
+      deps_voz_automatica: voxcpm_ligado ? {
+        banco, vozes: (workspace) => vozes_locais(workspace), motor: motor_voxcpm, gpu_voz, ffmpeg: ffmpeg_vozes, checar_audio: checar_voz,
+        chat: chat_voz, modelo: () => modelo_do_sistema(banco), medidor: medidor_voz,
+      } : undefined,
+      deps_radar: { resolver_workspace, provedores: repo_provedores, youtube: deps.deps_radar?.youtube ?? montar_youtube, fetch: deps.deps_youtube_api?.fetch } }), ...deps.manipuladores },
     gpus: () => fonte_recursos.listar_gpus(),
     // kits-e-motores · 3.5 (D7) · Lista efetiva de placas: um worker por placa pega o grupo do ComfyUI.
     placas_comfyui: () => placas_comfyui(config, banco, fonte_recursos),
@@ -344,7 +387,9 @@ export function criar_servidor(
     gpu_voz: () => obter_config(banco, 'gpu_voz'),
   })
   const app = express()
-  app.use(express.json())
+  // vozes-automaticas · 4.2 · A checagem de voz tem o próprio `express.json` (limite maior, no arquivo da rota).
+  const json_padrao = express.json()
+  app.use((req, res, next) => (req.path === '/api/vozes-locais/checagem' ? next() : json_padrao(req, res, next)))
   // endurecer-app · D7 · Sem `seguranca` (testes) não há token, origem nem header CORS.
   if (deps.seguranca) {
     app.use(criar_seguranca({ token: deps.seguranca.token, origens_permitidas: deps.seguranca.origens ?? config.origens_permitidas }))
@@ -692,10 +737,9 @@ export function criar_servidor(
   })
   // vozes-gratis · 2.5/4.4 · Prévias na mesma GPU dos jobs de voz: a escolhida na tela Sistema ou a
   // automática (GPU ≠ "0" de maior VRAM livre); sem GPU, a "0".
-  const gpu_voz = (): string => gpu_voz_efetiva(fonte_recursos.listar_gpus(), obter_config(banco, 'gpu_voz')) ?? '0'
   registrar_rotas_voz(app, { banco, executor, resolver_workspace, sintetizar_previa: deps_voz?.sintetizar, voxcpm: voxcpm_ligado ? provedor_voxcpm : undefined, gpu_voz })
-  registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, modelo: () => modelo_do_sistema(banco), chat: voz_local.chat ?? ((pedido, signal) => chat_ollama(pedido, url_ollama, signal)) })
-  registrar_rotas_personagens(app, { banco })
+  registrar_rotas_vozes_locais(app, { vozes: vozes_locais, motor: motor_voxcpm, pronto: voxcpm_pronto, gpu_voz, resolver_workspace, ffmpeg: ffmpeg_vozes, modelo: () => modelo_do_sistema(banco), checar: checar_voz, idioma_da_serie: idioma_da_serie_voz, chat: chat_voz })
+  registrar_rotas_personagens(app, { banco, executor, resolver_workspace, pronto: voxcpm_pronto })
   registrar_rotas_canais(app, { banco, resolver_workspace })
   registrar_rotas_linha_do_tempo(app, { banco, resolver_workspace, sondar: deps.sondar })
   const sondar_ferramenta_download = async () => {
@@ -736,6 +780,13 @@ export function criar_servidor(
   // estabilizar-base · D4 · Último app.use: erros viram JSON padronizado.
   app.use(tratar_erro)
 
+  const disparar_vozes_de_todas_as_series = async (): Promise<void> => {
+    try {
+      const ids = (banco.prepare('SELECT id FROM projetos').all() as { id: string }[]).map((l) => l.id)
+      for (const id of ids) await enfileirar_vozes_automaticas(banco, executor, id, resolver_workspace(), voxcpm_pronto)
+    } catch { /* melhor esforço: o próximo boot ou a próxima montagem de elenco repete */ }
+  }
+
   let timer_limpeza: ReturnType<typeof setInterval> | null = null
   let parar_retencao_radar: (() => void) | null = null
   const instancia: InstanciaServidor = {
@@ -748,6 +799,9 @@ export function criar_servidor(
       new Promise<void>((resolve, reject) => {
         // executor-jobs · D-6 · Boot do executor: executando órfão → interrompido; pendentes rodam.
         executor.iniciar()
+        // vozes-automaticas · 3.6 · Boot: dá voz a quem ficou sem ou com voz repetida em cada série (só com o VoxCPM2 pronto;
+        // o disparo confere a prontidão). Sem esperar: a sonda do motor pode demorar e não segura a subida do servidor.
+        void disparar_vozes_de_todas_as_series()
         // fila-e-historico-jobs · D8 · Limpeza do histórico no boot (logo após o executando → interrompido) e a cada 24 h.
         limpar_jobs_antigos(banco, relogio.agora())
         if (timer_limpeza) clearInterval(timer_limpeza)
