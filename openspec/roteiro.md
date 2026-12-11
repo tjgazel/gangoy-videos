@@ -16,7 +16,7 @@ Exceção só por dependência real (o treinador precisa de vídeos publicados).
 | 4 | descobrir-canais | feito | Entrada: nicho/tema → canais de referência encontrados e avaliados → estudo de referências |
 | 5 | modelo-padrao | feito | Um modelo do Ollama só, com visão, escolhido na tela Sistema e usado por todos os jobs de IA; sai a escolha por projeto e as regras de fallback espalhadas, para o Ollama não trocar de modelo na GPU |
 | 6 | formatos | feito | Preset da série a partir das referências ou de modelos prontos: molde do roteiro, ritmo, estilo de cena |
-| 7 | pacote-publicacao | feito (aguardando arquivar) | Título, promessa e capa definidos antes do roteiro; descrição, tags |
+| 7 | pacote-publicacao | feito | Título, promessa e capa definidos antes do roteiro; descrição, tags |
 | 8 | vozes-ampliadas | a planejar, próxima | Mais vozes padrão por gênero e idade (hoje 2 por combinação; personagem fica sem voz quando esgota), conjunto próprio para canal `en` (as atuais são descritas como brasileiras) e reaproveitar a voz menos usada em vez de deixar sem voz |
 | 9 | referencias-visuais | a planejar | Personagens e cenários com imagem de referência aprovada; cena gerada consultando as referências |
 | 10 | tipos-de-cena | planejada (ajustar; delta de painel-projeto sem o modelo do Ollama, depois da modelo-padrao) | Gráficos, imagem animada e vídeo IA por cena; música e efeitos. Ajustar ao formato e às referências visuais |
