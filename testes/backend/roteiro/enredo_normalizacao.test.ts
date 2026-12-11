@@ -6,6 +6,8 @@ import {
   dividir_fala, gerar_cenas_bloco, gerar_plano, listar_cenas, normalizar_resposta_episodio, type FuncaoChatOllama,
 } from '../../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
+import { criar_personagem, listar_personagens } from '../../../backend/personagens/personagens'
+import { dados_formato_padrao_teste, origem_campos_padrao_teste } from '../../apoio/formato_padrao'
 import { banco_temporario, episodios_fake, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
 
 let tmp: BancoTemporario | undefined
@@ -31,9 +33,17 @@ const cena = (i: number, extra: Record<string, unknown> = {}) => ({
   ordem: i, descricao: `C${i}`, texto_fala: `Fala ${i}.`, falante: 'narrador', prompt_visual: 'a quiet scene', duracao_s: 5, ...extra,
 })
 
-async function preparar(fase2: unknown[]) {
+// formatos · 3.3: o ritmo (ppm) e o tipo de fala vêm do formato da série; `movimento` limita a cena a 6 s.
+interface OpcoesFormato { modo?: 'ken_burns' | 'movimento'; ppm?: number; falas?: 'dialogo' | 'so_narrador' }
+
+async function preparar(fase2: unknown[], opcoes: OpcoesFormato = {}) {
   tmp = banco_temporario()
   const id = projeto_de_teste(tmp!.banco)
+  const dados = dados_formato_padrao_teste()
+  dados.forma.ppm = opcoes.ppm ?? 150
+  dados.falas = opcoes.falas ?? 'dialogo'
+  tmp!.banco.prepare('UPDATE projetos SET formato = ?, modo_video = ? WHERE id = ?')
+    .run(JSON.stringify({ dados, origem_campos: origem_campos_padrao_teste() }), opcoes.modo ?? 'movimento', id)
   const fake = chat_sequencial(fase2)
   const deps = { chat: fake.chat }
   await gerar_plano(tmp!.banco, id, deps)
@@ -41,20 +51,27 @@ async function preparar(fase2: unknown[]) {
 }
 
 describe('enredo_normalizacao · Normalização e nova tentativa na fase 2', () => {
-  it('Duração ajustada: 7, 2, 4,6 e fala de 80 caracteres com 3 viram 7, 3, 5 e 7 (ken_burns aceita até 12)', async () => {
+  it('Duração ajustada: 7, 2, 4,6 e fala de 12 palavras com 3 viram 7, 3, 5 e 6 (ppm 150; ken_burns aceita até 12, movimento recusa o 7)', async () => {
+    const doze = 'um dois tres quatro cinco seis sete oito nove dez onze doze'
     const resposta = {
       ok: true,
       cenas: [
         cena(1, { duracao_s: 7 }),
         cena(2, { duracao_s: 2 }),
         cena(3, { duracao_s: 4.6 }),
-        cena(4, { duracao_s: 3, texto_fala: 'a'.repeat(80) }),
+        cena(4, { duracao_s: 3, texto_fala: doze }),
       ],
     }
-    const { id, deps, pedidos } = await preparar([resposta])
+    const { id, deps, pedidos } = await preparar([resposta], { modo: 'ken_burns' })
     await gerar_cenas_bloco(tmp!.banco, id, 1, 1, deps)
-    expect(listar_cenas(tmp!.banco, id).map((c) => c.duracao_s)).toEqual([7, 3, 5, 7])
+    expect(listar_cenas(tmp!.banco, id).map((c) => c.duracao_s)).toEqual([7, 3, 5, 6])
     expect(pedidos).toHaveLength(2)
+  })
+
+  it('ppm maior encurta o piso: a mesma fala de 12 palavras a 200 ppm vira 5 s', () => {
+    const doze = 'um dois tres quatro cinco seis sete oito nove dez onze doze'
+    const r = normalizar_resposta_episodio({ cenas: [cena(1, { duracao_s: 3, texto_fala: doze })] }, 6, 6, 200) as { cenas: Array<{ duracao_s: number }> }
+    expect(r.cenas[0].duracao_s).toBe(5)
   })
 
   it('Rubrica removida: a fala "— Conheço, sim — respondeu a avó." é gravada como "Conheço, sim."', async () => {
@@ -90,9 +107,9 @@ describe('enredo_normalizacao · Normalização e nova tentativa na fase 2', () 
     expect(segundo).toContain(pedidos[1].messages[0].content)
   })
 
-  it('Fala longa dividida: 120 caracteres em duas frases viram duas cenas seguidas', async () => {
-    const f1 = 'a'.repeat(59) + '.'
-    const f2 = 'b'.repeat(59) + '.'
+  it('Fala longa dividida: 24 palavras em duas frases (ppm 150, movimento, máximo 15) viram duas cenas seguidas', async () => {
+    const f1 = Array.from({ length: 12 }, (_, i) => `a${i}`).join(' ') + '.'
+    const f2 = Array.from({ length: 12 }, (_, i) => `b${i}`).join(' ') + '.'
     const longa = cena(1, { texto_fala: `${f1} ${f2}`, falante: 'Dora', prompt_visual: 'pv' })
     const { id, deps, pedidos } = await preparar([{ ok: true, cenas: [longa, cena(2)] }])
     await gerar_cenas_bloco(tmp!.banco, id, 1, 1, deps)
@@ -107,8 +124,8 @@ describe('enredo_normalizacao · Normalização e nova tentativa na fase 2', () 
   })
 
   it('normalizar_resposta_episodio numera as partes da fala longa com variacao 0, 1', () => {
-    const f1 = 'a'.repeat(59) + '.'
-    const f2 = 'b'.repeat(59) + '.'
+    const f1 = Array.from({ length: 12 }, (_, i) => `a${i}`).join(' ') + '.'
+    const f2 = Array.from({ length: 12 }, (_, i) => `b${i}`).join(' ') + '.'
     const r = normalizar_resposta_episodio({ cenas: [cena(1, { texto_fala: `${f1} ${f2}` }), cena(2)] }) as { cenas: Array<Record<string, unknown>> }
     expect(r.cenas.map((c) => c.variacao)).toEqual([0, 1, undefined])
   })
@@ -123,21 +140,44 @@ describe('enredo_normalizacao · Normalização e nova tentativa na fase 2', () 
     })
   })
 
-  it('dividir_fala: fim de frase, vírgula, sem pontuação e fala curta intacta', () => {
-    const f1 = 'a'.repeat(50) + '.'
-    const f2 = 'b'.repeat(50) + '!'
-    expect(dividir_fala(`${f1} ${f2}`)).toEqual([f1, f2])
-    const v1 = 'c'.repeat(50) + ','
-    const v2 = 'd'.repeat(50)
-    expect(dividir_fala(`${v1} ${v2}`)).toEqual([v1, v2])
-    const palavras = Array.from({ length: 30 }, () => 'abcd').join(' ')
-    const partes = dividir_fala(palavras)
+  it('dividir_fala: fim de frase, vírgula, sem pontuação e fala curta intacta (limite em palavras)', () => {
+    const grupo = (c: string, n: number) => Array.from({ length: n }, (_, i) => `${c}${i}`).join(' ')
+    const f1 = grupo('a', 10) + '.'
+    const f2 = grupo('b', 10) + '!'
+    expect(dividir_fala(`${f1} ${f2}`, 15)).toEqual([f1, f2])
+    const v1 = grupo('c', 10) + ','
+    const v2 = grupo('d', 10)
+    expect(dividir_fala(`${v1} ${v2}`, 15)).toEqual([v1, v2])
+    const palavras = grupo('x', 30)
+    const partes = dividir_fala(palavras, 15)
     expect(partes.length).toBeGreaterThanOrEqual(2)
-    expect(partes.every((p) => p.length <= 85)).toBe(true)
+    expect(partes.every((p) => p.split(' ').length <= 15)).toBe(true)
     expect(partes.join(' ')).toBe(palavras)
-    const curta = 'x'.repeat(85)
-    expect(dividir_fala(curta)).toEqual([curta])
-    expect(dividir_fala(`${f1} — ${f2}`)[1]).toBe(f2)
+    const curta = grupo('y', 15)
+    expect(dividir_fala(curta, 15)).toEqual([curta])
+    expect(dividir_fala(`${f1} — ${f2}`, 15)[1]).toBe(f2)
+  })
+
+  it('o máximo de palavras vem do ppm: a 100 ppm (máximo 10 em 6 s) 12 palavras são divididas; a 150 ppm não', () => {
+    const doze = 'um dois tres quatro, cinco seis sete oito nove dez onze doze'
+    const com = (ppm: number) => (normalizar_resposta_episodio({ cenas: [cena(1, { texto_fala: doze })] }, 6, 6, ppm) as { cenas: unknown[] }).cenas.length
+    expect(com(100)).toBe(2)
+    expect(com(150)).toBe(1)
+  })
+
+  it('so_narrador: falante diferente vira narrador antes de gravar, sem criar personagem', async () => {
+    const resposta = { ok: true, cenas: [cena(1, { falante: 'Bia' }), cena(2, { falante: 'Rosa' }), cena(3)] }
+    const { id, deps } = await preparar([resposta], { falas: 'so_narrador' })
+    criar_personagem(tmp!.banco, id, { nome: 'Bia', descricao_visual: 'x' })
+    await gerar_cenas_bloco(tmp!.banco, id, 1, 1, deps)
+    expect(listar_cenas(tmp!.banco, id).map((c) => c.falante)).toEqual(['narrador', 'narrador', 'narrador'])
+    expect(listar_personagens(tmp!.banco, id).map((p) => p.nome)).toEqual(['Bia'])
+  })
+
+  it('dialogo mantém o falante da cena', async () => {
+    const { id, deps } = await preparar([{ ok: true, cenas: [cena(1, { falante: 'Rosa' })] }])
+    await gerar_cenas_bloco(tmp!.banco, id, 1, 1, deps)
+    expect(listar_cenas(tmp!.banco, id)[0].falante).toBe('Rosa')
   })
 
   it('Resposta inválida duas vezes (cena sem descricao): erro pt-BR com sugestão e nada gravado', async () => {
@@ -150,10 +190,12 @@ describe('enredo_normalizacao · Normalização e nova tentativa na fase 2', () 
     expect(listar_cenas(tmp!.banco, id)).toHaveLength(0)
   })
 
-  it('o prompt da fase 2 pede falas de até 85 caracteres', async () => {
+  it('o prompt da fase 2 pede falas em palavras pelo ppm (15 para 6 s a 150 ppm) e não cita caracteres por fala', async () => {
     const { id, deps, pedidos } = await preparar([{ ok: true, cenas: [cena(1)] }])
     await gerar_cenas_bloco(tmp!.banco, id, 1, 1, deps)
-    expect(pedidos[1].messages[0].content).toContain('cada texto_fala com no máximo 85 caracteres')
+    const p = pedidos[1].messages[0].content
+    expect(p).toMatch(/texto_fala com no máximo 15 palavras/)
+    expect(p).not.toContain('85 caracteres')
   })
 })
 

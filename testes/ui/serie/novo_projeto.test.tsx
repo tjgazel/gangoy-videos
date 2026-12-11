@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({
@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   enviar_documento: vi.fn(),
   analisar_documento: vi.fn(),
   listar_modelos_ollama: vi.fn(),
+  listar_formatos: vi.fn(),
   listar_visuais: vi.fn(),
   instalar_kit: vi.fn(),
   listar_kits: vi.fn(),
@@ -22,9 +23,24 @@ const api = vi.hoisted(() => ({
 vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
 
 // Valores extras que os stubs dos passos entregam (documento e minutos), por teste.
-const extra = vi.hoisted(() => ({ ideia: {} as Record<string, unknown>, tecnica: {} as Record<string, unknown> }))
+const extra = vi.hoisted(() => ({
+  ideia: {} as Record<string, unknown>, tecnica: {} as Record<string, unknown>, formato: {} as Record<string, unknown>,
+}))
 
 // Passos trocados por stubs que já entregam valores válidos (cada passo tem teste próprio mais abaixo).
+vi.mock('@/componentes/serie/nova/passo_formato', async () => {
+  const React = await import('react')
+  return {
+    PassoFormato: (p: { on_change: (v: unknown) => void; on_valido: (v: boolean) => void }) => {
+      React.useEffect(() => {
+        p.on_change({ id: 'pronto:ficcao', nome: 'Ficção', dados: { forma: { duracao_min: 5 } }, ...extra.formato })
+        p.on_valido(true)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      return React.createElement('div', { 'data-testid': 'passo-formato' })
+    },
+  }
+})
 vi.mock('@/componentes/serie/nova/passo_ideia', async () => {
   const React = await import('react')
   return {
@@ -47,7 +63,7 @@ vi.mock('@/componentes/serie/nova/passo_tecnica', async () => {
   return {
     PassoTecnica: (p: { modo_voz: string; on_change: (v: unknown) => void; on_modo_voz: (v: string) => void; on_valido: (v: boolean) => void }) => {
       React.useEffect(() => {
-        p.on_change({ resolucao: '1080p', max_min_episodio: 5, visual: 'animacao_3d', ...extra.tecnica })
+        p.on_change({ resolucao: '1080p', visual: 'animacao_3d', ...extra.tecnica })
         p.on_valido(true)
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
@@ -58,6 +74,7 @@ vi.mock('@/componentes/serie/nova/passo_tecnica', async () => {
   }
 })
 
+import { FORMATO_FICCAO } from '../../../backend/formatos/prontos'
 import NovoProjeto from '@/telas/novo_projeto'
 import { CardsVisual } from '@/componentes/serie/cards_visual'
 import { estado_inicial_canais, useCanaisStore } from '@/stores/canais'
@@ -72,6 +89,7 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset())
   extra.ideia = {}
   extra.tecnica = {}
+  extra.formato = {}
   useCanaisStore.setState(estado_inicial_canais)
   reiniciar_fila()
 })
@@ -104,7 +122,8 @@ function abrir(canal = 'c1') {
 }
 
 async function preencher_e_criar(user: Usuario) {
-  await user.click(await screen.findByTestId('btn-continuar'))
+  await user.click(await screen.findByTestId('btn-continuar')) // Formato → Ideia
+  await user.click(await screen.findByTestId('btn-continuar')) // Ideia → Técnica
   await user.click(await screen.findByTestId('btn-criar'))
 }
 
@@ -144,7 +163,10 @@ describe('novo_projeto (tela)', () => {
 
     expect(api.criar_projeto).toHaveBeenCalledTimes(1)
     const corpo = api.criar_projeto.mock.calls[0][0]
-    expect(corpo).toMatchObject({ canal_id: 'c1', titulo: 'Lenda', resolucao: '1080p', visual: 'animacao_3d' })
+    expect(corpo).toMatchObject({
+      canal_id: 'c1', titulo: 'Lenda', resolucao: '1080p', visual: 'animacao_3d', formato_id: 'pronto:ficcao', modo_documento: 'resumo',
+    })
+    expect(corpo).not.toHaveProperty('max_min_episodio')
     expect(corpo).not.toHaveProperty('modelo')
     expect(corpo).not.toHaveProperty('estilo')
     expect(corpo).not.toHaveProperty('checkpoint')
@@ -187,17 +209,17 @@ describe('novo_projeto (tela)', () => {
     expect(router.state.location.pathname).toBe('/canais/c1/series/nova')
   })
 
-  it('Wizard com documento: 7 minutos, documento enviado antes do enredo e rota ao roteiro', async () => {
+  it('Wizard com documento: formato Documental narrado, documento enviado antes do enredo e rota ao roteiro', async () => {
     const arquivo = new File(['# História'], 'historia.md', { type: 'text/markdown' })
     extra.ideia = { documento: arquivo, modo_documento: 'integral' }
-    extra.tecnica = { max_min_episodio: 7 }
+    extra.formato = { id: 'pronto:documental', nome: 'Documental narrado', dados: { forma: { duracao_min: 8 } } }
     api.enviar_documento.mockResolvedValue({ nome: 'historia.md', caracteres: 10 })
     const user = userEvent.setup()
     const router = abrir()
     await preencher_e_criar(user)
     await waitFor(() => expect(router.state.location.pathname).toBe('/projetos/p9/roteiro'))
 
-    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ max_min_episodio: 7 })
+    expect(api.criar_projeto.mock.calls[0][0]).toMatchObject({ formato_id: 'pronto:documental' })
     expect(api.enviar_documento).toHaveBeenCalledWith('p9', arquivo)
     expect(api.criar_projeto.mock.invocationCallOrder[0]).toBeLessThan(api.enviar_documento.mock.invocationCallOrder[0])
     expect(api.enviar_documento.mock.invocationCallOrder[0]).toBeLessThan(api.gerar_enredo.mock.invocationCallOrder[0])
@@ -234,6 +256,7 @@ describe('novo_projeto (tela)', () => {
     const user = userEvent.setup()
     abrir()
     await user.click(await screen.findByTestId('btn-continuar'))
+    await user.click(await screen.findByTestId('btn-continuar'))
     expect(await screen.findByTestId('campo-vozes')).toHaveTextContent('Uma voz por personagem')
 
     await user.click(screen.getByTestId('btn-passo-anterior'))
@@ -245,6 +268,7 @@ describe('novo_projeto (tela)', () => {
   it('Escolha do usuário prevalece: com semente, "Um narrador" vai como modo_voz narrado', async () => {
     const user = userEvent.setup()
     abrir()
+    await user.click(await screen.findByTestId('btn-continuar'))
     await user.click(await screen.findByTestId('btn-continuar'))
     await user.click(await screen.findByTestId('escolher-narrador'))
     await user.click(screen.getByTestId('btn-criar'))
@@ -461,11 +485,86 @@ describe('passo_ideia', () => {
   })
 })
 
+// ---------------------------------------------------------------- passo Formato
+
+const { PassoFormato } = await vi.importActual<typeof import('@/componentes/serie/nova/passo_formato')>(
+  '@/componentes/serie/nova/passo_formato',
+)
+
+function formato_teste(id: string, nome: string, falas: 'dialogo' | 'so_narrador', tipo: string, ppm: number, duracao_min: number, origem = 'pronto') {
+  const dados = structuredClone(FORMATO_FICCAO.dados)
+  dados.falas = falas
+  dados.corpo.tipo = tipo as typeof dados.corpo.tipo
+  dados.forma.ppm = ppm
+  dados.forma.duracao_min = duracao_min
+  return { id, nome, descricao: '', origem, referencias_ids: [], dados, origem_campos: {}, criado_em: 1, atualizado_em: 1 }
+}
+const FORMATOS = [
+  formato_teste('pronto:ficcao', 'Ficção com personagens', 'dialogo', 'livre', 150, 5),
+  formato_teste('pronto:documental', 'Documental narrado', 'so_narrador', 'cronologia', 140, 8),
+  formato_teste('f9', 'Meu formato', 'so_narrador', 'lista', 130, 6, 'copia'),
+]
+
+function renderizar_formato(escolhido: string | null = null) {
+  const escolhas: Array<{ id: string }> = []
+  const validos: boolean[] = []
+  function Pai() {
+    const [id, set_id] = useState<string | null>(escolhido)
+    return (
+      <MemoryRouter>
+        <PassoFormato
+          valor={id}
+          on_change={(f) => { escolhas.push(f); set_id(f.id) }}
+          on_valido={(v) => validos.push(v)}
+        />
+      </MemoryRouter>
+    )
+  }
+  render(<Pai />)
+  return { escolhas, validos }
+}
+
+describe('passo_formato', () => {
+  beforeEach(() => {
+    api.listar_formatos.mockResolvedValue(FORMATOS)
+  })
+
+  it('mostra um card por formato (pronto e da biblioteca) com falas, corpo, ppm e duração, e o link Gerenciar formatos', async () => {
+    renderizar_formato()
+    const card = await screen.findByTestId('card-formato-pronto:documental')
+    expect(card).toHaveTextContent('Documental narrado')
+    expect(card).toHaveTextContent('só narrador')
+    expect(card).toHaveTextContent('cronologia')
+    expect(card).toHaveTextContent('140 ppm')
+    expect(card).toHaveTextContent('8 min')
+    expect(screen.getByTestId('card-formato-f9')).toHaveTextContent('Meu formato')
+    expect(screen.getByRole('link', { name: 'Gerenciar formatos' })).toHaveAttribute('href', '/formatos')
+    sem_vazamento()
+  })
+
+  it('não vem escolhido: inválido até clicar num card; o clique entrega o formato inteiro e valida', async () => {
+    const user = userEvent.setup()
+    const { escolhas, validos } = renderizar_formato()
+    await user.click(await screen.findByTestId('card-formato-pronto:documental'))
+    expect(ultimo(escolhas)?.id).toBe('pronto:documental')
+    expect(validos[0]).toBe(false)
+    expect(ultimo(validos)).toBe(true)
+    expect(screen.getByTestId('card-formato-pronto:documental')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('card-formato-f9')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('falha ao listar mostra o erro e deixa o passo inválido', async () => {
+    api.listar_formatos.mockRejectedValue(new Error('Sem rede.'))
+    const { validos } = renderizar_formato()
+    expect(await screen.findByText('Sem rede.')).toBeInTheDocument()
+    expect(ultimo(validos)).toBe(false)
+  })
+})
+
 // ---------------------------------------------------------------- passo Técnica
 
 const TECNICA_BASE: Tecnica = {
-  resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan',
-  max_min_episodio: 5, visual: 'desenho_2d',
+  resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan', visual: 'desenho_2d',
 }
 
 const VISUAIS = [
@@ -511,13 +610,14 @@ describe('passo_tecnica', () => {
     api.listar_visuais.mockResolvedValue(VISUAIS)
   })
 
-  it('sem seletor de modelo e sem pedir a lista de modelos; valido depende só dos minutos', async () => {
+  it('sem seletor de modelo e sem pedir a lista de modelos; valido sem outros campos; sem minutos por episódio', async () => {
     const { validos } = renderizar_tecnica()
     expect(await screen.findByRole('combobox', { name: 'Resolução' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: /Modelo/ })).not.toBeInTheDocument()
     expect(screen.queryByTestId('modelos-erro')).not.toBeInTheDocument()
     expect(screen.queryByTestId('sem-modelos')).not.toBeInTheDocument()
     expect(api.listar_modelos_ollama).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Minutos por episódio')).not.toBeInTheDocument()
     await waitFor(() => expect(ultimo(validos)).toBe(true))
     sem_vazamento()
   })
@@ -608,18 +708,12 @@ describe('passo_tecnica', () => {
     expect(ultimo(mudancas)).toMatchObject({ visual: 'personalizado', modelo_movimento: 'wan' })
   })
 
-  it('Vozes: escolher "Um narrador" avisa o pai; minutos começam em 5 e fora de 3..10 invalida', async () => {
+  it('Vozes: escolher "Uma voz por personagem" avisa o pai', async () => {
     const user = userEvent.setup()
-    const { vozes, validos } = renderizar_tecnica()
-    const minutos = await screen.findByLabelText('Minutos por episódio')
-    expect(minutos).toHaveValue(5)
-    await waitFor(() => expect(ultimo(validos)).toBe(true))
+    const { vozes } = renderizar_tecnica()
+    await screen.findByRole('combobox', { name: 'Vozes' })
     await escolher(user, 'Vozes', 'Uma voz por personagem')
     expect(ultimo(vozes)).toBe('personagens')
-    await user.clear(minutos)
-    await user.type(minutos, '11')
-    expect(screen.getByText('Informe um número inteiro de 3 a 10.')).toBeInTheDocument()
-    expect(ultimo(validos)).toBe(false)
   })
 })
 

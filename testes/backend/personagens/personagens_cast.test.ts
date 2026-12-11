@@ -6,6 +6,7 @@ import path from 'node:path'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { canal_padrao } from '../../apoio/canal_padrao'
 import { canal_semente } from '../../apoio/canal_semente'
+import { formato_json_padrao_teste } from '../../apoio/formato_padrao'
 
 let dir_app: string
 let inst: InstanciaServidor | null
@@ -20,7 +21,7 @@ beforeAll(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto cast', canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto cast', canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   projeto_id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })
@@ -71,7 +72,7 @@ describe('projetos-e-cast T-1.2', () => {
     const { abrir_banco } = await import('../../../backend/nucleo/banco')
     const arq = path.join(dir_app, 'outro.sqlite')
     const b = abrir_banco(arq)
-    b.prepare("INSERT INTO projetos (id, titulo, canal_id, criado_em, atualizado_em) VALUES ('x', 'T', ?, 1, 1)").run(canal_semente(b))
+    b.prepare("INSERT INTO projetos (id, titulo, canal_id, criado_em, atualizado_em, formato) VALUES ('x', 'T', ?, 1, 1, ?)").run(canal_semente(b), formato_json_padrao_teste())
     b.prepare("INSERT INTO cenas (id, projeto_id, ordem, descricao, seed, criado_em, duracao_s) VALUES ('c', 'x', 1, 'd', 's', 1, 4)").run()
     expect(listar_cenas(b, 'x')[0].duracao_s).toBe(4)
     b.close()

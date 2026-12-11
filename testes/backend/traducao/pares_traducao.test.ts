@@ -9,6 +9,7 @@ import { hash_par, par_desatualizado } from '../../../backend/traducao/pares_tra
 import { listar_cenas } from '../../../backend/roteiro/enredo'
 import { listar_personagens } from '../../../backend/personagens/personagens'
 import { canal_semente } from '../../apoio/canal_semente'
+import { formato_json_padrao_teste } from '../../apoio/formato_padrao'
 
 const RAIZ_TMP = path.join(__dirname, '..', '..', '.tmp')
 const MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
@@ -16,7 +17,7 @@ let dir: string
 let banco: DatabaseSync
 
 function inserir_base(): void {
-  banco.prepare('INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id) VALUES (?, ?, 1, 1, ?)').run('p1', 'p1', canal_semente(banco))
+  banco.prepare('INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id, formato) VALUES (?, ?, 1, 1, ?, ?)').run('p1', 'p1', canal_semente(banco), formato_json_padrao_teste())
   banco
     .prepare("INSERT INTO personagens (id, projeto_id, nome, descricao_visual, seed, origem, criado_em) VALUES ('pe1', 'p1', 'Ana', 'moça alta', 's', 'usuario', 1)")
     .run()

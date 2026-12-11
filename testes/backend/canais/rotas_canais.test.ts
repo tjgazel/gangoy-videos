@@ -8,6 +8,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { criar_servidor, type InstanciaServidor } from '../../../backend/nucleo/servidor'
 import { MARCA_PADRAO, type Canal, type CanalDetalhado, type CanalNaLista } from '../../../compartilhado/contratos/canal'
+import { formato_json_padrao_teste } from '../../apoio/formato_padrao'
 
 let dir: string
 let inst: InstanciaServidor
@@ -47,8 +48,8 @@ async function criar(nome: string): Promise<Canal> {
 function inserir_projeto(canal_id: string, titulo: string, quando: number): string {
   const id = randomUUID()
   inst.banco
-    .prepare('INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id) VALUES (?, ?, ?, ?, ?)')
-    .run(id, titulo, quando, quando, canal_id)
+    .prepare('INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id, formato) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, titulo, quando, quando, canal_id, formato_json_padrao_teste())
   return id
 }
 

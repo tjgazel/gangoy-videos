@@ -45,7 +45,7 @@ async function criar_canal(nome: string): Promise<Canal> {
 }
 
 async function criar_serie(canal_id: string, titulo: string): Promise<ProjetoResposta> {
-  const res = await req('POST', '/api/projetos', { titulo, canal_id })
+  const res = await req('POST', '/api/projetos', { titulo, canal_id, formato_id: 'pronto:ficcao' })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: ProjetoResposta }).projeto
 }
@@ -70,7 +70,7 @@ describe('série ligada a um canal', () => {
     expect(sem).not.toHaveProperty('modelo')
     const lida = await req('GET', `/api/projetos/${sem.id}`)
     expect(((await lida.json()) as { projeto: ProjetoResposta }).projeto).not.toHaveProperty('modelo')
-    const res = await req('POST', '/api/projetos', { titulo: 'Com modelo', modelo: 'x', canal_id: canal.id })
+    const res = await req('POST', '/api/projetos', { titulo: 'Com modelo', modelo: 'x', canal_id: canal.id, formato_id: 'pronto:ficcao' })
     expect(res.status).toBe(400)
     expect(JSON.stringify(await res.json())).toContain('modelo')
     const put = await req('PUT', `/api/projetos/${sem.id}`, { titulo: 'Sem modelo', modelo: 'x' })
@@ -85,7 +85,7 @@ describe('série ligada a um canal', () => {
   })
 
   it('com canal inexistente dá 404', async () => {
-    const res = await req('POST', '/api/projetos', { titulo: 'Canal fantasma', canal_id: 'nao-existe' })
+    const res = await req('POST', '/api/projetos', { titulo: 'Canal fantasma', canal_id: 'nao-existe', formato_id: 'pronto:ficcao' })
     expect(res.status).toBe(404)
   })
 

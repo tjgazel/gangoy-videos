@@ -11,6 +11,7 @@ import { obter_projeto } from '../../../backend/projetos/projetos'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
 } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
 afterEach(() => {
@@ -33,8 +34,7 @@ async function projeto_com_plano(num_episodios: number, cenas_da_chamada: (k: nu
   return { id, deps: { chat: fake.chat }, pedidos: fake.pedidos }
 }
 
-const alvo = (id: string, max_min: number) =>
-  tmp.banco.prepare('UPDATE projetos SET max_min_episodio = ? WHERE id = ?').run(max_min, id)
+const alvo = (id: string, max_min: number) => definir_duracao_formato(tmp.banco, id, max_min)
 const conteudo = (p: { messages: Array<{ content: string }> }) => p.messages.map((m) => m.content).join('\n')
 
 describe('enredo_episodio · Duração do episódio com tolerância', () => {
@@ -42,7 +42,7 @@ describe('enredo_episodio · Duração do episódio com tolerância', () => {
   it('Bloco longo demais: 13 cenas faladas de 6 s (78 s), duas vezes, com limite de 60 s é recusado citando o limite e o bloco 1 fica intacto', async () => {
     tmp = banco_temporario()
     const { id, deps, pedidos } = await projeto_com_plano(1, (k) =>
-      k === 1 ? cenas(2) : cenas(13, { duracao_s: 5, texto_fala: 'F'.repeat(80) }), 4)
+      k === 1 ? cenas(2) : cenas(13, { duracao_s: 5, texto_fala: Array(12).fill('F').join(' ') }), 4)
     alvo(id, 3)
     await gerar_cenas_bloco(tmp.banco, id, 1, 1, deps)
     await expect(gerar_cenas_bloco(tmp.banco, id, 1, 2, deps)).rejects.toThrow(/limite de 60 s/)

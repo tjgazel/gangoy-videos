@@ -29,7 +29,7 @@ async function subir(): Promise<void> {
 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
-  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }
+  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }
   return fetch(`${base}${url}`, {
     method: metodo,
     headers: { 'Content-Type': 'application/json' },

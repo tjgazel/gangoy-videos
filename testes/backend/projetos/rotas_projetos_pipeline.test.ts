@@ -35,7 +35,7 @@ afterAll(async () => {
 
 describe('GET /api/projetos/:id/pipeline', () => {
   it('devolve etapas válidas', async () => {
-    const criado = await pedir('/api/projetos', 'POST', { titulo: 'Pipe', num_cenas: 2, canal_id: await canal_padrao(base) })
+    const criado = await pedir('/api/projetos', 'POST', { titulo: 'Pipe', num_cenas: 2, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' })
     expect(criado.status).toBe(201)
     const r = await pedir(`/api/projetos/${criado.json.projeto.id}/pipeline`)
     expect(r.status).toBe(200)

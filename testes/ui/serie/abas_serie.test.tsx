@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   gerar_enredo: vi.fn(),
   listar_modelos_ollama: vi.fn(),
   listar_vozes: vi.fn(),
+  listar_formatos: vi.fn(),
   obter_vozes_padrao: vi.fn(async () => ({ faltam: 0, aviso: null })),
 }))
 vi.mock('@/api', async (original) => ({ ...(await original<typeof import('@/api')>()), ...api }))
@@ -31,6 +32,8 @@ import AbaVideos from '@/telas/projeto/aba_videos'
 import AbaConfiguracoes from '@/telas/projeto/aba_configuracoes'
 import { reiniciar_projeto_atual, useProjetoAtualStore } from '@/stores/projeto_atual'
 import { reiniciar_fila } from '@/stores/fila'
+import { formato_da_serie_teste } from '../../apoio/formato_padrao'
+import { FORMATOS_PRONTOS } from '../../../backend/formatos/prontos'
 
 let erro: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -121,7 +124,7 @@ describe('aba_configuracoes', () => {
   const projeto = {
     id: 'p1', titulo: 'Lenda', descricao: 'Ideia antiga', resolucao: '720p',
     duracao_cena_s: 5, num_cenas: 1, modo_voz: 'narrado', voz_narrador: 'voxcpm/padrao-adulto_f1',
-    modo_video: 'ken_burns', modelo_movimento: 'wan', fallback_ken_burns: false, max_min_episodio: 5,
+    modo_video: 'ken_burns', modelo_movimento: 'wan', fallback_ken_burns: false, formato: formato_da_serie_teste(5), formato_origem_id: 'pronto:ficcao',
     modo_documento: 'resumo', nivel_resumo: 'detalhado', documento_nome: 'historia.pdf', documento_caracteres: 100,
     documento_paginas_total: 12, documento_pagina_inicio: 1, documento_pagina_fim: 12, alias: 'p1', enredo: 'x',
     criado_em: 1, atualizado_em: 1,
@@ -145,9 +148,13 @@ describe('aba_configuracoes', () => {
   }
 
   beforeEach(() => {
-    api.atualizar_projeto.mockImplementation(async (_id: string, c: object) => ({ ...projeto, ...c }))
+    // Como a API: o PUT recebe os dados do formato e devolve a cópia com a origem dos campos.
+    api.atualizar_projeto.mockImplementation(async (_id: string, c: { formato?: object }) => ({
+      ...projeto, ...c, formato: c.formato ? { ...projeto.formato, dados: c.formato } : projeto.formato,
+    }))
     api.gerar_enredo.mockResolvedValue({ jobs: [] })
     api.listar_vozes.mockResolvedValue([{ id: 'voxcpm/padrao-adulto_f1', nome: 'Dora', idioma: 'pt-BR', genero: 'f' }])
+    api.listar_formatos.mockResolvedValue(FORMATOS_PRONTOS.map((f) => ({ ...f, referencias_ids: [], criado_em: 1, atualizado_em: 1 })))
   })
 
   it('Avançado recolhido: vê os cards e só vê o modo de vídeo ao abrir (sem estilo nem checkpoint)', async () => {
@@ -268,16 +275,20 @@ describe('aba_configuracoes', () => {
     expect(screen.queryByTestId('config-minutos')).not.toBeInTheDocument()
   })
 
+  async function mudar_duracao(user: ReturnType<typeof userEvent.setup>, valor: string) {
+    const campo = screen.getByLabelText('Duração (minutos)')
+    await user.clear(campo)
+    await user.type(campo, valor)
+  }
+
   it('Duração: sem documento salva sem gerar o enredo e mostra o aviso', async () => {
     const user = userEvent.setup()
     await montar_aba({ documento_nome: null })
-    const gatilho = screen.getByRole('combobox', { name: 'Duração média do episódio (minutos)' })
-    expect(gatilho).toHaveTextContent('5')
-    await user.click(gatilho)
-    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['3', '4', '5', '6', '7', '8', '9', '10'])
-    await user.click(screen.getByRole('option', { name: '8' }))
+    expect(screen.queryByTestId('select-duracao')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Duração (minutos)')).toHaveValue(5)
+    await mudar_duracao(user, '8')
     await user.click(screen.getByTestId('btn-salvar-config'))
-    await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ max_min_episodio: 8 })))
+    await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ formato: expect.objectContaining({ forma: expect.objectContaining({ duracao_min: 8 }) }) })))
     expect(api.gerar_enredo).not.toHaveBeenCalled()
     expect(await screen.findByTestId('aviso-duracao')).toHaveTextContent('A duração nova vale para os episódios ainda não gerados.')
   })
@@ -285,7 +296,7 @@ describe('aba_configuracoes', () => {
   it('Duração: com documento pede confirmação; cancelar não grava, confirmar grava e gera o enredo', async () => {
     const user = userEvent.setup()
     await montar_aba()
-    await escolher(user, 'Duração média do episódio (minutos)', '8')
+    await mudar_duracao(user, '8')
     await user.click(screen.getByTestId('btn-salvar-config'))
     expect(await screen.findByText('A divisão do documento em episódios muda com a duração. O plano e as cenas serão gerados de novo.')).toBeInTheDocument()
     await user.click(screen.getByTestId('cancelar-ideia'))
@@ -294,7 +305,60 @@ describe('aba_configuracoes', () => {
     await user.click(screen.getByTestId('btn-salvar-config'))
     await user.click(await screen.findByTestId('confirmar-ideia'))
     await waitFor(() => expect(api.gerar_enredo).toHaveBeenCalledWith('p1'))
-    expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ max_min_episodio: 8 }))
+    expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ formato: expect.objectContaining({ forma: expect.objectContaining({ duracao_min: 8 }) }) }))
+  })
+
+  it('Formato: mostra a origem e o editor sobre a cópia, sem campo de modelo do Ollama', async () => {
+    await montar_aba()
+    const secao = screen.getByTestId('secao-formato-serie')
+    expect(await within(secao).findByText('Ficção com personagens')).toBeInTheDocument()
+    expect(within(secao).getByLabelText('Tom')).toHaveValue(FORMATOS_PRONTOS[0].dados.tom)
+    expect(within(secao).getByTestId('origem-tom')).toHaveTextContent('pronto')
+    expect(screen.getByTestId('btn-recarregar-formato')).toBeInTheDocument()
+    expect(screen.queryByText(/modelo do ollama/i)).not.toBeInTheDocument()
+  })
+
+  it('Formato: origem apagada quando o formato de origem não existe mais', async () => {
+    await montar_aba({ formato_origem_id: null })
+    expect(await screen.findByText('origem apagada')).toBeInTheDocument()
+  })
+
+  it('Formato: editar o tom manda o formato com o tom novo e o selo vira você', async () => {
+    const user = userEvent.setup()
+    await montar_aba()
+    const tom = screen.getByLabelText('Tom')
+    await user.clear(tom)
+    await user.type(tom, 'Sombrio')
+    expect(screen.getByTestId('origem-tom')).toHaveTextContent('você')
+    await user.click(screen.getByTestId('btn-salvar-config'))
+    await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledTimes(1))
+    const corpo = api.atualizar_projeto.mock.calls[0][1]
+    expect(corpo.formato.tom).toBe('Sombrio')
+    expect(corpo).not.toHaveProperty('recarregar_formato_id')
+  })
+
+  it('Formato: recarregar pede confirmação; confirmar grava com recarregar_formato_id, cancelar não grava', async () => {
+    const lista = FORMATOS_PRONTOS[2]
+    api.atualizar_projeto.mockImplementation(async (_id: string, c: { recarregar_formato_id?: string }) => ({
+      ...projeto, formato: c.recarregar_formato_id ? { dados: lista.dados, origem_campos: lista.origem_campos } : projeto.formato,
+      formato_origem_id: c.recarregar_formato_id ?? projeto.formato_origem_id,
+    }))
+    const user = userEvent.setup()
+    await montar_aba()
+    await user.click(screen.getByTestId('btn-recarregar-formato'))
+    await user.click(await screen.findByTestId('opcao-formato-pronto:lista'))
+    expect(screen.getByText(/A cópia atual do formato será substituída/)).toBeInTheDocument()
+    await user.click(screen.getByTestId('cancelar-recarregar'))
+    expect(api.atualizar_projeto).not.toHaveBeenCalled()
+
+    await user.click(screen.getByTestId('btn-recarregar-formato'))
+    await user.click(await screen.findByTestId('opcao-formato-pronto:lista'))
+    await user.click(screen.getByTestId('confirmar-recarregar'))
+    await waitFor(() => expect(api.atualizar_projeto).toHaveBeenCalledTimes(1))
+    const corpo = api.atualizar_projeto.mock.calls[0][1]
+    expect(corpo.recarregar_formato_id).toBe('pronto:lista')
+    expect(corpo).not.toHaveProperty('formato')
+    await waitFor(() => expect(screen.getByLabelText('Tom')).toHaveValue(lista.dados.tom))
   })
 
   it('mostra o erro da API no formulário', async () => {

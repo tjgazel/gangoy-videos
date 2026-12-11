@@ -5,6 +5,7 @@ import { gerar_cenas_bloco, gerar_plano, type FuncaoChatOllama } from '../../../
 import { gravar_fatos } from '../../../backend/documento/fatos_documento'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })
@@ -54,7 +55,7 @@ async function gerar(respostas: string[][]) {
   PAGINAS.forEach((texto, i) => ins.run(id, i + 1, null, texto))
   banco
     .prepare(
-      "UPDATE projetos SET documento_historia = 'documento', documento_pagina_inicio = 1, documento_pagina_fim = 4, max_min_episodio = 5, modo_documento = 'resumo' WHERE id = ?",
+      "UPDATE projetos SET documento_historia = 'documento', documento_pagina_inicio = 1, documento_pagina_fim = 4, modo_documento = 'resumo' WHERE id = ?",
     )
     .run(id)
   gravar_fatos(banco, id, FATOS.map((f) => ({ ...f, importancia: 'essencial' as const, personagens: [] })))

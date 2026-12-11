@@ -1,4 +1,4 @@
-// Valores do wizard "Nova série" (passos Ideia e Técnica), compartilhados entre a tela e os passos.
+// Valores do wizard "Nova série" (passos Formato, Ideia e Técnica), compartilhados entre a tela e os passos.
 export type ModoDocumento = 'integral' | 'resumo' | 'inspiracao'
 export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'
 
@@ -17,7 +17,6 @@ export interface Tecnica {
   resolucao: '720p' | '1080p'
   modo_video: 'ken_burns' | 'movimento'
   modelo_movimento: 'wan'
-  max_min_episodio: number
   visual: string | null
 }
 

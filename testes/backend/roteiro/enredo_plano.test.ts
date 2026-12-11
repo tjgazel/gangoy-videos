@@ -8,6 +8,7 @@ import { obter_projeto } from '../../../backend/projetos/projetos'
 import {
   banco_temporario, chat_fake, chat_fake_fases, episodios_fake, momentos_fake, projeto_de_teste, semear_vozes, type BancoTemporario,
 } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
@@ -86,7 +87,7 @@ describe('enredo_plano · Prompt com alvo e momentos', () => {
   ])('alvo de %i min → pede cerca do alvo (±1) e %i momentos', async (alvo, momentos) => {
     tmp = banco_temporario()
     const id = projeto_de_teste(tmp.banco)
-    tmp.banco.prepare('UPDATE projetos SET max_min_episodio = ? WHERE id = ?').run(alvo, id)
+    definir_duracao_formato(tmp.banco, id, alvo)
     const { chat, pedidos } = chat_fake_fases({ episodios: episodios_fake(1, momentos) })
     await gerar_plano(tmp.banco, id, { chat })
     const prompt = pedidos[0].messages[0].content

@@ -9,7 +9,7 @@ export function corpo_projeto(p: Projeto, mudanca: Partial<Projeto> = {}): Recor
     titulo: p.titulo, descricao: p.descricao, resolucao: p.resolucao,
     duracao_cena_s: p.duracao_cena_s, num_cenas: p.num_cenas, modo_voz: p.modo_voz, voz_narrador: p.voz_narrador,
     modo_video: p.modo_video, modelo_movimento: p.modelo_movimento,
-    fallback_ken_burns: p.fallback_ken_burns, max_min_episodio: p.max_min_episodio,
+    fallback_ken_burns: p.fallback_ken_burns,
     modo_documento: p.modo_documento, nivel_resumo: p.nivel_resumo, visual: p.visual,
   }
   const corpo: Record<string, unknown> = { ...base, ...mudanca }

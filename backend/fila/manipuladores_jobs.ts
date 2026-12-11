@@ -38,8 +38,9 @@ import { criar_manipulador_descobrir_canais, deps_descobrir_canais_padrao } from
 import { criar_manipulador_gerar_termos, deps_gerar_termos_padrao } from '../radar/job_gerar_termos'
 import { criar_manipulador_triar_canal, deps_triar_canal_padrao } from '../radar/job_triar_canal'
 import { criar_radar } from '../radar/radar'
+import { criar_manipulador_gerar_formato, deps_gerar_formato_padrao } from '../formatos/job_gerar_formato'
 
-export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho'
+export type NomeJob = 'gerar_enredo' | 'extrair_fatos' | 'gerar_cenas_episodio' | 'reescrever_cena' | 'memoria_episodio' | 'replanejar_plano' | 'traduzir_campo' | 'traduzir_prompts' | 'render_imagem' | 'render_video' | 'render_movimento' | 'sintetizar_voz' | 'transcrever_palavras' | 'exportar' | 'estudar_video' | 'resumir_canal' | 'gerar_termos' | 'descobrir_canais' | 'triar_canal' | 'avaliar_nicho' | 'gerar_formato'
 
 export interface DepsManipuladores {
   banco: DatabaseSync
@@ -121,6 +122,8 @@ export function criar_manipuladores(deps: DepsManipuladores): Partial<Record<Nom
       ...deps.deps_estudar_video,
     }),
     resumir_canal: criar_manipulador_resumir_canal(deps_resumir_canal_padrao({ banco: deps.banco, chat })),
+    // formatos · 4.2 · Formato gerado das referências (medidas sem IA + Ollama).
+    gerar_formato: criar_manipulador_gerar_formato(deps_gerar_formato_padrao({ banco: deps.banco, chat })),
     ...(deps.deps_radar ? manipuladores_radar(deps, deps.deps_radar, chat) : {}),
   }
 }

@@ -50,7 +50,7 @@ async function preparar(): Promise<void> {
   base = `http://127.0.0.1:${inst.porta}`
   const r = await fetch(`${base}/api/workspace`, { method: 'PUT', headers: json, body: JSON.stringify({ caminho: workspace }) })
   expect(r.status).toBe(200)
-  const rp = await fetch(`${base}/api/projetos`, { method: 'POST', headers: json, body: JSON.stringify({ titulo: 'Sem Ingles', num_cenas: 1, canal_id: await canal_padrao(base) }) })
+  const rp = await fetch(`${base}/api/projetos`, { method: 'POST', headers: json, body: JSON.stringify({ titulo: 'Sem Ingles', num_cenas: 1, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }) })
   pid = ((await rp.json()) as { projeto: { id: string } }).projeto.id
   const rl = await fetch(`${base}/api/projetos/${pid}/personagens`, {
     method: 'POST', headers: json,

@@ -25,7 +25,7 @@ beforeAll(async () => {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto editar', canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto editar', canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   projeto_id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })
@@ -132,7 +132,7 @@ describe('projetos-e-cast T-5.1', () => {
     const outro = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Outro projeto', canal_id: await canal_padrao(base) }),
+      body: JSON.stringify({ titulo: 'Outro projeto', canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
     })
     const outro_id = ((await outro.json()) as { projeto: { id: string } }).projeto.id
     const res_u = await fetch(`${base}/api/projetos/${outro_id}/personagens`, {

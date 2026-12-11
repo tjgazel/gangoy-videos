@@ -140,7 +140,7 @@ describe('F1 T-4 — enredo válido (C-3 happy path)', () => {
     const res_proj = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Enredo', num_cenas: 3, canal_id: await canal_padrao(base) }),
+      body: JSON.stringify({ titulo: 'Projeto Enredo', num_cenas: 3, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
     })
     expect(res_proj.status, 'criar_projeto deve devolver 201').toBe(201)
     const { projeto } = (await res_proj.json()) as { projeto: { id: string } }
@@ -197,7 +197,7 @@ describe('F1 T-4 — enredo inválido (C-4 error path)', () => {
     const res_proj = await fetch(`${base}/api/projetos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titulo: 'Projeto Erro', canal_id: await canal_padrao(base) }),
+      body: JSON.stringify({ titulo: 'Projeto Erro', canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
     })
     expect(res_proj.status).toBe(201)
     const { projeto } = (await res_proj.json()) as { projeto: { id: string } }

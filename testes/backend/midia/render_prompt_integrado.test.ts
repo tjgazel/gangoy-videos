@@ -120,7 +120,7 @@ async function criar_projeto_com_ana(): Promise<{ id: string }> {
     body: JSON.stringify({
       titulo: 'Projeto Prompt',
       num_cenas: 2,
-      canal_id: await canal_padrao(base),
+      canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao',
     }),
   })
   expect(res.status).toBe(201)

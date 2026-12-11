@@ -8,6 +8,7 @@ import { dividir_em_blocos, dividir_em_partes, dividir_paginas_em_partes } from 
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario,
 } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
@@ -23,8 +24,9 @@ const documento = (n: number, tamanho: number): string =>
 function projeto_com_documento(texto: string, max_min = 3, descricao = ''): string {
   const id = projeto_de_teste(tmp.banco)
   tmp.banco
-    .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, max_min_episodio = ?, descricao = ? WHERE id = ?')
-    .run(texto, max_min, descricao, id)
+    .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, descricao = ? WHERE id = ?')
+    .run(texto, descricao, id)
+  definir_duracao_formato(tmp.banco, id, max_min)
   return id
 }
 
@@ -106,7 +108,7 @@ describe('enredo_documento · Prompt fiel ao documento', () => {
     await gerar_plano(tmp.banco, id, deps)
     await gerar_cenas_episodio(tmp.banco, id, 1, deps)
     const prompt = conteudo(fake.pedidos[1])
-    // Com `max_min_episodio` 3 (mínimo do esquema) a fase 2 recebe o trecho em blocos: confere o começo dele (a 1ª frase).
+    // Com `duracao_min` 3 (mínimo do esquema) a fase 2 recebe o trecho em blocos: confere o começo dele (a 1ª frase).
     expect(prompt).toContain(partes[0].slice(0, 25))
     expect(prompt).not.toContain(partes[1].slice(0, 25))
     expect(prompt).toMatch(/não invente fatos nem personagens/i)
@@ -225,8 +227,9 @@ describe('enredo_documento · Páginas de cada episódio', () => {
 
 ${paragrafo(n + 100, 1500)}`)
     tmp.banco
-      .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 2, documento_pagina_fim = 5, max_min_episodio = 3 WHERE id = ?')
+      .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 2, documento_pagina_fim = 5 WHERE id = ?')
       .run('recorte', id)
+    definir_duracao_formato(tmp.banco, id, 3)
     // limite 1800 por parte: cada parágrafo de 1500 fica sozinho; 2 por página × 4 páginas = 8 partes
     const esperado = dividir_paginas_em_partes(
       [2, 3, 4, 5].map((n) => ({ numero: n, rotulo: null, texto: `${paragrafo(n, 1500)}

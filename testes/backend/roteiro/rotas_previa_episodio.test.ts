@@ -48,7 +48,7 @@ async function criar_projeto(falas: string[]): Promise<{ id: string; alias: stri
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Prévia', num_cenas: falas.length, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto Prévia', num_cenas: falas.length, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }
   const insere = inst.banco.prepare(

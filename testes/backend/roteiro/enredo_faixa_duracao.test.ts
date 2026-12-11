@@ -6,6 +6,7 @@ import { faixa_duracao } from '../../../backend/modelos/visuais'
 import {
   banco_temporario, chat_fake_fases, episodios_fake, projeto_de_teste, type BancoTemporario, type CenaFake,
 } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
 afterEach(() => {
@@ -15,7 +16,8 @@ afterEach(() => {
 
 async function projeto_no_modo(modo: 'ken_burns' | 'movimento', cenas_da_chamada: (k: number) => CenaFake[]) {
   const id = projeto_de_teste(tmp.banco)
-  tmp.banco.prepare('UPDATE projetos SET modo_video = ?, max_min_episodio = 10 WHERE id = ?').run(modo, id)
+  tmp.banco.prepare('UPDATE projetos SET modo_video = ? WHERE id = ?').run(modo, id)
+  definir_duracao_formato(tmp.banco, id, 10)
   const fake = chat_fake_fases({ episodios: episodios_fake(1, 2), cenas_por_episodio: cenas_da_chamada })
   await gerar_plano(tmp.banco, id, { chat: fake.chat })
   return { id, deps: { chat: fake.chat }, pedidos: fake.pedidos }

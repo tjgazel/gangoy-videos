@@ -22,6 +22,7 @@ import { KanbanEpisodios } from '@/componentes/serie/kanban_episodios'
 import { CardEpisodioKanban } from '@/componentes/serie/card_episodio_kanban'
 import { reiniciar_projeto_atual, useProjetoAtualStore } from '@/stores/projeto_atual'
 import { reiniciar_fila, useFilaStore } from '@/stores/fila'
+import { formato_da_serie_teste } from '../../apoio/formato_padrao'
 
 let erro: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
@@ -58,7 +59,7 @@ describe('layout_projeto', () => {
     api.listar_cenas.mockResolvedValue([])
     api.listar_personagens.mockResolvedValue([])
     api.listar_episodios.mockResolvedValue({ plano_aprovado: true, episodios: [ep1, ep2] })
-    api.obter_projeto.mockResolvedValue({ id: 'p1', titulo: 'Lenda', modo_voz: 'narrado', max_min_episodio: 8, documento_nome: null, ...projeto })
+    api.obter_projeto.mockResolvedValue({ id: 'p1', titulo: 'Lenda', modo_voz: 'narrado', formato: formato_da_serie_teste(8), documento_nome: null, ...projeto })
   }
   function montar(caminho: string) {
     const router = createMemoryRouter(

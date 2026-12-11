@@ -16,6 +16,7 @@ import {
 } from '../../../backend/documento/fatos_documento'
 import { ErroOperacional } from '../../../backend/nucleo/erros'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })
@@ -86,10 +87,17 @@ describe('fatos_documento', () => {
 
   it('estima minutos e episódios (exemplo da spec)', () => {
     const { banco, id } = preparar()
-    banco.prepare('UPDATE projetos SET max_min_episodio = 5 WHERE id = ?').run(id)
+    definir_duracao_formato(banco, id, 5)
     gravar_fatos(banco, id, Array.from({ length: 30 }, (_, i) => novo(`f${i}`, 'essencial')))
     expect(SEGUNDOS_POR_FATO).toBe(25)
     expect(estimar(banco, id)).toEqual({ fatos: 30, minutos: 12.5, episodios: 3, fatos_por_episodio: 12 })
+  })
+
+  it('a estimativa segue forma.duracao_min do formato da série', () => {
+    const { banco, id } = preparar()
+    definir_duracao_formato(banco, id, 8)
+    gravar_fatos(banco, id, Array.from({ length: 30 }, (_, i) => novo(`f${i}`, 'essencial')))
+    expect(estimar(banco, id)).toEqual({ fatos: 30, minutos: 12.5, episodios: 2, fatos_por_episodio: 19 })
   })
 
   it('estimativa sem fatos dá zero episódios', () => {

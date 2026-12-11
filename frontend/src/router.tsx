@@ -9,6 +9,7 @@ import LayoutCanal from './telas/canal/layout_canal'
 import Referencias from './telas/referencias'
 import LayoutDescobrir from './telas/descobrir/layout_descobrir'
 import Radar from './telas/descobrir/radar'
+import Formatos from './telas/formatos'
 import Jobs from './telas/jobs'
 import Modelos from './telas/modelos'
 import Sistema from './telas/sistema'
@@ -88,6 +89,7 @@ export const rotas: RouteObject[] = [
           { path: 'biblioteca', id: 'descobrir-biblioteca', element: <Referencias />, handle: meta({ migalha: 'Descobrir' }) },
         ],
       },
+      { path: 'formatos', id: 'formatos', element: <Formatos />, handle: meta({ migalha: 'Formatos' }) },
       { path: 'fila', id: 'fila', element: <Jobs />, handle: meta({ migalha: 'Fila e GPU' }) },
       { path: 'modelos', id: 'modelos', element: <Modelos />, handle: meta({ migalha: 'Modelos' }) },
       { path: 'sistema', id: 'sistema', element: <Sistema />, handle: meta({ migalha: 'Sistema' }) },

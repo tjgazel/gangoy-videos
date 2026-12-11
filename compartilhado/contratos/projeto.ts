@@ -1,6 +1,7 @@
 // Contrato de resposta de Projeto (D7): espelha `Projeto` de backend/projetos/projetos.ts.
 // `.strict()` para que campo novo no backend sem contrato quebre o teste.
 import * as z from 'zod'
+import { formato_da_serie_schema } from './formato'
 
 export const esquema_projeto_resposta = z
   .object({
@@ -16,7 +17,9 @@ export const esquema_projeto_resposta = z
     modelo_movimento: z.enum(['wan']),
     visual: z.string().nullable(),
     fallback_ken_burns: z.boolean(),
-    max_min_episodio: z.number(),
+    // formatos · 2.1 · cópia do formato da série e o id do formato de origem (nulo se foi apagado).
+    formato: formato_da_serie_schema,
+    formato_origem_id: z.string().nullable(),
     modo_documento: z.enum(['integral', 'resumo', 'inspiracao']),
     nivel_resumo: z.enum(['essencial', 'equilibrado', 'detalhado']),
     // Só o nome e o tamanho do documento; o texto nunca vai na resposta.

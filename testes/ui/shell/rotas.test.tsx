@@ -27,6 +27,7 @@ vi.mock('@/telas/novo_projeto', () => ({ default: () => <p data-testid="stub-nov
 vi.mock('@/telas/canal/layout_canal', () => ({ default: () => <p data-testid="stub-layout_canal" /> }))
 vi.mock('@/telas/referencias', () => ({ default: () => <p data-testid="stub-referencias" /> }))
 vi.mock('@/telas/descobrir/radar', () => ({ default: () => <p data-testid="stub-radar" /> }))
+vi.mock('@/telas/formatos', () => ({ default: () => <p data-testid="stub-formatos" /> }))
 vi.mock('@/telas/jobs', () => ({ default: () => <p data-testid="stub-jobs" /> }))
 vi.mock('@/telas/modelos', () => ({ default: () => <p data-testid="stub-modelos" /> }))
 vi.mock('@/telas/sistema', () => ({ default: () => <p data-testid="stub-sistema" /> }))
@@ -112,6 +113,7 @@ describe('rotas do estúdio', () => {
       ['/fila', 'stub-jobs', 'Fila e GPU'],
       ['/descobrir/radar', 'stub-radar', 'Descobrir'],
       ['/descobrir/biblioteca', 'stub-referencias', 'Descobrir'],
+      ['/formatos', 'stub-formatos', 'Formatos'],
       ['/modelos', 'stub-modelos', 'Modelos'],
     ]
     for (const [caminho, stub, migalha] of casos) {

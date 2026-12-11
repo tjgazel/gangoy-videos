@@ -4,6 +4,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { PaginaDocumento } from './documento'
 import { ErroOperacional } from '../nucleo/erros'
+import { ler_duracao_min } from '../formatos/ler_formato'
 
 export type Importancia = 'essencial' | 'relevante' | 'detalhe'
 export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'
@@ -136,11 +137,8 @@ export function estimar(
   const { n } = banco
     .prepare('SELECT count(*) AS n FROM fatos_documento WHERE projeto_id = ? AND selecionado = 1')
     .get(projeto_id) as { n: number }
-  const linha = banco.prepare('SELECT max_min_episodio FROM projetos WHERE id = ?').get(projeto_id) as
-    | { max_min_episodio: number }
-    | undefined
-  const max_min = linha?.max_min_episodio ?? 5
-  const fatos_por_episodio = Math.max(1, Math.floor((max_min * 60) / SEGUNDOS_POR_FATO))
+  const duracao_min = ler_duracao_min(banco, projeto_id)
+  const fatos_por_episodio = Math.max(1, Math.floor((duracao_min * 60) / SEGUNDOS_POR_FATO))
   return {
     fatos: n,
     minutos: (n * SEGUNDOS_POR_FATO) / 60,

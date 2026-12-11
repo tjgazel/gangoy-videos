@@ -13,7 +13,7 @@ vi.mock('@/api', () => api)
 import { BarraLateral } from '@/componentes/barra_lateral'
 import { estado_inicial_tema, useTemaStore } from '@/stores/tema'
 
-const caminhos = ['/', '/inicio', '/canais', '/descobrir', '/fila', '/modelos', '/sistema', '/configuracoes', '/projetos/:id/plano']
+const caminhos = ['/', '/inicio', '/canais', '/descobrir', '/formatos', '/fila', '/modelos', '/sistema', '/configuracoes', '/projetos/:id/plano']
 const CHAVE = 'gangoy.barra_lateral.aberta'
 
 async function montar_em(caminho: string) {
@@ -36,12 +36,13 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks())
 
 describe('barra_lateral', () => {
-  it('Destinos do rail: em /canais mostra os 6 destinos com Canais ativo e o rodapé', async () => {
+  it('Destinos do rail: em /canais mostra os 7 destinos com Canais ativo e o rodapé', async () => {
     await montar_em('/canais')
     const destinos: [string, string, string][] = [
       ['inicio', 'Início', '/inicio'],
       ['canais', 'Canais', '/canais'],
       ['descobrir', 'Descobrir', '/descobrir'],
+      ['formatos', 'Formatos', '/formatos'],
       ['fila', 'Fila e GPU', '/fila'],
       ['modelos', 'Modelos', '/modelos'],
       ['sistema', 'Sistema', '/sistema'],
@@ -52,7 +53,7 @@ describe('barra_lateral', () => {
     }
     expect(item('canais')).toHaveAttribute('aria-current', 'page')
     expect(item('canais')).toHaveAttribute('data-active', 'true')
-    for (const id of ['inicio', 'descobrir', 'fila', 'modelos', 'sistema', 'configuracoes']) {
+    for (const id of ['inicio', 'descobrir', 'formatos', 'fila', 'modelos', 'sistema', 'configuracoes']) {
       expect(item(id)).not.toHaveAttribute('aria-current')
     }
     const rodape = document.querySelector('[data-sidebar="footer"]') as HTMLElement
@@ -70,9 +71,17 @@ describe('barra_lateral', () => {
     expect(item('inicio')).not.toHaveAttribute('aria-current')
   })
 
+  it('Formatos ativo: em /formatos o item fica ativo, logo depois de Descobrir', async () => {
+    await montar_em('/formatos')
+    expect(item('formatos')).toHaveAttribute('aria-current', 'page')
+    expect(item('descobrir')).not.toHaveAttribute('aria-current')
+    const ordem = Array.from(document.querySelectorAll('[data-testid^="barra-"]')).map((e) => e.getAttribute('data-testid'))
+    expect(ordem.indexOf('barra-formatos')).toBe(ordem.indexOf('barra-descobrir') + 1)
+  })
+
   it('rota raiz / não marca nenhum destino', async () => {
     await montar_em('/')
-    for (const id of ['inicio', 'canais', 'descobrir', 'fila', 'modelos', 'sistema', 'configuracoes']) {
+    for (const id of ['inicio', 'canais', 'descobrir', 'formatos', 'fila', 'modelos', 'sistema', 'configuracoes']) {
       expect(item(id)).not.toHaveAttribute('aria-current')
     }
   })

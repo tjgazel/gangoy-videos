@@ -77,7 +77,7 @@ beforeAll(async () => {
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
 
-  const p = await pedir('/api/projetos', 'POST', { titulo: 'Contratos', num_cenas: 2, canal_id: await canal_padrao(base) })
+  const p = await pedir('/api/projetos', 'POST', { titulo: 'Contratos', num_cenas: 2, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' })
   expect(p.status).toBe(201)
   projeto_id = p.json.projeto.id
   expect((await pedir(`/api/projetos/${projeto_id}/personagens`, 'POST', { nome: 'Ana', descricao_visual: 'Garota ruiva' })).status).toBe(201)

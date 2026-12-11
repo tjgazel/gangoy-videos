@@ -5,6 +5,8 @@ import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { abrir_banco } from '../../../backend/nucleo/banco'
 import { canal_semente } from '../../apoio/canal_semente'
+import { formato_json_padrao_teste } from '../../apoio/formato_padrao'
+import { DADOS_FICCAO } from '../../../backend/formatos/prontos'
 
 const RAIZ_TMP = path.join(__dirname, '..', '..', '.tmp')
 const DIR_MIGRATIONS = path.join(__dirname, '..', '..', '..', 'banco', 'migrations')
@@ -14,9 +16,11 @@ let banco: DatabaseSync
 
 const TABELAS = [
   'buscas', 'canais', 'canal_referencias', 'candidatos', 'cenas', 'config', 'documento_paginas', 'episodios',
-  'fatos_documento', 'jobs', 'linhas_do_tempo', 'migrations', 'personagens', 'projetos', 'provedores',
+  'fatos_documento', 'formatos', 'jobs', 'linhas_do_tempo', 'migrations', 'personagens', 'projetos', 'provedores',
   'referencias', 'referencias_videos', 'sugestoes_cena', 'temas', 'vozes_locais',
 ]
+
+const MIGRACOES = ['001_esquema.sql', '002_projetos_sem_modelo.sql', '003_formatos.sql']
 
 function abrir(): DatabaseSync {
   return abrir_banco(caminho, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
@@ -24,8 +28,8 @@ function abrir(): DatabaseSync {
 
 function inserir_projeto(id: string, canal_id: string | null, extra = ''): void {
   banco
-    .prepare(`INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id${extra ? ', ' + extra.split('=')[0] : ''}) VALUES (?, 'T', 1, 1, ?${extra ? ', ' + extra.split('=')[1] : ''})`)
-    .run(id, canal_id)
+    .prepare(`INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id, formato${extra ? ', ' + extra.split('=')[0] : ''}) VALUES (?, 'T', 1, 1, ?, ?${extra ? ', ' + extra.split('=')[1] : ''})`)
+    .run(id, canal_id, formato_json_padrao_teste())
 }
 
 function inserir_tema(id: string, nome = id, canal_id: string | null = null): void {
@@ -58,10 +62,10 @@ afterEach(() => {
 })
 
 describe('esquema único', () => {
-  it('banco novo: 001 e 002, 20 tabelas e sem sqlite_sequence', () => {
-    expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(['001_esquema.sql', '002_projetos_sem_modelo.sql'])
+  it('banco novo: 001, 002 e 003, 21 tabelas e sem sqlite_sequence', () => {
+    expect(readdirSync(DIR_MIGRATIONS).filter((n) => n.endsWith('.sql'))).toEqual(MIGRACOES)
     const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
-    expect(migracoes).toEqual(['001_esquema.sql', '002_projetos_sem_modelo.sql'])
+    expect(migracoes).toEqual(MIGRACOES)
     const tabelas = (banco.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map((l) => l.name)
     expect(tabelas).toEqual([...TABELAS].sort())
     expect(tabelas).not.toContain('sqlite_sequence')
@@ -71,11 +75,11 @@ describe('esquema único', () => {
     banco.close()
     banco = abrir()
     const n = banco.prepare('SELECT COUNT(*) AS n FROM migrations').get() as { n: number }
-    expect(Number(n.n)).toBe(2)
+    expect(Number(n.n)).toBe(3)
   })
 
   // modelo-padrao · 3.1 (D9a): banco em uso (só o 001) preserva os dados e roda só a 002.
-  it('banco só com o 001, um projeto com modelo e as chaves antigas: só a 002 roda e os dados ficam', () => {
+  it('banco só com o 001, um projeto com modelo e as chaves antigas: a 002 e a 003 rodam e os dados ficam', () => {
     banco.close()
     const dir_so_001 = path.join(dir, 'migracoes-001')
     mkdirSync(dir_so_001)
@@ -83,19 +87,76 @@ describe('esquema único', () => {
     const caminho_antigo = path.join(dir, 'em-uso.sqlite')
     const velho = abrir_banco(caminho_antigo, { dir_migrations: dir_so_001, log: () => {} })
     const canal = canal_semente(velho)
-    velho.prepare("INSERT INTO projetos (id, titulo, modelo, criado_em, atualizado_em, canal_id) VALUES ('p1', 'Série', 'qwen', 1, 1, ?)").run(canal)
+    velho.prepare("INSERT INTO projetos (id, titulo, modelo, max_min_episodio, criado_em, atualizado_em, canal_id) VALUES ('p1', 'Série', 'qwen', 7, 1, 1, ?)").run(canal)
     velho.prepare("INSERT INTO config (chave, valor) VALUES ('ollama_modelo_texto', 'a'), ('ollama_modelo_visao', 'b'), ('youtube_chave', 'k')").run()
     velho.close()
 
     banco = abrir_banco(caminho_antigo, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
     const migracoes = (banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)
-    expect(migracoes).toEqual(['001_esquema.sql', '002_projetos_sem_modelo.sql'])
+    expect(migracoes).toEqual(MIGRACOES)
     const colunas = (banco.prepare("SELECT name FROM pragma_table_info('projetos')").all() as { name: string }[]).map((l) => l.name)
     expect(colunas).not.toContain('modelo')
+    expect(colunas).not.toContain('max_min_episodio')
+    const formato = JSON.parse((banco.prepare("SELECT formato FROM projetos WHERE id = 'p1'").get() as { formato: string }).formato)
+    expect(formato.dados).toEqual({ ...DADOS_FICCAO, forma: { ...DADOS_FICCAO.forma, duracao_min: 7 } })
     expect(banco.prepare("SELECT titulo FROM projetos WHERE id = 'p1'").get()).toEqual({ titulo: 'Série' })
     const chaves = (banco.prepare('SELECT chave FROM config ORDER BY chave').all() as { chave: string }[]).map((l) => l.chave)
     expect(chaves).toEqual(['youtube_chave'])
     expect(readdirSync(dir).filter((n) => n.includes('.antigo-'))).toEqual([])
+  })
+
+  // formatos · 1.2 · Tabela formatos e colunas de formato em projetos.
+  it('tabela formatos vazia; origem pronto é recusada', () => {
+    expect(banco.prepare('SELECT COUNT(*) AS n FROM formatos').get()).toEqual({ n: 0 })
+    const ins = (origem: string) => banco
+      .prepare("INSERT INTO formatos (id, nome, origem, dados, origem_campos, criado_em, atualizado_em) VALUES ('f1', 'F', ?, '{}', '{}', 1, 1)")
+      .run(origem)
+    expect(() => ins('pronto')).toThrow(/CHECK/i)
+    for (const o of ['referencias', 'zero', 'copia']) { ins(o); banco.exec("DELETE FROM formatos") }
+  })
+
+  it('projetos.formato é NOT NULL sem padrão e formato_origem_id aceita nulo, sem FK', () => {
+    const colunas = banco.prepare("SELECT name, \"notnull\" AS nn, dflt_value AS padrao FROM pragma_table_info('projetos') WHERE name IN ('formato', 'formato_origem_id')").all() as { name: string; nn: number; padrao: unknown }[]
+    expect(colunas.find((c) => c.name === 'formato')).toMatchObject({ nn: 1, padrao: null })
+    expect(colunas.find((c) => c.name === 'formato_origem_id')).toMatchObject({ nn: 0 })
+    const canal = canal_semente(banco)
+    expect(() => banco.prepare("INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id) VALUES ('s1', 'T', 1, 1, ?)").run(canal)).toThrow(/NOT NULL/i)
+    expect(() => banco.prepare("INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id, formato) VALUES ('s2', 'T', 1, 1, ?, NULL)").run(canal)).toThrow(/NOT NULL/i)
+    banco.prepare("INSERT INTO projetos (id, titulo, criado_em, atualizado_em, canal_id, formato, formato_origem_id) VALUES ('s3', 'T', 1, 1, ?, '{}', 'pronto:ficcao')").run(canal)
+  })
+
+  it('índices de projetos continuam depois da 003', () => {
+    const indices = (banco.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'projetos'").all() as { name: string }[]).map((l) => l.name)
+    expect(indices).toEqual(expect.arrayContaining(['idx_projetos_alias', 'idx_projetos_canal', 'idx_projetos_criado_em']))
+  })
+
+  it('banco com 001 e 002, série de 7 min com episódio e cenas: só a 003 roda e tudo fica', () => {
+    banco.close()
+    const dir_antigo = path.join(dir, 'migracoes-001-002')
+    mkdirSync(dir_antigo)
+    for (const n of MIGRACOES.slice(0, 2)) copyFileSync(path.join(DIR_MIGRATIONS, n), path.join(dir_antigo, n))
+    const caminho_antigo = path.join(dir, 'em-uso2.sqlite')
+    const velho = abrir_banco(caminho_antigo, { dir_migrations: dir_antigo, log: () => {} })
+    const canal = canal_semente(velho)
+    velho.prepare("INSERT INTO projetos (id, titulo, alias, max_min_episodio, criado_em, atualizado_em, canal_id) VALUES ('p1', 'Série', 'serie', 7, 1, 1, ?)").run(canal)
+    velho.prepare("INSERT INTO episodios (projeto_id, numero, titulo, resumo) VALUES ('p1', 1, 'E', 'R')").run()
+    velho.prepare("INSERT INTO cenas (id, projeto_id, ordem, descricao, seed, criado_em) VALUES ('c1', 'p1', 1, 'd', 's', 1), ('c2', 'p1', 2, 'd', 's', 1)").run()
+    velho.close()
+
+    banco = abrir_banco(caminho_antigo, { dir_migrations: DIR_MIGRATIONS, log: () => {} })
+    expect((banco.prepare('SELECT nome FROM migrations ORDER BY nome').all() as { nome: string }[]).map((l) => l.nome)).toEqual(MIGRACOES)
+    const p = banco.prepare("SELECT titulo, alias, canal_id, formato, formato_origem_id FROM projetos WHERE id = 'p1'").get() as { titulo: string; alias: string; canal_id: string; formato: string; formato_origem_id: string }
+    expect(p).toMatchObject({ titulo: 'Série', alias: 'serie', canal_id: canal, formato_origem_id: 'pronto:ficcao' })
+    const f = JSON.parse(p.formato)
+    expect(f.dados).toEqual({ ...DADOS_FICCAO, forma: { ...DADOS_FICCAO.forma, duracao_min: 7 } })
+    expect(f.origem_campos['forma.duracao_min']).toBe('voce')
+    expect(Object.entries(f.origem_campos).filter(([, v]) => v === 'pronto')).toHaveLength(Object.keys(f.origem_campos).length - 1)
+    expect(banco.prepare('SELECT COUNT(*) AS n FROM episodios WHERE projeto_id = ?').get('p1')).toEqual({ n: 1 })
+    expect(banco.prepare('SELECT COUNT(*) AS n FROM cenas WHERE projeto_id = ?').get('p1')).toEqual({ n: 2 })
+    expect(Number((banco.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number | bigint }).foreign_keys)).toBe(1)
+    expect(banco.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+    banco.prepare("DELETE FROM projetos WHERE id = 'p1'").run()
+    expect(banco.prepare('SELECT COUNT(*) AS n FROM cenas').get()).toEqual({ n: 0 })
   })
 
   it('jobs.iniciado_em vem da 001', () => {
@@ -161,7 +222,7 @@ describe('esquema único', () => {
   it('booleano e faixas inválidos são recusados', () => {
     const canal = canal_semente(banco)
     expect(() => inserir_projeto('p1', canal, 'fallback_ken_burns=2')).toThrow(/CHECK/i)
-    expect(() => inserir_projeto('p2', canal, 'max_min_episodio=11')).toThrow(/CHECK/i)
+    expect(() => inserir_projeto('p2', canal, 'duracao_cena_s=31')).toThrow(/CHECK/i)
     inserir_projeto('p3', canal)
     expect(() => banco.prepare("INSERT INTO episodios (projeto_id, numero, frases_faltando) VALUES ('p3', 1, -1)").run()).toThrow(/CHECK/i)
     expect(() => banco.prepare("INSERT INTO fatos_documento (id, projeto_id, ordem, texto, pagina, importancia, selecionado) VALUES ('f', 'p3', 1, 't', 1, 'detalhe', 2)").run()).toThrow(/CHECK/i)
@@ -179,6 +240,7 @@ describe('esquema único', () => {
     expect(colunas).not.toContain('provedor_elenco')
     expect(colunas).not.toContain('seguir_documento')
     expect(colunas).not.toContain('modelo')
+    expect(colunas).not.toContain('max_min_episodio')
     const indices = (banco.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[]).map((l) => l.name)
     for (const i of ['idx_jobs_status', 'idx_jobs_ordenar_pendentes', 'idx_cenas_projeto_ordem']) expect(indices).not.toContain(i)
   })

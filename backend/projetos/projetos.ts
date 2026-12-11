@@ -10,6 +10,9 @@ import { VISUAIS } from '../modelos/visuais'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 import { assegurar_voz_narrador_livre } from '../personagens/personagens'
 import { ErroOperacional } from '../nucleo/erros'
+import type { DadosFormato, FormatoDaSerie } from '../../compartilhado/contratos/formato'
+import { criar_formatos, origem_apos_edicao } from '../formatos/formatos'
+import { parsear_formato } from '../formatos/ler_formato'
 
 // Entrada de criar/atualizar: `modo_video` é opcional aqui (a API sempre o preenche pelo default do
 // contrato); ausente = 'ken_burns' na criação e preserva o atual na atualização.
@@ -17,16 +20,25 @@ export type ProjetoEntrada = Omit<ProjetoCriacao, 'modo_video' | 'modelo_movimen
   Partial<Pick<ProjetoCriacao, 'modo_video' | 'modelo_movimento' | 'fallback_ken_burns'>> & {
     // estudio-base · 1.5 · D8 · opcional no módulo (a rota o exige); só vale na criação.
     canal_id?: string
+    // formatos · 2.1 · D5 · opcional no módulo (a rota o exige); ausente = o pronto Ficção.
+    formato_id?: string
   }
+
+// formatos · 2.1 · Edição: `formato` (dados completos) ou `recarregar_formato_id`, nunca os dois (a rota valida).
+export type ProjetoEdicaoEntrada = ProjetoEntrada & { formato?: DadosFormato; recarregar_formato_id?: string }
+
+const FORMATO_PADRAO_ID = 'pronto:ficcao'
 
 // resumo-fiel-documento · 1.2 · D1 · valores aceitos (o contrato Zod valida a entrada).
 export type ModoDocumento = 'integral' | 'resumo' | 'inspiracao'
 export type NivelResumo = 'essencial' | 'equilibrado' | 'detalhado'
 
-export interface Projeto extends Omit<ProjetoCriacao, 'max_min_episodio' | 'modo_documento' | 'nivel_resumo' | 'visual'> {
+export interface Projeto extends Omit<ProjetoCriacao, 'modo_documento' | 'nivel_resumo' | 'visual'> {
   // projeto-visual · 1.2 · id do visual aplicado; null ou 'personalizado' = ajustado à mão.
   visual: string | null
-  max_min_episodio: number
+  // formatos · 2.1 · cópia do formato na série e o id de origem (nulo se o formato foi apagado).
+  formato: FormatoDaSerie
+  formato_origem_id: string | null
   modo_documento: ModoDocumento
   nivel_resumo: NivelResumo
   documento_nome: string | null
@@ -89,7 +101,8 @@ function mapear(linha: Record<string, unknown>): Projeto {
     modelo_movimento: linha.modelo_movimento as 'wan',
     fallback_ken_burns: (linha.fallback_ken_burns ?? 1) === 1,
     // episodios-e-documento · 2.1 · migration 015; o texto do documento nunca sai daqui.
-    max_min_episodio: (linha.max_min_episodio ?? 5) as number,
+    formato: parsear_formato(linha.formato as string),
+    formato_origem_id: (linha.formato_origem_id ?? null) as string | null,
     documento_nome: (linha.documento_nome ?? null) as string | null,
     documento_caracteres: (linha.documento_caracteres ?? 0) as number,
     // resumo-fiel-documento · 1.2 · colunas da migration 040.
@@ -116,6 +129,12 @@ function campos_do_visual(id: string) {
   }
 }
 
+function formato_existente(banco: DatabaseSync, id: string) {
+  const f = criar_formatos({ banco }).obter(id)
+  if (!f) throw new ErroOperacional('Formato não encontrado.', 'Escolha um formato da biblioteca.', 404)
+  return f
+}
+
 export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_ocupada?: (alias: string) => boolean): Projeto {
   const agora = Date.now()
   const id = randomUUID()
@@ -123,14 +142,16 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
   const visual = dados.visual ?? null
   const canal_id = dados.canal_id ?? null
+  // formatos · 2.1 · D5 · o servidor copia os dados do formato; inexistente = 404 e nada é criado.
+  const formato = formato_existente(banco, dados.formato_id ?? FORMATO_PADRAO_ID)
   if (canal_id !== null && !banco.prepare('SELECT 1 FROM canais WHERE id = ?').get(canal_id)) {
     throw new ErroOperacional('Canal não encontrado.', 'Verifique o ID do canal.', 404)
   }
   banco.prepare(`
     INSERT INTO projetos
       (id, titulo, descricao, resolucao, duracao_cena_s, num_cenas,
-       alias, enredo, modo_voz, voz_narrador, modo_video, modelo_movimento, fallback_ken_burns, max_min_episodio, modo_documento, nivel_resumo, visual, canal_id, criado_em, atualizado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       alias, enredo, modo_voz, voz_narrador, modo_video, modelo_movimento, fallback_ken_burns, formato, formato_origem_id, modo_documento, nivel_resumo, visual, canal_id, criado_em, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     dados.titulo,
@@ -144,7 +165,8 @@ export function criar_projeto(banco: DatabaseSync, dados: ProjetoEntrada, pasta_
     campos ? campos.modo_video : (dados.modo_video ?? 'ken_burns'),
     campos ? campos.modelo_movimento : (dados.modelo_movimento ?? 'wan'),
     (dados.fallback_ken_burns ?? true) ? 1 : 0,
-    dados.max_min_episodio ?? 5,
+    JSON.stringify({ dados: formato.dados, origem_campos: formato.origem_campos }),
+    formato.id,
     dados.modo_documento ?? 'resumo',
     dados.nivel_resumo ?? 'equilibrado',
     visual,
@@ -178,15 +200,30 @@ export function listar_projetos(banco: DatabaseSync, canal_id?: string): Projeto
   return linhas.map(mapear)
 }
 
+// formatos · 2.1 · D5 · Sem campo de formato mantém a cópia; `formato` grava os dados (campos mudados viram `voce`);
+// `recarregar_formato_id` copia de novo e troca `formato_origem_id`.
+function formato_da_edicao(banco: DatabaseSync, atual: Projeto, dados: ProjetoEdicaoEntrada) {
+  if (dados.recarregar_formato_id !== undefined) {
+    const f = formato_existente(banco, dados.recarregar_formato_id)
+    return { valor: { dados: f.dados, origem_campos: f.origem_campos }, origem_id: f.id }
+  }
+  if (dados.formato !== undefined) {
+    const origem_campos = origem_apos_edicao(atual.formato.dados, atual.formato.origem_campos, dados.formato)
+    return { valor: { dados: dados.formato, origem_campos }, origem_id: atual.formato_origem_id }
+  }
+  return { valor: atual.formato, origem_id: atual.formato_origem_id }
+}
+
 export function atualizar_projeto(
   banco: DatabaseSync,
   id: string,
-  dados: ProjetoEntrada,
+  dados: ProjetoEdicaoEntrada,
 ): Projeto | null {
   const existente = obter_projeto(banco, id)
   if (!existente) return null
   // voz-exclusiva-personagem · 2.1 · 409 se a voz nova do narrador já é de um personagem do projeto.
   if (dados.voz_narrador !== existente.voz_narrador) assegurar_voz_narrador_livre(banco, id, dados.voz_narrador)
+  const formato_novo = formato_da_edicao(banco, existente, dados)
   const agora = Date.now()
   const campos = dados.visual ? campos_do_visual(dados.visual) : null
   const modo_video = campos ? campos.modo_video : (dados.modo_video ?? existente.modo_video)
@@ -204,7 +241,7 @@ export function atualizar_projeto(
       titulo = ?, descricao = ?,
       resolucao = ?, duracao_cena_s = ?, num_cenas = ?,
       modo_voz = ?, voz_narrador = ?, modo_video = ?,
-      modelo_movimento = ?, fallback_ken_burns = ?, max_min_episodio = ?,
+      modelo_movimento = ?, fallback_ken_burns = ?, formato = ?, formato_origem_id = ?,
       modo_documento = ?, nivel_resumo = ?, visual = ?, atualizado_em = ?
     WHERE id = ?
   `).run(
@@ -218,7 +255,8 @@ export function atualizar_projeto(
     modo_video,
     modelo_movimento,
     (dados.fallback_ken_burns ?? existente.fallback_ken_burns) ? 1 : 0,
-    dados.max_min_episodio ?? existente.max_min_episodio,
+    JSON.stringify(formato_novo.valor),
+    formato_novo.origem_id,
     dados.modo_documento ?? existente.modo_documento,
     dados.nivel_resumo ?? existente.nivel_resumo,
     visual,

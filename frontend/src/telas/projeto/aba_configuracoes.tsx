@@ -1,5 +1,5 @@
 // Aba Configurações: um formulário só com os campos do projeto e "Salvar" que grava tudo num único PUT.
-// À vista: título, ideia, duração, visual e voz; os campos técnicos ficam em "Avançado". Mudar a ideia
+// À vista: título, ideia, visual, voz e a seção Formato (com a duração); os campos técnicos ficam em "Avançado". Mudar a ideia
 // (ou a duração, havendo documento) pede confirmação, porque o plano e as cenas são gerados de novo.
 import { useState } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { DialogoConfirmar } from '@/componentes/comum/dialogo_confirmar'
 import { AvancadoConfiguracoes } from '@/componentes/serie/avancado_configuracoes'
 import { CamposPrincipais } from '@/componentes/serie/configuracoes/campos_principais'
+import { SecaoFormato } from '@/componentes/serie/configuracoes/secao_formato'
 import { InformacoesProjeto } from '@/componentes/serie/configuracoes/informacoes_projeto'
 import { use_form_configuracoes } from '@/componentes/serie/configuracoes/use_form_configuracoes'
 import { VozConfig } from '@/componentes/voz/voz_config'
@@ -25,10 +26,16 @@ export default function AbaConfiguracoes() {
         {c.erro && <Alert variant="destructive" className="mb-4" data-testid="erro-config-aba">{c.erro}</Alert>}
 
         <CamposPrincipais
-          titulo={form.titulo} ideia={form.ideia} max_min={form.max_min} visual={form.visual}
-          aviso_duracao={c.aviso_duracao}
+          titulo={form.titulo} ideia={form.ideia} visual={form.visual}
           on_titulo={(titulo) => mudar({ titulo })} on_ideia={(ideia) => mudar({ ideia })}
-          on_max_min={(max_min) => mudar({ max_min })} on_visual={(visual) => mudar({ visual })}
+          on_visual={(visual) => mudar({ visual })}
+        />
+
+        <SecaoFormato
+          dados={form.formato} origem_campos={form.origem_campos} formato_origem_id={c.projeto?.formato_origem_id ?? null}
+          aviso_duracao={c.aviso_duracao} desabilitado={c.salvando}
+          ao_mudar={(formato, origem_campos) => mudar({ formato, origem_campos })}
+          on_recarregar={(id) => void c.salvar(false, id)}
         />
 
         {/* VozConfig só aplica o valor e devolve: quem grava é o "Salvar" desta aba. */}

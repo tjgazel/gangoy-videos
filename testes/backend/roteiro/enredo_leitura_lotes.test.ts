@@ -5,6 +5,7 @@ import { gerar_plano, CARACTERES_POR_LOTE, EPISODIOS_MAXIMO_DOCUMENTO } from '..
 import type { FuncaoChatOllama } from '../../../backend/roteiro/enredo'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario
 afterEach(() => tmp?.fechar())
@@ -23,8 +24,9 @@ function projeto_com_paginas(n: number, tamanho: number, max_min: number): strin
   const ins = tmp.banco.prepare('INSERT INTO documento_paginas (projeto_id, numero, rotulo, texto) VALUES (?, ?, ?, ?)')
   for (let k = 1; k <= n; k++) ins.run(id, k, null, paragrafo(k, tamanho))
   tmp.banco
-    .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 1, documento_pagina_fim = ?, max_min_episodio = ? WHERE id = ?')
-    .run('documento', n, max_min, id)
+    .prepare('UPDATE projetos SET modo_documento = \'integral\', documento_historia = ?, documento_pagina_inicio = 1, documento_pagina_fim = ? WHERE id = ?')
+    .run('documento', n, id)
+  definir_duracao_formato(tmp.banco, id, max_min)
   return id
 }
 

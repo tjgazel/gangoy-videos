@@ -6,6 +6,7 @@ import { gravar_fatos, listar_fatos } from '../../../backend/documento/fatos_doc
 import { ErroOperacional } from '../../../backend/nucleo/erros'
 import type { PedidoChatOllama } from '../../../backend/ollama/servico_ollama'
 import { banco_temporario, projeto_de_teste, type BancoTemporario } from '../../apoio/auxiliar_enredo'
+import { definir_duracao_formato } from '../../apoio/formato_padrao'
 
 let tmp: BancoTemporario | null = null
 afterEach(() => { tmp?.fechar(); tmp = null })
@@ -26,9 +27,10 @@ function projeto_resumo(n: number, opcoes: { paginas?: number; tamanho?: number;
   for (let k = 1; k <= paginas; k++) ins.run(id, k, null, texto_pagina(k, opcoes.tamanho))
   banco
     .prepare(
-      "UPDATE projetos SET documento_historia = 'documento', documento_pagina_inicio = 1, documento_pagina_fim = ?, max_min_episodio = ?, modo_documento = 'resumo' WHERE id = ?",
+      "UPDATE projetos SET documento_historia = 'documento', documento_pagina_inicio = 1, documento_pagina_fim = ?, modo_documento = 'resumo' WHERE id = ?",
     )
-    .run(paginas, opcoes.max_min ?? 5, id)
+    .run(paginas, id)
+  definir_duracao_formato(banco, id, opcoes.max_min ?? 5)
   const pagina_do = opcoes.pagina_do ?? ((i: number) => (i <= 6 ? 1 : i <= 12 ? 2 : 3))
   gravar_fatos(
     banco,

@@ -39,7 +39,7 @@ async function criar_projeto(corpo: unknown): Promise<string> {
   const resp = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: json_headers(),
-    body: JSON.stringify({ ...(corpo as object), canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ ...(corpo as object), canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   expect(resp.status).toBe(201)
   const dados = (await resp.json()) as { projeto: { id: string } }

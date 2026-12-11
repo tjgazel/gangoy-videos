@@ -348,7 +348,7 @@ describe('aba_plano · modo resumo', () => {
     await assentar()
     // O PUT valida o projeto inteiro: o corpo leva os campos obrigatórios junto com o nível novo.
     expect(api.atualizar_projeto).toHaveBeenCalledWith('p1', expect.objectContaining({ titulo: 'Lenda', nivel_resumo: 'detalhado' }))
-    expect(Object.keys(api.atualizar_projeto.mock.calls[0][1])).toEqual(expect.arrayContaining(['resolucao', 'max_min_episodio', 'modo_documento']))
+    expect(Object.keys(api.atualizar_projeto.mock.calls[0][1])).toEqual(expect.arrayContaining(['resolucao', 'modo_documento']))
     expect(stub.recarregar).toHaveBeenCalled()
   })
 

@@ -12,6 +12,7 @@ import {
   validar_workspace_existente,
 } from '../../../backend/sistema/trocar_workspace'
 import { canal_semente } from '../../apoio/canal_semente'
+import { formato_json_padrao_teste } from '../../apoio/formato_padrao'
 
 const silencioso = { log: () => {} }
 
@@ -25,9 +26,9 @@ function criar_workspace(dir: string, projetos: string[]): DatabaseSync {
   for (const alias of projetos) {
     banco
       .prepare(
-        'INSERT INTO projetos (id, titulo, criado_em, atualizado_em, alias, canal_id) VALUES (?, ?, 1, 1, ?, ?)',
+        'INSERT INTO projetos (id, titulo, criado_em, atualizado_em, alias, canal_id, formato) VALUES (?, ?, 1, 1, ?, ?, ?)',
       )
-      .run(`id_${alias}`, alias, alias, canal_semente(banco))
+      .run(`id_${alias}`, alias, alias, canal_semente(banco), formato_json_padrao_teste())
     const cena = path.join(dir, 'projetos', alias, 'cena_1')
     mkdirSync(cena, { recursive: true })
     writeFileSync(path.join(cena, 'imagem.png'), Buffer.alloc(1234, 7))

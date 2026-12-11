@@ -107,7 +107,7 @@ async function subir(): Promise<void> {
 async function criar_projeto(extra: Record<string, unknown> = {}): Promise<{ id: string; alias: string }> {
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Movimento', num_cenas: 2, modo_video: 'movimento', ...extra, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto Movimento', num_cenas: 2, modo_video: 'movimento', ...extra, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   expect(res.status).toBe(201)
   return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto

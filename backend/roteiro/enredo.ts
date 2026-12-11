@@ -4,6 +4,7 @@
 // DT-6: Ollama injetável — `chat` é parâmetro opcional (default: produção real).
 // ErroOperacional: padrão F0 C-8 — `mensagem` + `sugestao` estruturadas para a API.
 import { ErroOperacional } from '../nucleo/erros'
+import { ler_duracao_min } from '../formatos/ler_formato'
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Projeto } from '../projetos/projetos'
@@ -30,6 +31,8 @@ import {
   redistribuir_fatos, type Fato,
 } from '../documento/fatos_documento'
 import { planejar_episodios_dos_fatos } from '../documento/plano_fatos'
+import { bloco_da_entrada, lembrete_idioma, type EntradaFormato } from './bloco_formato'
+import { ler_entrada_formato } from './ler_entrada_formato'
 import { termos_sem_fonte } from '../documento/conferencia_invertida'
 
 // DT-6: função injetável — em testes, troca-se a implementação sem tocar no módulo.
@@ -85,7 +88,7 @@ export function montar_prompt(
   // vira personagem, desde que declarado em "personagens".
   const falantes = descrever_falantes(personagens)
   const linhas = [
-    'Você é um roteirista de vídeos animados. Escreva um enredo narrativo curto.',
+    'Você é um roteirista de vídeos. Escreva um enredo narrativo curto.',
     '',
     `Projeto: "${projeto.titulo}"`,
     `Descrição: ${projeto.descricao || '(não fornecida)'}`,
@@ -684,13 +687,13 @@ export async function gerar_enredo(
 
 // ── episodios-e-documento · 4.2 · Fase 1: plano de episódios (D2, D3) ──────────────────────────
 
-// D3: limites da fase 1 e padrão de `max_min_episodio` (migration 015).
+// D3: limites da fase 1.
 export const EPISODIOS_MAXIMO = 20
 // documento-por-paginas · 1.6 · D7 e D8: com documento, o teto sobe para 300 e a leitura vai em lotes.
 export const EPISODIOS_MAXIMO_DOCUMENTO = 300
 export const CARACTERES_POR_LOTE = 12_000
 export const RESUMO_ACUMULADO_MAXIMO = 3_000
-export const MAX_MIN_EPISODIO_PADRAO = 5
+export const DURACAO_MIN_PADRAO = 5
 
 export interface DepsEnredo {
   chat?: FuncaoChatOllama
@@ -719,37 +722,31 @@ export interface ResultadoPlano {
   episodios: EpisodioPlano[]
 }
 
-// Lido direto da coluna (015), sem depender do formato de `Projeto`.
-export function ler_max_min_episodio(banco: DatabaseSync, projeto_id: string): number {
-  const linha = banco.prepare('SELECT max_min_episodio FROM projetos WHERE id = ?').get(projeto_id) as
-    | { max_min_episodio?: number | null }
-    | undefined
-  const valor = linha?.max_min_episodio
-  return typeof valor === 'number' && valor >= 1 ? valor : MAX_MIN_EPISODIO_PADRAO
-}
-
-// Prompt pt-BR da fase 1 (função pura): enredo, cast e episódios de cerca de `max_min_episodio`
-// minutos (±1), cada um com `num_momentos(max_min_episodio)` momentos (4.9 · D9).
+// Prompt pt-BR da fase 1 (função pura): enredo, cast e episódios de cerca de `duracao_min`
+// minutos (±1; vêm de `formato.dados.forma.duracao_min`), cada um com `num_momentos(duracao_min)` momentos (4.9 · D9).
+// formatos · 3.2 · `entrada_formato` (opcional) acrescenta o bloco "Formato da série" com o canal.
 export function montar_prompt_plano(
   projeto: Pick<Projeto, 'titulo' | 'descricao'>,
   personagens: Personagem[],
-  max_min_episodio: number = MAX_MIN_EPISODIO_PADRAO,
+  duracao_min: number = DURACAO_MIN_PADRAO,
   instrucao?: string,
+  entrada_formato?: EntradaFormato,
 ): string {
   const com_visual = personagens.filter((p) => p.descricao_visual.trim() !== '')
   const sementes = personagens.filter((p) => p.descricao_visual.trim() === '')
   const cast = com_visual.length > 0
     ? com_visual.map((p) => `${p.nome} — ${p.descricao_visual}`).join('; ')
     : '(nenhum personagem descrito)'
-  const minutos = max_min_episodio === 1 ? '1 minuto' : `${max_min_episodio} minutos`
-  const momentos = num_momentos(max_min_episodio)
+  const minutos = duracao_min === 1 ? '1 minuto' : `${duracao_min} minutos`
+  const momentos = num_momentos(duracao_min)
   const linhas = [
-    'Você é um roteirista de vídeos animados. Planeje a história dividida em episódios curtos.',
+    'Você é um roteirista de vídeos. Planeje a história dividida em episódios curtos.',
     '',
     `Projeto: "${projeto.titulo}"`,
     `Descrição: ${projeto.descricao || '(não fornecida)'}`,
     `Personagens: ${cast}`,
   ]
+  if (entrada_formato) linhas.push('', bloco_da_entrada(entrada_formato, { fase: 'plano' }))
   if (sementes.length > 0) {
     linhas.push(
       `Personagens sem visual: descreva o visual (em "descricao_visual", em português, e em "descricao_visual_en", a mesma descrição em inglês) e o gênero de ${sementes.map((p) => p.nome).join(', ')} na lista "personagens".`,
@@ -779,6 +776,7 @@ export function montar_prompt_plano(
   )
   const ajuste = instrucao?.trim() ?? ''
   if (ajuste !== '') linhas.push(`Ajuste pedido pelo usuário: ${ajuste}`)
+  linhas.push(...lembrete_idioma(entrada_formato))
   return linhas.join('\n')
 }
 
@@ -836,6 +834,7 @@ export function montar_prompt_lote_documento(
   trechos: Array<{ numero: number; texto: string }>,
   seguir_documento: boolean = true,
   instrucao?: string,
+  entrada_formato?: EntradaFormato,
 ): string {
   const cast = elenco.length > 0
     ? elenco.map((p) => (p.descricao_visual.trim() !== '' ? `${p.nome} — ${p.descricao_visual}` : p.nome)).join('; ')
@@ -843,9 +842,9 @@ export function montar_prompt_lote_documento(
   const numeros = trechos.map((t) => t.numero)
   const lista = numeros.join(', ')
   const abertura = seguir_documento
-    ? 'Você é um roteirista de vídeos animados. A história já está escrita no documento; você a lê aos poucos, ' +
+    ? 'Você é um roteirista de vídeos. A história já está escrita no documento; você a lê aos poucos, ' +
       'um lote de episódios por vez, e planeja cada episódio sem mudar os fatos.'
-    : 'Você é um roteirista de vídeos animados. O documento é a base da história; você o lê aos poucos, ' +
+    : 'Você é um roteirista de vídeos. O documento é a base da história; você o lê aos poucos, ' +
       'um lote de episódios por vez, e planeja cada episódio.'
   const linhas = [
     abertura,
@@ -855,6 +854,7 @@ export function montar_prompt_lote_documento(
   ]
   const extra = (projeto.descricao ?? '').trim()
   if (extra !== '') linhas.push(`Instrução extra do usuário: ${extra}`)
+  if (entrada_formato) linhas.push('', bloco_da_entrada(entrada_formato, { fase: 'plano' }))
   linhas.push(
     '',
     'Resumo da história até aqui:',
@@ -887,6 +887,7 @@ export function montar_prompt_lote_documento(
   )
   const ajuste = instrucao?.trim() ?? ''
   if (ajuste !== '') linhas.push(`Ajuste pedido pelo usuário: ${ajuste}`)
+  linhas.push(...lembrete_idioma(entrada_formato))
   return linhas.join('\n')
 }
 
@@ -932,6 +933,7 @@ async function ler_documento_em_lotes(
   partes: ParteDocumento[],
   seguir_documento: boolean,
   deps: DepsEnredo,
+  entrada_formato?: EntradaFormato,
 ): Promise<{
   resumo: string
   personagens: LoteDocumentoOllama['personagens']
@@ -957,7 +959,7 @@ async function ler_documento_em_lotes(
     ].map((p) => ({ nome: p.nome, descricao_visual: p.descricao_visual }))
     const prompt = montar_prompt_lote_documento(
       projeto, elenco, resumo, lotes[k].map((i) => ({ numero: i + 1, texto: partes[i].texto })), seguir_documento,
-      deps.instrucao,
+      deps.instrucao, entrada_formato,
     )
     let validacao = validar_lote(await chamar_ollama_json(chat, pedido_das_fases(modelo, prompt), deps.signal), numeros)
     if ('erros' in validacao) {
@@ -1075,7 +1077,7 @@ export async function gerar_plano(
 
   const todas_fichas = listar_personagens(banco, projeto_id)
   const personagens = so_personagens(todas_fichas)
-  const max_min = ler_max_min_episodio(banco, projeto_id)
+  const duracao_min = ler_duracao_min(banco, projeto_id)
   // 4.6 · D6: com documento, o servidor divide o texto e o número de episódios é fixo.
   const documento = ler_documento_historia(banco, projeto_id)
   // resumo-fiel-documento · 3.2 · D5/D6: no modo resumo os episódios saem dos fatos marcados.
@@ -1083,7 +1085,7 @@ export async function gerar_plano(
     return gerar_plano_resumo(banco, projeto, documento, todas_fichas, modelo, chat, deps)
   }
   const partes: ParteDocumento[] | null = documento !== null
-    ? dividir_paginas_em_partes(ler_paginas_do_recorte(banco, projeto_id, documento), max_min)
+    ? dividir_paginas_em_partes(ler_paginas_do_recorte(banco, projeto_id, documento), duracao_min)
     : null
   const dados_projeto = { titulo: projeto.titulo, descricao: projeto.descricao }
 
@@ -1096,13 +1098,14 @@ export async function gerar_plano(
     // 1.6 · D7 e D8: leitura do documento em lotes, com o resumo acumulado levado de um lote ao outro.
     const lido = await ler_documento_em_lotes(
       chat, modelo, dados_projeto, personagens, partes, projeto.modo_documento !== 'inspiracao', deps,
+      ler_entrada_formato(banco, projeto, true),
     )
     enredo_final = lido.resumo
     episodios = lido.episodios
     plano = planejar_cast(personagens, { personagens: lido.personagens, cenas: [] })
     blocos_de = (i) => dividir_em_blocos(partes[i].texto)
   } else {
-    const pedido = pedido_das_fases(modelo, montar_prompt_plano(dados_projeto, personagens, max_min, deps.instrucao))
+    const pedido = pedido_das_fases(modelo, montar_prompt_plano(dados_projeto, personagens, duracao_min, deps.instrucao, ler_entrada_formato(banco, projeto, false)))
     const json_bruto = await chamar_ollama_json(chat, pedido, signal)
     const resultado = validar<PlanoOllama>(esquema_plano, json_bruto)
     if (!resultado.valido) {
@@ -1197,10 +1200,10 @@ export function blocos_do_episodio(episodio: Pick<EpisodioLinha, 'resumo' | 'tex
 }
 
 // 4.10 · D9: duração alvo e limite (s) de cada bloco do episódio.
-export function duracao_do_bloco(max_min: number, num_blocos: number): { alvo_s: number; limite_s: number } {
+export function duracao_do_bloco(duracao_min: number, num_blocos: number): { alvo_s: number; limite_s: number } {
   return {
-    alvo_s: Math.round((max_min * 60) / num_blocos),
-    limite_s: Math.floor(((max_min + 1) * 60) / num_blocos),
+    alvo_s: Math.round((duracao_min * 60) / num_blocos),
+    limite_s: Math.floor(((duracao_min + 1) * 60) / num_blocos),
   }
 }
 
@@ -1260,6 +1263,7 @@ export function montar_prompt_bloco(
   teto_cenas: number = TETO_CENAS_PADRAO,
   seguir_documento: boolean = true,
   memoria: string = '',
+  entrada_formato?: EntradaFormato,
 ): string {
   const personagens = so_personagens(fichas)
   const ficha_do_tipo = (tipo: TipoFicha, vazio: string): string => {
@@ -1271,7 +1275,7 @@ export function montar_prompt_bloco(
     ? `"narrador" ou um dos personagens do projeto (${personagens.map((p) => p.nome).join(', ')}), ou o nome de um personagem novo`
     : '"narrador" ou o nome de um personagem novo'
   const linhas = [
-    'Você é um roteirista de vídeos animados. Escreva as cenas de um episódio da história, uma parte por vez.',
+    'Você é um roteirista de vídeos. Escreva as cenas de um episódio da história, uma parte por vez.',
     '',
     `Projeto: "${projeto.titulo}"`,
     `Descrição: ${projeto.descricao || '(não fornecida)'}`,
@@ -1284,6 +1288,9 @@ export function montar_prompt_bloco(
     linhas.push(`Episódio anterior (${anterior.numero}, "${anterior.titulo}"), só como contexto: ${anterior.resumo}`)
   }
   linhas.push(`Episódio ${episodio.numero} ("${episodio.titulo}"): ${episodio.resumo}`)
+  if (entrada_formato) {
+    linhas.push('', bloco_da_entrada(entrada_formato, { fase: 'bloco', primeiro: bloco.numero === 1, ultimo: bloco.numero === bloco.total }))
+  }
   // episodio-concluido-e-continuacao 1.6 · D5: memória dos episódios concluídos antes deste.
   if (memoria.trim() !== '') {
     linhas.push('', 'Memória da história (o que já aconteceu nos episódios anteriores):', memoria)
@@ -1365,20 +1372,29 @@ export function montar_prompt_bloco(
     'Responda SOMENTE com JSON válido (sem markdown, sem comentários), neste formato:',
     `{"ok": true, "personagens": [{"nome": "Rosa", "descricao_visual": "Mulher de uns 30 anos, pele clara, cabelo castanho longo, vestido verde", "descricao_visual_en": "Woman around 30, fair skin, long brown hair, green dress", "genero": "feminino", "faixa_etaria": "adulto"}], "objetos": [{"nome": "Ovo do dragão", "descricao_visual": "Ovo verde com manchas douradas", "descricao_visual_en": "Green egg with golden spots"}], "cenarios": [{"nome": "Praia do farol", "descricao_visual": "Praia de areia clara com um farol ao fundo", "descricao_visual_en": "Pale sand beach with a lighthouse in the background"}], "cenas": ${EXEMPLO_CENAS_BLOCO}}`,
     '',
-    `Regras: "cenas" com 1 a ${teto_cenas} itens; ` + regras_cena(falantes, faixa_duracao(projeto.modo_video ?? 'ken_burns')) + REGRA_FALA_EPISODIO + ' ' + REGRA_ELENCO_BLOCO,
+    `Regras: "cenas" com 1 a ${teto_cenas} itens; ` + regras_cena(falantes, faixa_duracao(projeto.modo_video ?? 'ken_burns')) +
+      regra_fala_episodio(entrada_formato?.formato.dados.forma.ppm ?? PPM_PADRAO, faixa_duracao(projeto.modo_video ?? 'ken_burns').max) + ' ' + REGRA_ELENCO_BLOCO,
     '',
     REGRA_OBJETOS,
   )
+  linhas.push(...lembrete_idioma(entrada_formato))
   return linhas.join('\n')
 }
 
-// episodios-e-documento · 4.7 · D3: a voz fala ~15 caracteres/s; a cena dura de 3 a 6 s, então
-// uma fala acima de 85 caracteres é dividida em cenas seguidas (o prompt também pede 85).
-const CARACTERES_POR_SEGUNDO = 15
-const MAX_CARACTERES_FALA = 85
-const REGRA_FALA_EPISODIO =
-  'cada texto_fala com no máximo 85 caracteres; uma fala maior deve virar cenas seguidas com o mesmo falante; ' +
-  'cenas sem fala usam texto_fala vazio.'
+// formatos · 3.3 · D6: o ritmo da voz vem do `ppm` do formato da série. Uma cena de `d` segundos comporta
+// `round(ppm / 60 × d)` palavras; fala acima disso (para a maior duração da faixa) vira cenas seguidas.
+const PPM_PADRAO = 150
+export function max_palavras_fala(ppm: number, duracao_s: number): number {
+  return Math.max(1, Math.round((ppm / 60) * duracao_s))
+}
+function contar_palavras(texto: string): number {
+  return texto.trim().split(/\s+/).filter(Boolean).length
+}
+function regra_fala_episodio(ppm: number, maximo_s: number): string {
+  return `cada texto_fala com no máximo ${max_palavras_fala(ppm, maximo_s)} palavras para uma cena de ${maximo_s} s ` +
+    `(${ppm} palavras por minuto: ${max_palavras_fala(ppm, 1)} palavras a cada segundo da cena); ` +
+    'uma fala maior deve virar cenas seguidas com o mesmo falante; cenas sem fala usam texto_fala vazio.'
+}
 // Fase 2 · cada cena diz quem aparece; "personagens" só traz os novos.
 const EXEMPLO_CENAS_BLOCO =
   '[{"ordem": 1, "descricao": "Descrição da cena 1", "prompt_visual": "young woman walking on a beach, golden hour, wide shot", ' +
@@ -1419,11 +1435,11 @@ function corte_mais_perto_do_meio(texto: string, separadores: string[]): number 
   return melhor
 }
 
-// 4.7 · D3 · Função pura: divide a fala em partes de até `max` caracteres, cortando no fim de frase,
+// 4.7 · D3 · Função pura: divide a fala em partes de até `max` palavras, cortando no fim de frase,
 // senão em ";", senão em ",", senão no espaço, sempre o mais perto do meio; recursiva.
-export function dividir_fala(texto: string, max = MAX_CARACTERES_FALA): string[] {
+export function dividir_fala(texto: string, max: number): string[] {
   const t = texto.trim()
-  if (t.length <= max) return [t]
+  if (contar_palavras(t) <= max) return [t]
   const niveis = [['. ', '! ', '? ', '… '], ['; '], [', '], [' ']]
   for (const nivel of niveis) {
     const pos = corte_mais_perto_do_meio(t, nivel)
@@ -1435,11 +1451,12 @@ export function dividir_fala(texto: string, max = MAX_CARACTERES_FALA): string[]
   return [t]
 }
 
-function duracao_da_fala(fala: string, maximo = 6): number {
-  return Math.min(maximo, Math.max(3, Math.ceil(fala.length / CARACTERES_POR_SEGUNDO) + 1))
+// Piso da duração: tempo da fala no ritmo do formato (arredondado para cima) mais 1 s de folga.
+function duracao_da_fala(fala: string, maximo = 6, ppm = PPM_PADRAO): number {
+  return Math.min(maximo, Math.max(3, Math.ceil((contar_palavras(fala) * 60) / ppm) + 1))
 }
 
-function normalizar_cena_episodio(item: unknown, maximo = 6): unknown {
+function normalizar_cena_episodio(item: unknown, maximo = 6, ppm = PPM_PADRAO): unknown {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return item
   const origem = item as Record<string, unknown>
   const cena: Record<string, unknown> = {}
@@ -1455,30 +1472,31 @@ function normalizar_cena_episodio(item: unknown, maximo = 6): unknown {
     : typeof bruta === 'string' && bruta.trim() !== '' ? Number(bruta) : Number.NaN
   if (Number.isFinite(numero)) {
     let duracao = Math.round(numero)
-    if (fala.length > 0) duracao = Math.max(duracao, Math.ceil(fala.length / CARACTERES_POR_SEGUNDO) + 1)
+    if (fala.length > 0) duracao = Math.max(duracao, Math.ceil((contar_palavras(fala) * 60) / ppm) + 1)
     cena.duracao_s = Math.min(maximo, Math.max(3, duracao))
   }
   return cena
 }
 
-// Cena com fala > 85 caracteres vira cenas seguidas (mesmos descricao, prompt_visual e falante).
-function dividir_cena_episodio(cena: unknown, maximo_fala = 6): unknown[] {
+// Cena com fala acima do máximo de palavras da maior duração vira cenas seguidas (mesmos descricao, prompt_visual e falante).
+function dividir_cena_episodio(cena: unknown, maximo_fala = 6, ppm = PPM_PADRAO): unknown[] {
   if (!cena || typeof cena !== 'object') return [cena]
   const c = cena as Record<string, unknown>
-  if (typeof c.texto_fala !== 'string' || c.texto_fala.trim().length <= MAX_CARACTERES_FALA) return [cena]
-  const partes = dividir_fala(c.texto_fala)
+  const limite = max_palavras_fala(ppm, maximo_fala)
+  if (typeof c.texto_fala !== 'string' || contar_palavras(c.texto_fala) <= limite) return [cena]
+  const partes = dividir_fala(c.texto_fala, limite)
   if (partes.length < 2) return [cena]
-  return partes.map((parte, i) => ({ ...c, texto_fala: parte, duracao_s: duracao_da_fala(parte, maximo_fala), variacao: i }))
+  return partes.map((parte, i) => ({ ...c, texto_fala: parte, duracao_s: duracao_da_fala(parte, maximo_fala, ppm), variacao: i }))
 }
 
 // 4.7 · Função pura, roda antes do zod: descarta campos desconhecidos de cada cena; `texto_fala`
 // ausente ou null vira ''; `duracao_s` numérica (ou string numérica) é arredondada, nunca abaixo do
-// tempo da fala + 1 s, e limitada a [3, 6]; fala longa é dividida e as `ordem` ficam consecutivas.
-export function normalizar_resposta_episodio(bruto: unknown, maximo = 6, maximo_fala = maximo): unknown {
+// tempo da fala no ritmo do formato (ppm) + 1 s, e limitada a [3, 6]; fala longa é dividida e as `ordem` ficam consecutivas.
+export function normalizar_resposta_episodio(bruto: unknown, maximo = 6, maximo_fala = maximo, ppm = PPM_PADRAO): unknown {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return bruto
   const obj = bruto as Record<string, unknown>
   if (!Array.isArray(obj.cenas)) return bruto
-  const cenas = obj.cenas.map((c) => normalizar_cena_episodio(c, maximo)).flatMap((c) => dividir_cena_episodio(c, maximo_fala))
+  const cenas = obj.cenas.map((c) => normalizar_cena_episodio(c, maximo, ppm)).flatMap((c) => dividir_cena_episodio(c, maximo_fala, ppm))
   const dividiu = cenas.length !== obj.cenas.length
   return {
     ...obj,
@@ -1491,9 +1509,9 @@ export function normalizar_resposta_episodio(bruto: unknown, maximo = 6, maximo_
 // 7.2 · O modelo acrescenta cenas visuais e o episódio passa um pouco do limite. Antes de recusar,
 // tira 1 s por vez da cena mais longa: primeiro das sem fala (até 3 s), depois das faladas (até o
 // tempo da fala). Função pura; se nem os mínimos cabem, devolve os mínimos e a validação recusa.
-export function encaixar_duracoes<T extends { texto_fala: string; duracao_s: number }>(cenas: T[], limite_s: number, maximo = 6): T[] {
+export function encaixar_duracoes<T extends { texto_fala: string; duracao_s: number }>(cenas: T[], limite_s: number, maximo = 6, ppm = PPM_PADRAO): T[] {
   const r = cenas.map((c) => ({ ...c }))
-  const minimo = (c: T) => (c.texto_fala.trim() ? duracao_da_fala(c.texto_fala.trim(), maximo) : 3)
+  const minimo = (c: T) => (c.texto_fala.trim() ? duracao_da_fala(c.texto_fala.trim(), maximo, ppm) : 3)
   let excesso = r.reduce((s, c) => s + c.duracao_s, 0) - limite_s
   while (excesso > 0) {
     const folga = (c: T) => c.duracao_s - minimo(c)
@@ -1538,9 +1556,10 @@ function validar_resposta_bloco(
   teto: number,
   limite_s: number,
   faixa: { min: number; max: number } = { min: 3, max: 6 },
+  ppm = PPM_PADRAO,
 ): ValidacaoEpisodio {
   // A normalização limita a 12 (teto do contrato); fora da faixa do modo, a cena é recusada abaixo.
-  const resultado = validar<EpisodioOllama>(esquema_episodio, normalizar_resposta_episodio(json_bruto, 12, faixa.max))
+  const resultado = validar<EpisodioOllama>(esquema_episodio, normalizar_resposta_episodio(json_bruto, 12, faixa.max, ppm))
   if (!resultado.valido) {
     const campos = resultado.problemas.map((p) => `"${p.campo}"`).join(', ')
     return recusa(
@@ -1549,7 +1568,7 @@ function validar_resposta_bloco(
       'Verifique que o JSON tem "ok": true e "cenas" (array com "descricao" string e "duracao_s" inteiro de 3 a 6).',
     )
   }
-  const resposta = { ...resultado.valor, cenas: encaixar_duracoes(resultado.valor.cenas, limite_s, faixa.max) }
+  const resposta = { ...resultado.valor, cenas: encaixar_duracoes(resultado.valor.cenas, limite_s, faixa.max, ppm) }
   const fora = resposta.cenas.filter((c) => c.duracao_s < faixa.min || c.duracao_s > faixa.max)
   if (fora.length > 0) {
     const mensagem = `O ${rotulo} tem cena com duracao_s fora de ${faixa.min} a ${faixa.max} segundos (${fora.map((c) => c.duracao_s).join(', ')}).`
@@ -1663,8 +1682,8 @@ export async function gerar_cenas_bloco(
 
   const todas_fichas = listar_personagens(banco, projeto_id)
   const personagens = so_personagens(todas_fichas)
-  const max_min = ler_max_min_episodio(banco, projeto_id)
-  const { alvo_s, limite_s } = duracao_do_bloco(max_min, blocos.length)
+  const duracao_min = ler_duracao_min(banco, projeto_id)
+  const { alvo_s, limite_s } = duracao_do_bloco(duracao_min, blocos.length)
   const teto = teto_do_bloco(ler_teto_cenas(banco), limite_s)
   const falas_recentes = k === 1
     ? (n > 1 ? ler_falas_recentes(banco, projeto_id, n - 1) : [])
@@ -1682,6 +1701,9 @@ export async function gerar_cenas_bloco(
     : paginas_bloco.length > 0
       ? texto_das_paginas(recorte, Math.min(...paginas_bloco), Math.max(...paginas_bloco))
       : (episodio.texto_fonte ?? '')
+  const entrada_formato = ler_entrada_formato(banco, projeto, Boolean(episodio.texto_fonte?.trim()))
+  const { forma, falas: tipo_falas } = entrada_formato.formato.dados
+  const ppm = forma.ppm
   const prompt = montar_prompt_bloco(projeto, todas_fichas, episodio, anterior, {
     ...(fonte_bloco !== undefined ? { fonte: fonte_bloco } : {}),
     numero: k,
@@ -1693,7 +1715,8 @@ export async function gerar_cenas_bloco(
     cenas_escritas: k === 1 ? [] : ler_cenas_do_episodio(banco, projeto_id, n),
     alvo_s,
     limite_s,
-  }, teto, projeto.modo_documento !== 'inspiracao', memoria_ate(banco, projeto_id, n))
+  }, teto, projeto.modo_documento !== 'inspiracao', memoria_ate(banco, projeto_id, n),
+  entrada_formato)
   const pedido = pedido_das_fases(modelo, prompt)
   const rotulo = `bloco ${k} do episódio ${n}`
 
@@ -1728,7 +1751,7 @@ export async function gerar_cenas_bloco(
     if (sem_fala > 0) erros.push('nenhuma cena pode ficar com "texto_fala" vazio')
     return { frases, termos: [], erros }
   }
-  let validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido, signal), rotulo, teto, limite_s, faixa)
+  let validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido, signal), rotulo, teto, limite_s, faixa, ppm)
   let narracao = validacao.valido ? conferir_narracao(validacao.valor.cenas) : { frases: [], termos: [], erros: [] as string[] }
   if (!validacao.valido || narracao.erros.length > 0) {
     const erros = validacao.valido ? narracao.erros : validacao.erros
@@ -1738,7 +1761,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
       'Corrija e devolva o JSON completo.'
     const pedido_novo = pedido_das_fases(modelo, prompt_novo)
     const anterior = validacao
-    validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido_novo, signal), rotulo, teto, limite_s, faixa)
+    validacao = validar_resposta_bloco(await chamar_ollama_json(chat, pedido_novo, signal), rotulo, teto, limite_s, faixa, ppm)
     // Nova tentativa fora do esquema: se a primeira era válida (só faltou narração ou sobrou termo), fica com ela.
     if (!validacao.valido && anterior.valido) validacao = anterior
     if (!validacao.valido) throw validacao.falha
@@ -1751,6 +1774,8 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
   // Os personagens novos do bloco entram no cast (visual, gênero e voz) antes das cenas.
   const fonte = { personagens: resposta.personagens, cenas: resposta.cenas }
   limpar_falas(fonte, personagens)
+  // formatos · 3.3 · D6: série só com narrador; qualquer outro falante vira "narrador" antes de gravar.
+  if (tipo_falas === 'so_narrador') for (const c of resposta.cenas) if (c.texto_fala?.trim()) c.falante = 'narrador'
   const plano = planejar_cast(personagens, fonte)
   const fichas_novas: FichasPlano = { objetos: resposta.objetos, cenarios: resposta.cenarios }
   const { nome_canonico: canonico_bloco, tipos: tipos_bloco } = mapa_fichas_bloco(todas_fichas, plano, fichas_novas)
@@ -1795,7 +1820,7 @@ A resposta anterior foi recusada por: ${erros.join('; ')}. ` +
         cenario_da_cena(item.cenario, canonico_bloco, tipos_bloco),
       )
     })
-    if (ultimo_bloco) alongar_episodio_curto(banco, projeto_id, n, (max_min - 1) * 60)
+    if (ultimo_bloco) alongar_episodio_curto(banco, projeto_id, n, (duracao_min - 1) * 60)
     banco
       .prepare('UPDATE projetos SET num_cenas = (SELECT COUNT(*) FROM cenas WHERE projeto_id = ?), atualizado_em = ? WHERE id = ?')
       .run(projeto_id, agora, projeto_id)

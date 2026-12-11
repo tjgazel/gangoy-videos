@@ -1,14 +1,16 @@
-// Tela "Nova série": wizard de 2 passos (Ideia e Técnica), em /canais/:id/series/nova. Lê o canal da
+// Tela "Nova série": wizard de 3 passos (Formato, Ideia e Técnica), em /canais/:id/series/nova. Lê o canal da
 // rota, mostra o nome no topo e cria a série nele. Ao criar: projeto → documento (se houver) →
 // personagens-semente (só o nome) → enredo enfileirado → etapa Roteiro (no Resumo fiel: extração de fatos → Plano), onde a geração aparece ao
 // vivo. Se as sementes ou o enredo falharem depois de criar o projeto, navega mesmo assim para o
 // Roteiro, onde há "Gerar de novo". Canal inexistente mostra a mensagem e o link para /canais.
 import { useEffect, useState } from 'react'
+import type { Formato } from '@compartilhado/contratos/formato'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { criar_personagem, criar_projeto, enviar_documento, extrair_fatos, gerar_enredo } from '@/api'
 import { AlertaErro } from '@/componentes/comum/alerta_erro'
 import { IndicadorPassos } from '@/componentes/serie/nova/indicador_passos'
+import { PassoFormato } from '@/componentes/serie/nova/passo_formato'
 import { PassoIdeia } from '@/componentes/serie/nova/passo_ideia'
 import { PassoTecnica } from '@/componentes/serie/nova/passo_tecnica'
 import type { Ideia, ModoVoz, Tecnica } from '@/componentes/serie/nova/tipos'
@@ -22,7 +24,7 @@ const IDEIA_INICIAL: Ideia = {
 }
 const TECNICA_INICIAL: Tecnica = {
   resolucao: '720p', modo_video: 'ken_burns', modelo_movimento: 'wan',
-  max_min_episodio: 5, visual: 'desenho_2d',
+  visual: 'desenho_2d',
 }
 
 export default function NovoProjeto() {
@@ -49,6 +51,8 @@ export default function NovoProjeto() {
 
   const [passo, set_passo] = useState(1)
   const [visitou_tecnica, set_visitou_tecnica] = useState(false)
+  const [formato, set_formato] = useState<Formato | null>(null)
+  const [formato_valido, set_formato_valido] = useState(false)
   const [enviando, set_enviando] = useState(false)
   const [erro, set_erro] = useState<string | null>(null)
   const [ideia, set_ideia] = useState<Ideia>(IDEIA_INICIAL)
@@ -61,11 +65,11 @@ export default function NovoProjeto() {
 
   function ir_para_tecnica(): void {
     set_visitou_tecnica(true)
-    set_passo(2)
+    set_passo(3)
   }
 
   async function submeter(): Promise<void> {
-    if (enviando || !canal) return
+    if (enviando || !canal || !formato) return
     set_erro(null)
     set_enviando(true)
     let id: string
@@ -79,7 +83,7 @@ export default function NovoProjeto() {
         modo_video: tecnica.modo_video,
         modelo_movimento: tecnica.modelo_movimento,
         visual: tecnica.visual,
-        max_min_episodio: tecnica.max_min_episodio,
+        formato_id: formato.id,
         modo_voz,
         modo_documento: ideia.modo_documento ?? 'resumo',
         nivel_resumo: ideia.nivel_resumo ?? 'equilibrado',
@@ -149,13 +153,16 @@ export default function NovoProjeto() {
           <h1 className="mb-6 text-3xl font-semibold">{canal ? `Nova série em ${canal.nome}` : 'Nova série'}</h1>
 
           <div className="rounded-lg border" data-testid="wizard-novo-projeto">
-            <IndicadorPassos passos={['Ideia', 'Técnica']} atual={passo} />
+            <IndicadorPassos passos={['Formato', 'Ideia', 'Técnica']} atual={passo} />
             <div className="p-6">
               <div hidden={passo !== 1}>
-                <PassoIdeia valor={ideia} minutos={tecnica.max_min_episodio} on_change={set_ideia} on_valido={set_ideia_valida} />
+                <PassoFormato valor={formato?.id ?? null} on_change={set_formato} on_valido={set_formato_valido} />
+              </div>
+              <div hidden={passo !== 2}>
+                <PassoIdeia valor={ideia} minutos={formato?.dados.forma.duracao_min} on_change={set_ideia} on_valido={set_ideia_valida} />
               </div>
               {visitou_tecnica && (
-                <div hidden={passo !== 2}>
+                <div hidden={passo !== 3}>
                   <PassoTecnica
                     valor={tecnica}
                     modo_voz={modo_voz}
@@ -170,21 +177,27 @@ export default function NovoProjeto() {
             {erro && <AlertaErro erro={erro} testid="alerta-erro" className="mx-6 mb-4 w-auto" />}
 
             <div className="flex items-center justify-between p-6 pt-2">
-              {passo === 2 ? (
-                <Button type="button" variant="ghost" disabled={enviando} data-testid="btn-passo-anterior" onClick={() => set_passo(1)}>
-                  Voltar ao passo Ideia
+              {passo > 1 ? (
+                <Button type="button" variant="ghost" disabled={enviando} data-testid="btn-passo-anterior" onClick={() => set_passo(passo - 1)}>
+                  {passo === 3 ? 'Voltar ao passo Ideia' : 'Voltar ao passo Formato'}
                 </Button>
               ) : (
                 <span />
               )}
-              {passo === 1 ? (
+              {passo === 1 && (
+                <Button type="button" disabled={!formato_valido} data-testid="btn-continuar" onClick={() => set_passo(2)}>
+                  Continuar
+                </Button>
+              )}
+              {passo === 2 && (
                 <Button type="button" disabled={!ideia_valida} data-testid="btn-continuar" onClick={ir_para_tecnica}>
                   Continuar
                 </Button>
-              ) : (
+              )}
+              {passo === 3 && (
                 <Button
                   type="button"
-                  disabled={enviando || !ideia_valida || !tecnica_valida}
+                  disabled={enviando || !formato_valido || !ideia_valida || !tecnica_valida}
                   data-testid="btn-criar"
                   onClick={() => void submeter()}
                 >

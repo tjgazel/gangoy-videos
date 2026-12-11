@@ -1,15 +1,13 @@
-// Passo Técnica do wizard "Nova série": resolução, visual, Avançado (modo de vídeo), vozes e minutos
-// por episódio. O modelo de IA é do sistema (tela Sistema), não da série. A imagem sai sempre do
+// Passo Técnica do wizard "Nova série": resolução, visual, Avançado (modo de vídeo) e vozes (os minutos
+// por episódio vêm do formato, escolhido no passo Formato). O modelo de IA é do sistema (tela Sistema), não da série. A imagem sai sempre do
 // Z-Image Turbo; o estilo vem do texto do visual (no "personalizado", sem texto de estilo). Controlado pelo pai.
 import { useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { campos_do_modo, ITENS_MODO, valor_do_modo } from '@/lib/modo_video'
-import { CampoFormulario } from '@/componentes/comum/campo_formulario'
 import { CardsVisual } from '@/componentes/serie/cards_visual'
 import { CampoSelecao } from '@/componentes/comum/campo_selecao'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Input } from '@/components/ui/input'
 import type { ModoVoz, Tecnica } from './tipos'
 
 const RESOLUCOES = ['720p', '1080p']
@@ -36,13 +34,11 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const n = valor.max_min_episodio
-  const minutos_valido = n == null || (Number.isInteger(n) && n >= 3 && n <= 10) // ausente: vale o padrão do backend (5)
-  const valido = minutos_valido
+  // Todos os campos têm padrão: o passo é sempre válido.
   useEffect(() => {
-    on_valido(valido)
+    on_valido(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [valido])
+  }, [])
 
   const atualizar = (parcial: Partial<Tecnica>): void => on_change({ ...valor, ...parcial })
 
@@ -102,22 +98,6 @@ export function PassoTecnica({ valor, modo_voz, on_change, on_modo_voz, on_valid
         opcoes={OPCOES_VOZ}
         on_change={(v) => v && on_modo_voz(v as ModoVoz)}
       />
-
-      <CampoFormulario
-        rotulo="Minutos por episódio"
-        id="campo-max-min-episodio"
-        ajuda="Alvo; cada episódio fica entre 1 min a menos e 1 min a mais"
-        erro={minutos_valido ? undefined : 'Informe um número inteiro de 3 a 10.'}
-      >
-        <Input
-          type="number"
-          min={3}
-          max={10}
-          data-testid="campo-max-min-episodio"
-          value={Number.isNaN(n) ? '' : n}
-          onChange={(e) => atualizar({ max_min_episodio: Number(e.target.value) })}
-        />
-      </CampoFormulario>
     </div>
   )
 }

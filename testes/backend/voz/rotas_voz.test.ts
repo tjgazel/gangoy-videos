@@ -146,7 +146,7 @@ async function criar_projeto(titulo: string, num_cenas = 2): Promise<{ id: strin
   const res = await fetch(`${baseA}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(baseA) }),
+    body: JSON.stringify({ titulo, num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(baseA), formato_id: 'pronto:ficcao' }),
   })
   expect(res.status, `criar projeto "${titulo}"`).toBe(201)
   return ((await res.json()) as { projeto: { id: string; alias: string } }).projeto
@@ -278,7 +278,7 @@ async function criar_projeto_com_enredo(titulo: string, num_cenas = 2, base = ba
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo, num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo, num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   expect(res.status, `criar projeto "${titulo}"`).toBe(201)
   const corpo = (await res.json()) as { projeto: { id: string; alias: string } }

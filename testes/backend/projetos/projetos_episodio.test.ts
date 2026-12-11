@@ -1,4 +1,4 @@
-// episodios-e-documento · 2.1 · `max_min_episodio` no projeto e preservação do documento no PUT.
+// episodios-e-documento · 2.1 · Total de cenas e preservação do documento no PUT (a duração agora é do formato: projetos_formato.test.ts).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +17,6 @@ const fonte_sem_gpu: FonteRecursos = {
 
 type ProjetoJson = {
   id: string
-  max_min_episodio: number
   documento_nome: string | null
   documento_caracteres: number
   [campo: string]: unknown
@@ -31,7 +30,7 @@ let base: string
 const corpo = { titulo: 'Projeto EP', num_cenas: 2 }
 
 async function enviar(metodo: 'POST' | 'PUT', url: string, dados: unknown): Promise<Response> {
-  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base) }
+  if (metodo === 'POST' && url === '/api/projetos') dados = { ...(dados as object), canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }
   return fetch(`${base}${url}`, {
     method: metodo,
     headers: { 'Content-Type': 'application/json' },
@@ -59,33 +58,7 @@ afterEach(async () => {
   try { rmSync(dir, { recursive: true, force: true }) } catch { /* ok */ }
 })
 
-describe('max_min_episodio do projeto (rotas)', () => {
-  it('nasce com 5, o PUT muda para 7 e um PUT sem o campo mantém 7', async () => {
-    const criado = await criar()
-    expect(criado.max_min_episodio).toBe(5)
-    const url = `/api/projetos/${criado.id}`
-    const r1 = await enviar('PUT', url, { ...corpo, max_min_episodio: 7 })
-    expect(r1.status).toBe(200)
-    expect(((await r1.json()) as { projeto: ProjetoJson }).projeto.max_min_episodio).toBe(7)
-    const r2 = await enviar('PUT', url, corpo)
-    expect(((await r2.json()) as { projeto: ProjetoJson }).projeto.max_min_episodio).toBe(7)
-  })
-
-  it('aceita max_min_episodio na criação', async () => {
-    expect((await criar({ max_min_episodio: 9 })).max_min_episodio).toBe(9)
-  })
-
-  it('PUT com 2 ou 11 responde 400 no formato de erro padrão', async () => {
-    const criado = await criar()
-    for (const valor of [2, 11]) {
-      const res = await enviar('PUT', `/api/projetos/${criado.id}`, { ...corpo, max_min_episodio: valor })
-      expect(res.status).toBe(400)
-      const erro = (await res.json()) as { erro?: string; problemas?: { campo: string }[] }
-      expect(typeof erro.erro).toBe('string')
-      expect(erro.problemas?.[0]?.campo).toBe('max_min_episodio')
-    }
-  })
-
+describe('total de cenas do projeto (rotas)', () => {
   it('num_cenas aceita 0 e totais acima de 120', async () => {
     expect((await criar({ num_cenas: 0 })).num_cenas).toBe(0)
     expect((await criar({ num_cenas: 200 })).num_cenas).toBe(200)

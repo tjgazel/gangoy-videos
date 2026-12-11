@@ -6,8 +6,9 @@ import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ManipuladorJob } from '../fila/ciclo_job'
 import { ErroOperacional } from '../nucleo/erros'
+import { ler_duracao_min } from '../formatos/ler_formato'
 import { modelo_do_sistema } from '../ollama/modelo_sistema'
-import { chamar_ollama_json, EPISODIOS_MAXIMO, ler_max_min_episodio, num_momentos, pedido_das_fases, type FuncaoChatOllama } from './enredo'
+import { chamar_ollama_json, EPISODIOS_MAXIMO, num_momentos, pedido_das_fases, type FuncaoChatOllama } from './enredo'
 import { memoria_ate } from './memoria_episodio'
 import { obter_projeto } from '../projetos/projetos'
 
@@ -32,17 +33,17 @@ export interface EntradaPromptReplano {
   memoria: string
   restante: Array<{ numero: number; titulo: string; resumo: string; momentos: string[] }>
   instrucao?: string
-  max_min_episodio: number
+  duracao_min: number
   limite: number
 }
 
 export function montar_prompt_replano(e: EntradaPromptReplano): string {
-  const minutos = e.max_min_episodio === 1 ? '1 minuto' : `${e.max_min_episodio} minutos`
+  const minutos = e.duracao_min === 1 ? '1 minuto' : `${e.duracao_min} minutos`
   const restante = e.restante.length > 0
     ? e.restante.map((r) => `Episódio ${r.numero} ("${r.titulo}"): ${r.resumo} Momentos: ${r.momentos.join(' | ')}`).join('\n')
     : '(nenhum episódio restante)'
   const linhas = [
-    'Você é um roteirista de vídeos animados. Replaneje os próximos episódios de uma história em andamento, em português do Brasil.',
+    'Você é um roteirista de vídeos. Replaneje os próximos episódios de uma história em andamento, em português do Brasil.',
     '',
     `Projeto: "${e.projeto.titulo}"`,
     `Ideia: ${e.projeto.descricao || '(não fornecida)'}`,
@@ -58,7 +59,7 @@ export function montar_prompt_replano(e: EntradaPromptReplano): string {
   linhas.push(
     '',
     `Escreva o novo plano dos próximos episódios: de 1 a ${e.limite} episódios, cada um com cerca de ${minutos} (±1 min) de duração, ` +
-      `e com cerca de ${num_momentos(e.max_min_episodio)} momentos (frases curtas, na ordem, de 2 a 8 por episódio).`,
+      `e com cerca de ${num_momentos(e.duracao_min)} momentos (frases curtas, na ordem, de 2 a 8 por episódio).`,
   )
   // O pedido do usuário vem por último e tem prioridade (ex.: a quantidade de episódios): o modelo local
   // tende a seguir a regra genérica de faixa quando a instrução fica no meio do prompt.
@@ -115,7 +116,7 @@ export function criar_manipulador_replanejar_plano(deps: DepsReplanejarPlano): M
       memoria: memoria_ate(banco, projeto_id, k + 1),
       restante,
       instrucao,
-      max_min_episodio: ler_max_min_episodio(banco, projeto_id),
+      duracao_min: ler_duracao_min(banco, projeto_id),
       limite,
     })
     let valida: z.infer<typeof esquema_resposta_replano> | null = null

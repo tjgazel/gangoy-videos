@@ -61,6 +61,13 @@ import type {
   TemaEntrada,
 } from '@compartilhado/contratos/radar';
 import type { ListaModelosIa } from '@compartilhado/contratos/modelo_ia';
+import type {
+  Formato,
+  PedidoAtualizarFormato,
+  PedidoCriarFormato,
+  RespostaFormato,
+  RespostaListaFormatos,
+} from '@compartilhado/contratos/formato';
 import { API_BASE, obter_token } from './config';
 
 type ProblemaErro = NonNullable<Erro['problemas']>[number];
@@ -1383,4 +1390,60 @@ export async function estudar_candidato_radar(id: string): Promise<RespostaEstud
 export function url_thumbnail_radar(caminho: string): string {
   const token = obter_token();
   return `${API_BASE}${caminho}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
+}
+
+// formatos · 5.1 · Biblioteca de formatos (rotas em backend/formatos/rotas_formatos.ts).
+export type { Formato };
+
+const JSON_CABECALHO = { 'Content-Type': 'application/json' };
+
+// GET /api/formatos → prontos primeiro, depois os da biblioteca.
+export async function listar_formatos(): Promise<Formato[]> {
+  const { formatos } = await request<RespostaListaFormatos>('/api/formatos');
+  return formatos;
+}
+
+export async function obter_formato(id: string): Promise<Formato> {
+  const { formato } = await request<RespostaFormato>(`/api/formatos/${encodeURIComponent(id)}`);
+  return formato;
+}
+
+// POST → 201 (formato do zero ou salvo pelo usuário).
+export async function criar_formato(corpo: PedidoCriarFormato): Promise<Formato> {
+  const { formato } = await request<RespostaFormato>('/api/formatos', {
+    method: 'POST',
+    headers: JSON_CABECALHO,
+    body: JSON.stringify(corpo),
+  });
+  return formato;
+}
+
+// PUT: prontos dão 409; o servidor marca `voce` nos campos que mudaram.
+export async function atualizar_formato(id: string, corpo: PedidoAtualizarFormato): Promise<Formato> {
+  const { formato } = await request<RespostaFormato>(`/api/formatos/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: JSON_CABECALHO,
+    body: JSON.stringify(corpo),
+  });
+  return formato;
+}
+
+// DELETE → 204; as séries que usam o formato não mudam (têm cópia).
+export async function apagar_formato(id: string): Promise<void> {
+  await request<void>(`/api/formatos/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// POST → 201 com a cópia (funciona também para os prontos).
+export async function duplicar_formato(id: string): Promise<Formato> {
+  const { formato } = await request<RespostaFormato>(`/api/formatos/${encodeURIComponent(id)}/duplicar`, { method: 'POST' });
+  return formato;
+}
+
+// POST /api/formatos/gerar com 1 a 3 ids de referência com ficha → 202 { job: { id, referencia } } (job `gerar_formato`).
+export async function gerar_formato_de_referencias(referencias_ids: string[]): Promise<{ job: { id: string; referencia: string } }> {
+  return request<{ job: { id: string; referencia: string } }>('/api/formatos/gerar', {
+    method: 'POST',
+    headers: JSON_CABECALHO,
+    body: JSON.stringify({ referencias_ids }),
+  });
 }

@@ -53,7 +53,7 @@ async function criar_projeto_com_cenas(num_cenas: number, textos?: string[]): Pr
   const res = await fetch(`${base}/api/projetos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ titulo: 'Projeto Montagem', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base) }),
+    body: JSON.stringify({ titulo: 'Projeto Montagem', num_cenas, duracao_cena_s: 5, canal_id: await canal_padrao(base), formato_id: 'pronto:ficcao' }),
   })
   expect(res.status).toBe(201)
   const { projeto } = (await res.json()) as { projeto: { id: string; alias: string } }
@@ -152,7 +152,7 @@ describe('voz-e-montagem-na-tela 4.1 — GET /montagem', () => {
       const r = await fetch(`${b}/api/projetos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ titulo: 'Sem Sonda', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(b) }),
+        body: JSON.stringify({ titulo: 'Sem Sonda', num_cenas: 1, duracao_cena_s: 5, canal_id: await canal_padrao(b), formato_id: 'pronto:ficcao' }),
       })
       const { projeto } = (await r.json()) as { projeto: { id: string; alias: string } }
       gravar(projeto.alias, 1, 'video.mp4')

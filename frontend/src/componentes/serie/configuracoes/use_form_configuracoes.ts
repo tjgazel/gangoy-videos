@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   atualizar_projeto, gerar_enredo, listar_vozes, type Projeto, type Voz,
 } from '@/api'
+import type { DadosFormato, OrigemCampos } from '@compartilhado/contratos/formato'
 import { useProjetoAtualStore } from '@/stores/projeto_atual'
 
 export type ModoVoz = 'narrado' | 'personagens'
@@ -21,7 +22,8 @@ export interface FormConfiguracoes {
   modo_video: string
   modelo_movimento: string
   fallback: boolean
-  max_min: number
+  formato: DadosFormato
+  origem_campos: OrigemCampos
   modo_documento: ModoDocumento
   nivel_resumo: NivelResumo
 }
@@ -36,7 +38,8 @@ export function form_do_projeto(p: Projeto): FormConfiguracoes {
     modo_video: p.modo_video,
     modelo_movimento: p.modelo_movimento ?? 'wan',
     fallback: p.fallback_ken_burns ?? false,
-    max_min: p.max_min_episodio,
+    formato: p.formato.dados,
+    origem_campos: p.formato.origem_campos,
     modo_documento: p.modo_documento ?? 'resumo',
     nivel_resumo: p.nivel_resumo ?? 'equilibrado',
   }
@@ -44,7 +47,9 @@ export function form_do_projeto(p: Projeto): FormConfiguracoes {
 
 const VAZIO: FormConfiguracoes = {
   titulo: '', ideia: '', modo_voz: 'narrado', voz_narrador: null,
-  visual: null, modo_video: 'ken_burns', modelo_movimento: 'wan', fallback: false, max_min: 5,
+  visual: null, modo_video: 'ken_burns', modelo_movimento: 'wan', fallback: false,
+  // Só vale antes de o projeto chegar (a aba só monta com ele carregado).
+  formato: null as unknown as DadosFormato, origem_campos: {},
   modo_documento: 'resumo', nivel_resumo: 'equilibrado',
 }
 
@@ -75,16 +80,17 @@ export function use_form_configuracoes() {
   const mudar = useCallback((parcial: Partial<FormConfiguracoes>) => set_form((f) => ({ ...f, ...parcial })), [])
 
   const ideia_alterada = form.ideia !== (projeto?.descricao ?? '')
-  const duracao_alterada = form.max_min !== projeto?.max_min_episodio
+  const duracao_alterada = !!projeto && form.formato.forma.duracao_min !== projeto.formato.dados.forma.duracao_min
   const tem_documento = !!projeto?.documento_nome
   // Só a duração mudou (a ideia não): o diálogo usa o texto próprio da duração.
   const dialogo_so_duracao = !ideia_alterada && duracao_alterada
 
-  async function salvar(regerar: boolean): Promise<void> {
+  // `recarregar_formato_id` troca a cópia do formato pelo escolhido (o PUT não aceita junto com `formato`).
+  async function salvar(regerar: boolean, recarregar_formato_id?: string): Promise<void> {
     if (!projeto) return
     set_dialogo(false)
     set_erro(null)
-    const sem_doc_duracao = !tem_documento && duracao_alterada
+    const sem_doc_duracao = !recarregar_formato_id && !tem_documento && duracao_alterada
     set_salvando(true)
     try {
       // O PUT exige o corpo completo (campo ausente volta ao padrão).
@@ -93,7 +99,8 @@ export function use_form_configuracoes() {
         resolucao: projeto.resolucao, duracao_cena_s: projeto.duracao_cena_s, num_cenas: projeto.num_cenas,
         modo_voz: form.modo_voz, visual: form.visual, voz_narrador: form.voz_narrador,
         modo_video: form.modo_video, modelo_movimento: form.modelo_movimento, fallback_ken_burns: form.fallback,
-        max_min_episodio: form.max_min, modo_documento: form.modo_documento, nivel_resumo: form.nivel_resumo,
+        ...(recarregar_formato_id ? { recarregar_formato_id } : { formato: form.formato }),
+        modo_documento: form.modo_documento, nivel_resumo: form.nivel_resumo,
       })
       if (atualizado) set_form(form_do_projeto(atualizado))
       if (regerar) await gerar_enredo(projeto.id)

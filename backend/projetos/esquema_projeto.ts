@@ -3,6 +3,7 @@
 // `id` e seeds são gerados pelo servidor e não fazem parte da entrada do cliente.
 import { z } from 'zod'
 import { validar, type ResultadoValidacao } from '../nucleo/validar'
+import { dados_formato_schema } from '../../compartilhado/contratos/formato'
 import { VOZ_NARRADOR_PADRAO } from '../../compartilhado/contratos/vozes_padrao'
 
 export const esquema_projeto = z
@@ -25,9 +26,6 @@ export const esquema_projeto = z
     // movimento-real-comfyui · D1 · Modelo do movimento por IA e queda para o Ken Burns se falhar.
     modelo_movimento:   z.enum(['wan']).default('wan'),
     fallback_ken_burns: z.boolean().default(true),
-    // episodios-e-documento · 2.1 · Limite de minutos por episódio. Sem `.default`: ausente na criação
-    // vira 5 no módulo e ausente no PUT preserva o valor atual.
-    max_min_episodio: z.number().int().min(3).max(10).optional(),
     // resumo-fiel-documento · 1.2 · D1 · Modo do documento e nível do resumo: ausentes na criação viram
     // 'resumo' e 'equilibrado' no módulo; ausentes no PUT preservam o valor atual.
     modo_documento: z.enum(['integral', 'resumo', 'inspiracao']).optional(),
@@ -39,16 +37,31 @@ export const esquema_projeto = z
 
 export type ProjetoCriacao = z.infer<typeof esquema_projeto>
 
-// Edição (PUT): o esquema base, sem `canal_id`; por ser `.strict()`, mandar `canal_id` dá 400
-// (estudio-base · 1.5: o PUT não troca o canal da série).
-export function validar_projeto(json: unknown): ResultadoValidacao<ProjetoCriacao> {
-  return validar(esquema_projeto, json)
+// formatos · 2.1 · D5 · Edição (PUT): o esquema base mais `formato` (dados completos) ou `recarregar_formato_id`,
+// nunca os dois. Sem `canal_id`: por ser `.strict()`, mandar `canal_id` dá 400 (estudio-base · 1.5).
+export const esquema_projeto_edicao = esquema_projeto
+  .extend({
+    formato: dados_formato_schema.optional(),
+    recarregar_formato_id: z.string().min(1).optional(),
+  })
+  .strict()
+  .refine((p) => p.formato === undefined || p.recarregar_formato_id === undefined, {
+    message: 'Envie `formato` ou `recarregar_formato_id`, não os dois.',
+    path: ['formato'],
+  })
+
+export type ProjetoEdicao = z.infer<typeof esquema_projeto_edicao>
+
+export function validar_projeto(json: unknown): ResultadoValidacao<ProjetoEdicao> {
+  return validar(esquema_projeto_edicao, json)
 }
 
 // estudio-base · 1.5 · D8 · Criação (POST): a série nasce num canal, então `canal_id` é obrigatório
 // aqui no contrato da rota (o módulo `criar_projeto` o aceita opcional).
+// formatos · 2.1 · `formato_id` também é obrigatório: a série nasce com a cópia de um formato.
 export const esquema_projeto_criacao = esquema_projeto.extend({
   canal_id: z.string().min(1),
+  formato_id: z.string().min(1),
 }).strict()
 
 export type ProjetoCriacaoComCanal = z.infer<typeof esquema_projeto_criacao>

@@ -30,7 +30,7 @@ export default function LayoutProjeto() {
 
   // Resumo curto: quantidade de episódios; com documento, também o limite de minutos.
   const eps = `${n_episodios} ${n_episodios === 1 ? 'episódio' : 'episódios'}`
-  const resumo = projeto?.documento_nome ? ['Documento', eps, `até ${projeto.max_min_episodio} min`].join(' · ') : eps
+  const resumo = projeto?.documento_nome ? ['Documento', eps, `até ${projeto.formato.dados.forma.duracao_min} min`].join(' · ') : eps
 
   return (
     <div className="p-6 pb-16" data-testid="layout-projeto">

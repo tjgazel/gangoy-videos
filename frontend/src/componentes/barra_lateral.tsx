@@ -3,7 +3,7 @@
 // Recebe o conteúdo da página como filhos, porque o SidebarProvider precisa envolver a barra e o SidebarInset.
 import { useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Boxes, Compass, House, ListChecks, Moon, PanelLeft, Settings, Sun, Tv, Wrench } from 'lucide-react'
+import { Boxes, Compass, House, LayoutTemplate, ListChecks, Moon, PanelLeft, Settings, Sun, Tv, Wrench } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import simbolo from '@/marca/simbolo.svg'
 import angoy from '@/marca/angoy.svg'
@@ -25,7 +25,7 @@ const LARGURA_ABERTA = 220
 const LARGURA_RECOLHIDA = 56
 const CHAVE_ABERTA = 'gangoy.barra_lateral.aberta'
 
-type Destino = 'inicio' | 'canais' | 'descobrir' | 'fila' | 'modelos' | 'sistema' | 'configuracoes'
+type Destino = 'inicio' | 'canais' | 'descobrir' | 'formatos' | 'fila' | 'modelos' | 'sistema' | 'configuracoes'
 
 interface Item {
   id: Destino
@@ -38,6 +38,7 @@ const itens: Item[] = [
   { id: 'inicio', rotulo: 'Início', caminho: '/inicio', Icone: House },
   { id: 'canais', rotulo: 'Canais', caminho: '/canais', Icone: Tv },
   { id: 'descobrir', rotulo: 'Descobrir', caminho: '/descobrir', Icone: Compass },
+  { id: 'formatos', rotulo: 'Formatos', caminho: '/formatos', Icone: LayoutTemplate },
   { id: 'fila', rotulo: 'Fila e GPU', caminho: '/fila', Icone: ListChecks },
   { id: 'modelos', rotulo: 'Modelos', caminho: '/modelos', Icone: Boxes },
   { id: 'sistema', rotulo: 'Sistema', caminho: '/sistema', Icone: Wrench },
@@ -51,6 +52,7 @@ const MAPA_SEGMENTOS: Record<string, Destino> = {
   series: 'canais',
   descobrir: 'descobrir',
   referencias: 'descobrir',
+  formatos: 'formatos',
   fila: 'fila',
   jobs: 'fila',
   modelos: 'modelos',

@@ -11,6 +11,7 @@ import { executar_video_ken_burns, type DadosVideoKenBurns } from '../../../back
 import { pasta_cena } from '../../../backend/nucleo/caminhos'
 import type { ExecutarFfmpeg } from '../../../backend/nucleo/executar_ffmpeg'
 import { canal_semente } from '../../apoio/canal_semente'
+import { formato_json_padrao_teste } from '../../apoio/formato_padrao'
 
 let dir: string
 let banco: ReturnType<typeof abrir_banco>
@@ -20,9 +21,9 @@ beforeAll(() => {
   banco = abrir_banco(path.join(dir, 'teste.sqlite'))
   banco
     .prepare(
-      "INSERT INTO projetos (id, titulo, alias, duracao_cena_s, num_cenas, canal_id, criado_em, atualizado_em) VALUES ('p1', 'P', 'proj', 5, 1, ?, 1, 1)",
+      "INSERT INTO projetos (id, titulo, alias, duracao_cena_s, num_cenas, canal_id, criado_em, atualizado_em, formato) VALUES ('p1', 'P', 'proj', 5, 1, ?, 1, 1, ?)",
     )
-    .run(canal_semente(banco))
+    .run(canal_semente(banco), formato_json_padrao_teste())
   banco
     .prepare("INSERT INTO cenas (id, projeto_id, ordem, descricao, seed, criado_em, duracao_s) VALUES ('c1', 'p1', 1, 'd', 'abcdef0123456789', 1, 3)")
     .run()

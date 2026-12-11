@@ -31,7 +31,7 @@ beforeEach(async () => {
   })
   await inst.iniciar()
   base = `http://127.0.0.1:${inst.porta}`
-  const res = await req('POST', '/api/projetos', { ...CORPO_PROJETO, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }) })
+  const res = await req('POST', '/api/projetos', { ...CORPO_PROJETO, canal_id: await canal_padrao(base, { 'X-Gangoy-Token': TOKEN }), formato_id: 'pronto:ficcao' })
   expect(res.status).toBe(201)
   id = ((await res.json()) as { projeto: { id: string } }).projeto.id
 })
