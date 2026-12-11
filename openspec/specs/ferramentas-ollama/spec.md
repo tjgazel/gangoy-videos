@@ -117,7 +117,7 @@ O app SHALL ter um único modelo de IA do Ollama, gravado na configuração do s
 - **THEN** `sugerido` vem preenchido e `escolhido` continua nulo
 
 ### Requirement: Jobs de IA usam o modelo do sistema
-Todo pedido de chat ao Ollama feito pelo app (enredo, plano, cenas, memória do episódio, reescrita de cena, tradução, fatos do documento, estudo de vídeo, ficha do canal, termos, triagem e parecer do radar, tradução da descrição na prévia de voz) SHALL usar o modelo de IA do sistema, lido no começo de cada job. O app SHALL NOT escolher outro modelo por série, por tipo de job nem por regra de reserva.
+Todo pedido de chat ao Ollama feito pelo app (enredo, plano, cenas, memória do episódio, reescrita de cena, tradução, fatos do documento, estudo de vídeo, ficha do canal, termos, triagem e parecer do radar, geração de formato, tradução da descrição na prévia de voz) SHALL usar o modelo de IA do sistema, lido no começo de cada job. O app SHALL NOT escolher outro modelo por série, por tipo de job nem por regra de reserva.
 
 #### Scenario: Enredo com o modelo do sistema (teste automatizado)
 - **WHEN** o modelo do sistema é `modelo-a` e o job de enredo de uma série roda com o Ollama simulado
@@ -130,6 +130,10 @@ Todo pedido de chat ao Ollama feito pelo app (enredo, plano, cenas, memória do 
 #### Scenario: Troca vale no job seguinte (teste automatizado)
 - **WHEN** o modelo do sistema muda de `modelo-a` para `modelo-b` entre dois jobs de tradução
 - **THEN** o primeiro pede `modelo-a` e o segundo pede `modelo-b`
+
+#### Scenario: Formato com o modelo do sistema (teste automatizado)
+- **WHEN** o job `gerar_formato` roda com o modelo do sistema `modelo-a` e, depois, sem modelo gravado
+- **THEN** no primeiro caso o pedido e a nova tentativa levam `model` igual a `modelo-a`; no segundo o job termina em erro com "Nenhum modelo de IA foi escolhido.", sem pedido ao Ollama e sem gravar formato
 
 ### Requirement: Erro sem modelo escolhido
 Sem modelo de IA do sistema gravado, todo job de IA SHALL terminar em erro, antes de chamar o Ollama, com a mensagem "Nenhum modelo de IA foi escolhido." e a sugestão "Escolha o modelo de IA em Sistema.". A prévia de voz com descrição em português SHALL responder 422 com a mesma mensagem e sugestão.

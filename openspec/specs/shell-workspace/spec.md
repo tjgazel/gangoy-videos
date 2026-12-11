@@ -35,11 +35,15 @@ O console de debug SHALL aparecer somente quando o app roda em modo de desenvolv
 - **THEN** o console aparece e o botão de limpar renderiza um ícone SVG, não o texto `mdiAccount`
 
 ### Requirement: Rail de navegação
-O shell SHALL ter uma barra lateral feita com o kit de interface novo, com os destinos Início (`/inicio`), Canais (`/canais`), Descobrir (`/descobrir`), Fila e GPU (`/fila`), Modelos (`/modelos`) e Sistema (`/sistema`), marcando o destino ativo (inclusive nas rotas filhas, como `/canais/:id` e as telas da série, que marcam Canais). O rodapé da barra SHALL ter Configurações e o botão de alternar o tema. A troca da pasta de trabalho (workspace) SHALL ficar na página Configurações, e não na tela Sistema. A rota `/projetos` deixa de existir como lista.
+O shell SHALL ter uma barra lateral feita com o kit de interface novo, com os destinos Início (`/inicio`), Canais (`/canais`), Descobrir (`/descobrir`), Formatos (`/formatos`), Fila e GPU (`/fila`), Modelos (`/modelos`) e Sistema (`/sistema`), marcando o destino ativo (inclusive nas rotas filhas, como `/canais/:id` e as telas da série, que marcam Canais). O rodapé da barra SHALL ter Configurações e o botão de alternar o tema. A troca da pasta de trabalho (workspace) SHALL ficar na página Configurações, e não na tela Sistema. A rota `/projetos` deixa de existir como lista.
 
 #### Scenario: Destinos do rail (teste automatizado)
 - **WHEN** o shell é montado na rota `/canais`
-- **THEN** a barra mostra Início, Canais, Descobrir, Fila e GPU, Modelos e Sistema, com Canais ativo, e Configurações e o tema no rodapé
+- **THEN** a barra mostra Início, Canais, Descobrir, Formatos, Fila e GPU, Modelos e Sistema, com Canais ativo, e Configurações e o tema no rodapé
+
+#### Scenario: Formatos ativo (teste automatizado)
+- **WHEN** o shell é montado em `/formatos`
+- **THEN** o item Formatos aparece ativo, logo depois de Descobrir
 
 #### Scenario: Rota raiz (teste automatizado)
 - **WHEN** o usuário acessa `/`

@@ -6,7 +6,7 @@ Define onde fica cada parte do código do servidor, do Electron e dos testes, pa
 ## Requirements
 
 ### Requirement: Servidor organizado por funcionalidade
-Todo arquivo `.ts` do servidor SHALL ficar numa pasta de primeiro nível de `backend/` que seja uma funcionalidade conhecida (`canais`, `projetos`, `roteiro`, `documento`, `traducao`, `personagens`, `voz`, `midia`, `montagem`, `linha_do_tempo`, `referencias`, `radar`, `modelos`, `comfyui`, `ollama`, `fila`, `sistema`, `ferramentas`, `provedores`) ou o `nucleo`. Nenhum arquivo SHALL ficar solto em `backend/` nem em subpastas dessas pastas.
+Todo arquivo `.ts` do servidor SHALL ficar numa pasta de primeiro nível de `backend/` que seja uma funcionalidade conhecida (`canais`, `projetos`, `roteiro`, `documento`, `traducao`, `personagens`, `voz`, `midia`, `montagem`, `linha_do_tempo`, `referencias`, `radar`, `modelos`, `comfyui`, `ollama`, `fila`, `sistema`, `ferramentas`, `provedores`, `formatos`) ou o `nucleo`. Nenhum arquivo SHALL ficar solto em `backend/` nem em subpastas dessas pastas.
 
 #### Scenario: Varredura das pastas do servidor (teste automatizado)
 - **WHEN** o teste lista os arquivos de `backend/`

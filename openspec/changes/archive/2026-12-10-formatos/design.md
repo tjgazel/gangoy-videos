@@ -43,6 +43,7 @@ Um bloco de texto "Formato da série" (função pura `bloco_formato(formato, con
 Papel do prompt passa a ser "roteirista de vídeos" (sem "animados").
 
 ### D7. Idioma e público
+Decisão da verificação no Chrome (6.1): com a linha de idioma só no meio do prompt, o modelo escreveu em pt-BR num canal `en`, puxado pelo enredo e pelos momentos em português. Em canal `en`, a última linha dos prompts do plano, do lote e do bloco repete o idioma (`lembrete_idioma` em `backend/roteiro/bloco_formato.ts`) e diz que as chaves do JSON seguem em português.
 Instruções do prompt continuam em pt-BR; o prompt pede `texto_fala`, `descricao` e títulos no idioma do canal (`pt` → português do Brasil, `en` → inglês), `prompt_visual` em inglês e `*_pt` em português (como hoje). `publico` entra como linha do prompt; `feito_para_criancas` acrescenta regras fixas (sem violência gráfica, sem medo intenso, linguagem simples).
 
 ### D8. Telas

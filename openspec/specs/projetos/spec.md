@@ -39,17 +39,6 @@ servirá como nome da pasta `projetos/<alias>/` no workspace.
 - **WHEN** um segundo projeto é criado com o mesmo título "Minha Série Aventura"
 - **THEN** o segundo recebe `alias: "minha-serie-aventura-2"`
 
-### Requirement: Máximo de minutos por episódio
-O projeto SHALL ter `max_min_episodio`, a duração alvo do episódio em minutos (tolerância de ±1), um inteiro de 3 a 10 com padrão 5, aceito na criação e no PUT. Um PUT sem o campo SHALL manter o valor atual, e um valor fora da faixa SHALL dar 400. `num_cenas` SHALL aceitar qualquer total maior ou igual a 0, sem o teto antigo de 30.
-
-#### Scenario: Padrão e atualização (teste automatizado)
-- **WHEN** um projeto é criado sem `max_min_episodio` e depois recebe um PUT com 7
-- **THEN** ele nasce com 5 e passa a ter 7; um PUT seguinte sem o campo mantém 7
-
-#### Scenario: Fora da faixa (teste automatizado)
-- **WHEN** um PUT manda `max_min_episodio` 2 ou 11
-- **THEN** a resposta é 400 no formato de erro padrão
-
 ### Requirement: Documento fora do PUT
 O PUT SHALL NOT aceitar nem alterar `documento_historia`, `documento_nome` nem o intervalo de páginas: o documento só muda pela rota própria. A leitura do projeto SHALL trazer `documento_nome`, `documento_caracteres` (do recorte), `documento_paginas_total`, `documento_pagina_inicio` e `documento_pagina_fim`, mas não o texto. Sem documento, esses campos SHALL vir nulos.
 
@@ -102,3 +91,36 @@ da lista SHALL ser rejeitado citando o campo.
 #### Scenario: Valor inválido (teste automatizado)
 - **WHEN** um projeto é atualizado com `modo_video: "slideshow"` ou `modelo_movimento: "ltx"`
 - **THEN** a resposta é 400 citando o campo inválido
+
+### Requirement: Série criada com cópia do formato
+Criar um projeto SHALL exigir `formato_id` (um pronto ou um formato da biblioteca). O servidor SHALL copiar os `dados` e as `origem_campos` do formato para `formato` do projeto e gravar o id em `formato_origem_id`. Criar sem `formato_id` SHALL dar 400, e com um formato inexistente, 404. A leitura do projeto SHALL trazer `formato` e `formato_origem_id`.
+
+#### Scenario: Criar com formato (teste automatizado)
+- **WHEN** um projeto é criado com `formato_id` `pronto:documental` e outro sem `formato_id`
+- **THEN** o primeiro volta com `formato.dados.falas` `so_narrador`, `formato.dados.forma.duracao_min` 8 e `formato_origem_id` `pronto:documental`, e o segundo recebe 400
+
+#### Scenario: Formato inexistente (teste automatizado)
+- **WHEN** um projeto é criado com `formato_id` de um formato que não existe
+- **THEN** a resposta é 404 com mensagem em pt-BR, e nenhum projeto é criado
+
+### Requirement: Formato da série editado ou recarregado
+O PUT do projeto SHALL aceitar `formato` (dados completos, validados pela regra do conteúdo do formato, com a origem dos campos alterados virando `voce`) ou `recarregar_formato_id`, que copia de novo um formato e troca `formato_origem_id`. Os dois juntos ou dados inválidos SHALL dar 400. Um PUT sem os dois SHALL manter o formato atual.
+
+#### Scenario: Editar a cópia (teste automatizado)
+- **WHEN** um PUT manda o formato da série com `forma.ppm` 170
+- **THEN** a série passa a ter ppm 170 com origem `voce`, e o formato da biblioteca de origem não muda
+
+#### Scenario: Recarregar de outro formato (teste automatizado)
+- **WHEN** um PUT manda `recarregar_formato_id` `pronto:lista` numa série criada com Ficção
+- **THEN** a série passa a ter os dados de Lista e `formato_origem_id` `pronto:lista`; um PUT seguinte sem campo de formato mantém esses dados
+
+#### Scenario: Formato inválido no PUT (teste automatizado)
+- **WHEN** um PUT manda `formato` com `forma.duracao_min` 11, ou `formato` junto com `recarregar_formato_id`
+- **THEN** a resposta é 400 no formato de erro padrão, e o formato da série não muda
+
+### Requirement: Total de cenas sem teto
+`num_cenas` SHALL aceitar qualquer total maior ou igual a 0, sem o teto antigo de 30.
+
+#### Scenario: Mais de 30 cenas (teste automatizado)
+- **WHEN** um projeto recebe 45 cenas
+- **THEN** `num_cenas` vale 45, sem erro
