@@ -34,3 +34,10 @@ Uma migração nova, marcada com `-- gangoy:sem-fk`, SHALL recriar `projetos` se
 #### Scenario: Banco em uso migrado (teste automatizado)
 - **WHEN** a migração roda num banco com uma série em `movimento`, cenas, episódios e uma linha do tempo versão 1
 - **THEN** a série, as cenas e os episódios continuam, sem as três colunas; as cenas ficam `imagem`, os episódios sem `musica`, a linha do tempo some e `PRAGMA foreign_keys` volta a 1
+
+### Requirement: Referências das fichas preservadas na migração
+A recriação de `projetos` SHALL partir do esquema em vigor depois da última migração e SHALL NOT recriar nem alterar `personagens` (com as colunas `referencia_*`) nem `candidatas_referencia`, cujas linhas continuam ligadas ao mesmo projeto.
+
+#### Scenario: Ficha com referência migrada (teste automatizado)
+- **WHEN** a migração roda num banco com uma ficha com referência aprovada e as candidatas da rodada atual
+- **THEN** a ficha mantém `referencia_rodada`, `referencia_indice`, `referencia_assinatura` e `referencia_aprovada_em`, as candidatas continuam, e `PRAGMA foreign_key_check` não acusa nada

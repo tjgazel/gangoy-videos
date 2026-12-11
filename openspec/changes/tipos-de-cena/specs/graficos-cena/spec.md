@@ -33,8 +33,12 @@ O gráfico SHALL ser desenhado com fundo em gradiente da `cor_principal` do cana
 - **THEN** os quatro aparecem com as cores, a fonte e o logo do canal, e o número surge quando a palavra é falada
 
 ### Requirement: Cena de gráfico sem imagem
-Uma cena `grafico` SHALL NOT gerar imagem, vídeo por IA nem vídeo de cena, e SHALL contar como visual pronto sempre que o gráfico é válido. A cena SHALL manter o `prompt_visual`, para poder voltar a `imagem` ou `video_ia` sem chamar o modelo.
+Uma cena `grafico` SHALL NOT gerar imagem, vídeo por IA nem vídeo de cena, SHALL NOT consultar referências visuais (spec `referencias-visuais`), com `referencias` e `sem_referencia` vazios no estado de render, e SHALL contar como visual pronto sempre que o gráfico é válido. A cena SHALL manter o `prompt_visual`, para poder voltar a `imagem` ou `video_ia` sem chamar o modelo.
 
 #### Scenario: Gerar a mídia de um gráfico (teste automatizado)
 - **WHEN** a mídia de um episódio com uma cena `grafico` sem imagem é pedida
 - **THEN** a cena recebe só o job de voz (e o de efeito, se tiver), e nenhum job de imagem ou vídeo
+
+#### Scenario: Gráfico não consulta referências (teste automatizado)
+- **WHEN** a cena 4 é `grafico`, tem a "Ana" entre os presentes e a Ana tem referência aprovada
+- **THEN** o estado de render da cena 4 traz `referencias` e `sem_referencia` vazios; trocada para `imagem`, passa a trazer a referência da Ana

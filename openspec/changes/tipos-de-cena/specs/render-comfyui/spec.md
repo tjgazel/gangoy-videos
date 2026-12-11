@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Renderização de vídeo por cena
-O sistema SHALL enfileirar o vídeo de uma cena `video_ia` somente após o `render_imagem` da mesma cena concluir, com o job `render_movimento` (img2vid no ComfyUI, spec `movimento-ia`), que grava o MP4 em `projetos/<alias>/cena_<ordem>/video.mp4`. Cenas `imagem` e `grafico` SHALL NOT ter job de vídeo.
+O sistema SHALL enfileirar o vídeo de uma cena `video_ia` somente após o `render_imagem` da mesma cena concluir (a imagem gerada com as referências que a cena consulta, requisito "Imagem da cena com referências") e, se a voz da mesma cena estiver na fila, depois que ela concluir, com o job `render_movimento` (img2vid no ComfyUI, spec `movimento-ia`), que grava o MP4 em `projetos/<alias>/cena_<ordem>/video.mp4`. O prompt do `render_movimento` SHALL NOT trazer a legenda das referências ("Reference images: ..."), que vale só para a imagem. Cenas `imagem` e `grafico` SHALL NOT ter job de vídeo.
 
 #### Scenario: Renderização de vídeo bem-sucedida (F2, teste automatizado)
 - **WHEN** um job `render_movimento` é executado com `imagem.png` já presente no workspace e um ComfyUI fake que devolve o clipe
@@ -14,6 +14,14 @@ O sistema SHALL enfileirar o vídeo de uma cena `video_ia` somente após o `rend
 #### Scenario: Imagem concluída encadeia o vídeo (teste automatizado)
 - **WHEN** o render de uma cena `video_ia` (`POST /api/render/:id/cena/:ordem`) é pedido e o job de imagem conclui com sucesso
 - **THEN** o job `render_movimento` da mesma cena é enfileirado com referência `video:<projeto_id>:cena_<ordem>`
+
+#### Scenario: Prompt do vídeo sem a legenda das referências (teste automatizado)
+- **WHEN** o vídeo de uma cena `video_ia` com personagem de referência aprovada é enfileirado
+- **THEN** o prompt do `render_movimento` não contém "Reference images", e o do `render_imagem` da mesma cena contém
+
+#### Scenario: Imagem concluída com a voz na fila (teste automatizado)
+- **WHEN** a imagem de uma cena `video_ia` conclui enquanto a voz da mesma cena ainda executa
+- **THEN** o `render_movimento` só é enfileirado quando a voz conclui; se a voz for cancelada, nenhum vídeo é enfileirado
 
 #### Scenario: Nenhum workflow de vídeo do ComfyUI ativo (teste automatizado)
 - **WHEN** o job de imagem de uma cena `imagem` conclui

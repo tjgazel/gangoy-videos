@@ -53,6 +53,21 @@ As cenas SHALL aparecer numa grade fluida (largura mínima de 440 px). Cada card
 - **WHEN** o usuário clica em "Assistir episódio" no episódio 1 de uma série com linha do tempo montada
 - **THEN** as cenas e os gráficos tocam em sequência, cortando na fala, com voz, música, efeitos e legenda queimada, sem ele ter exportado nada
 
+### Requirement: Referências no card da cena
+O card da cena SHALL mostrar, junto do player, as miniaturas das referências que a cena consulta, com o nome de cada ficha, e a lista das fichas presentes sem referência aprovada, só como aviso: a geração da cena SHALL continuar disponível. Cena sem fichas presentes e cena do tipo `grafico` SHALL não mostrar essa área; nas cenas `imagem` e `video_ia` (inclusive a caída para imagem), a área segue as referências da imagem.
+
+#### Scenario: Miniaturas e faltas (teste automatizado)
+- **WHEN** o estado da cena traz as referências da "Ana" e da "Cabana" e o "Léo" sem referência
+- **THEN** o card mostra as duas miniaturas com os nomes e o texto "Sem referência: Léo", e o botão de gerar a cena continua habilitado
+
+#### Scenario: Cena sem fichas (teste automatizado)
+- **WHEN** o estado da cena vem sem referências e sem fichas presentes
+- **THEN** o card não mostra a área de referências
+
+#### Scenario: Cena de gráfico (teste automatizado)
+- **WHEN** a cena é `grafico` e tem a "Ana", com referência aprovada, entre os presentes
+- **THEN** o card mostra o editor do gráfico e não mostra a área de referências; trocada para "Imagem" e salva, a área volta com a miniatura da Ana
+
 ## ADDED Requirements
 
 ### Requirement: Queda de vídeo IA visível no card

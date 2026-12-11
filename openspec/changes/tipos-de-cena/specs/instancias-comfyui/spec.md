@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Grupo de jobs do ComfyUI
-`render_imagem`, `render_movimento`, `gerar_musica` e `gerar_efeito` SHALL entrar na fila sem placa fixa, no grupo do ComfyUI. Uma placa livre do grupo SHALL pegar o próximo pendente (interativo antes de batch, depois o mais antigo), salvo quando outra placa ocupada terminaria esse job antes pelo tempo estimado; aí ela SHALL esperar. Ao começar, o job SHALL gravar a placa em `gpu` e usar só a instância dessa placa.
+`render_imagem`, `render_referencia` (requisito "Job de candidata no grupo do ComfyUI"), `render_capa`, `render_movimento`, `gerar_musica` e `gerar_efeito` SHALL entrar na fila sem placa fixa, no grupo do ComfyUI. Uma placa livre do grupo SHALL pegar o próximo pendente (interativo antes de batch, depois o mais antigo), salvo quando outra placa ocupada terminaria esse job antes pelo tempo estimado; aí ela SHALL esperar. Ao começar, o job SHALL gravar a placa em `gpu` e usar só a instância dessa placa.
 
 #### Scenario: Duas placas em paralelo (teste automatizado)
 - **WHEN** há duas placas no grupo, sem histórico de tempo, e chegam dois `render_imagem`

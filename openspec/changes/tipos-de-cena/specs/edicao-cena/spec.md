@@ -28,7 +28,7 @@
 - **THEN** a resposta é 400 citando `tipo`, e a cena não muda
 
 ### Requirement: Assinatura e estado desatualizado
-Ao concluir, os jobs de voz, imagem, vídeo, efeito e música SHALL gravar a assinatura (hash) das entradas que usaram: voz = texto falado e voz resolvida; imagem = prompt positivo, negativo e seed; vídeo = assinatura da imagem, duração e prompt de movimento; efeito = texto, duração, seed e, quando houver, assinatura do vídeo; música = clima, duração e seed do bloco. Os estados de voz, de render, de efeito e de música SHALL trazer `desatualizada: true` quando o arquivo existe e a assinatura atual difere da gravada. Assinatura gravada nula (mídia antiga) SHALL contar como em dia.
+Ao concluir, os jobs de voz, imagem, vídeo, efeito e música SHALL gravar a assinatura (hash) das entradas que usaram: voz = texto falado e voz resolvida; imagem = prompt positivo, negativo, seed, marca do motor de imagem e assinatura de cada referência usada, na ordem (requisito "Motor e referências na assinatura da imagem"); vídeo = assinatura da imagem, duração e prompt de movimento; efeito = texto, duração, seed e, quando houver, assinatura do vídeo; música = clima, duração e seed do bloco. Os estados de voz, de render, de efeito e de música SHALL trazer `desatualizada: true` quando o arquivo existe e a assinatura atual difere da gravada. Assinatura gravada nula (mídia antiga) SHALL contar como em dia.
 
 #### Scenario: Fala editada desatualiza a voz (teste automatizado)
 - **WHEN** a cena 2 tem voz sintetizada e o cliente edita o `texto_fala`
@@ -46,8 +46,12 @@ Ao concluir, os jobs de voz, imagem, vídeo, efeito e música SHALL gravar a ass
 - **WHEN** a cena 3 tem `efeito.flac` e o cliente muda o `efeito_en`
 - **THEN** o estado traz o efeito da cena 3 desatualizado, e a voz e a imagem em dia
 
+#### Scenario: Gráfico fora das referências (teste automatizado)
+- **WHEN** a "Ana" está presente nas cenas 2 (`imagem`, com imagem em dia) e 4 (`grafico`), e a referência da Ana é aprovada
+- **THEN** o estado de render traz a imagem da cena 2 desatualizada, e a cena 4 continua pronta, com `referencias` e `sem_referencia` vazios
+
 ### Requirement: Gerar o pendente do episódio
-`POST /api/projetos/:id/episodios/:n/midia` SHALL enfileirar, para as cenas do episódio `n`, a voz das falas sem áudio ou desatualizadas, a imagem das cenas `imagem` e `video_ia` sem imagem ou desatualizadas, o efeito das cenas com `efeito_en` sem efeito ou desatualizado e a música dos blocos sem faixa ou desatualizados. O vídeo de uma cena `video_ia` SHALL ser enfileirado depois que a imagem dela concluir, e já de saída quando só o vídeo estiver faltando ou desatualizado; o efeito de uma cena `video_ia` espera o vídeo, e a música espera a última voz do episódio. O corpo opcional `tipos` (subconjunto de `voz`, `imagem`, `video`, `efeito` e `musica`) SHALL limitar o que entra; sem ele, entram todos. Com `tipos` sem `video`, a imagem concluída não encadeia o vídeo. Sem o kit `base`, efeito e música SHALL ficar de fora. A resposta SHALL ser 202 com os jobs; sem nada a fazer, 200 com lista vazia; `tipos` inválido, 400.
+`POST /api/projetos/:id/episodios/:n/midia` SHALL enfileirar, para as cenas do episódio `n`, a voz das falas sem áudio ou desatualizadas, a imagem das cenas `imagem` e `video_ia` sem imagem ou desatualizadas, o efeito das cenas com `efeito_en` sem efeito ou desatualizado e a música dos blocos sem faixa ou desatualizados. O vídeo de uma cena `video_ia` SHALL ser enfileirado depois que a imagem dela concluir, e já de saída quando só o vídeo estiver faltando ou desatualizado; com a voz da mesma cena ainda na fila (pendente ou executando), o vídeo SHALL esperar essa voz concluir, porque a duração do clipe vem do `audio.wav`, e SHALL NOT ser enfileirado se ela for cancelada; o efeito de uma cena `video_ia` espera o vídeo, e a música espera a última voz do episódio. O corpo opcional `tipos` (subconjunto de `voz`, `imagem`, `video`, `efeito` e `musica`) SHALL limitar o que entra; sem ele, entram todos. Com `tipos` sem `video`, a imagem concluída não encadeia o vídeo. Sem o kit `base`, efeito e música SHALL ficar de fora. A resposta SHALL ser 202 com os jobs; sem nada a fazer, 200 com lista vazia; `tipos` inválido, 400.
 
 #### Scenario: Só o que mudou (teste automatizado)
 - **WHEN** no episódio 1 só a cena 2 teve a fala editada e a cena 3, `video_ia`, não tem imagem
@@ -65,12 +69,16 @@ Ao concluir, os jobs de voz, imagem, vídeo, efeito e música SHALL gravar a ass
 - **WHEN** a cena 4, do tipo `imagem`, conclui a imagem
 - **THEN** nenhum job de vídeo é enfileirado para ela
 
+#### Scenario: Vídeo espera a voz da cena (teste automatizado)
+- **WHEN** a cena 3, `video_ia`, tem imagem em dia, vídeo ausente e a voz desatualizada, e o pendente do episódio é pedido
+- **THEN** o job de voz da cena 3 é criado e o vídeo fica fora da resposta; ao concluir a voz, entra o `render_movimento` da cena 3
+
 #### Scenario: Tipo inválido (teste automatizado)
 - **WHEN** o cliente manda `tipos: ["audio"]`
 - **THEN** a resposta é 400 e nenhum job é criado
 
 ### Requirement: Gerar a cena
-`POST /api/projetos/:id/cenas/:ordem/midia` SHALL enfileirar, só para aquela cena, o que falta ou está desatualizado conforme o tipo: a voz da fala, a imagem (`imagem` e `video_ia`), o vídeo (`video_ia`, encadeado depois da imagem, ou já de saída quando só o vídeo falta) e o efeito (quando a cena tem `efeito_en` e o kit `base` está instalado). Com `{ "refazer": true }`, SHALL refazer tudo isso mesmo em dia. Sem nada a fazer e sem `refazer`, SHALL responder 200 com lista vazia. Valem as mesmas recusas do render (409 sem inglês, 422 sem checkpoint).
+`POST /api/projetos/:id/cenas/:ordem/midia` SHALL enfileirar, só para aquela cena, o que falta ou está desatualizado conforme o tipo: a voz da fala, a imagem (`imagem` e `video_ia`), o vídeo (`video_ia`, encadeado depois da imagem, ou já de saída quando só o vídeo falta, sempre depois da voz da cena que estiver na fila) e o efeito (quando a cena tem `efeito_en` e o kit `base` está instalado). Com `{ "refazer": true }`, SHALL refazer tudo isso mesmo em dia. Sem nada a fazer e sem `refazer`, SHALL responder 200 com lista vazia. Valem as mesmas recusas do render (409 sem inglês, 422 sem checkpoint).
 
 #### Scenario: Só a voz da fala editada (teste automatizado)
 - **WHEN** a cena 3 tem tudo gerado e só a fala foi editada
